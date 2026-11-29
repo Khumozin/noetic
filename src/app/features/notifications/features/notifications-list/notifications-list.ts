@@ -4,8 +4,31 @@ import { HlmButtonImports } from '@neotic/helm/button';
 import { HlmItemImports } from '@neotic/helm/item';
 import { HlmTooltipImports } from '@neotic/helm/tooltip';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBell, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import {
+  lucideCircleCheck,
+  lucideInfo,
+  lucideOctagonX,
+  lucidePlus,
+  lucideTrash2,
+  lucideTriangleAlert,
+} from '@ng-icons/lucide';
+import { ToastVariant } from '../../../../shared/models/notification.schema';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
+
+// mirrors the icons the toaster itself uses for each variant (libs/ui/sonner)
+const VARIANT_ICON: Record<ToastVariant, string> = {
+  success: 'lucideCircleCheck',
+  error: 'lucideOctagonX',
+  warning: 'lucideTriangleAlert',
+  info: 'lucideInfo',
+};
+
+const VARIANT_MEDIA_CLASS: Record<ToastVariant, string> = {
+  success: 'bg-emerald-500/10 text-emerald-600',
+  error: 'bg-destructive/10 text-destructive',
+  warning: 'bg-amber-500/10 text-amber-600',
+  info: 'bg-primary/5 text-primary',
+};
 
 @Component({
   imports: [
@@ -15,7 +38,16 @@ import { NotificationsService } from '../../../../shared/services/notifications-
     HlmTooltipImports,
     RouterLink,
   ],
-  providers: [provideIcons({ lucideBell, lucidePlus, lucideTrash2 })],
+  providers: [
+    provideIcons({
+      lucideCircleCheck,
+      lucideInfo,
+      lucideOctagonX,
+      lucidePlus,
+      lucideTrash2,
+      lucideTriangleAlert,
+    }),
+  ],
   selector: 'app-notifications-list',
   styles: ``,
   template: `
@@ -58,7 +90,7 @@ import { NotificationsService } from '../../../../shared/services/notifications-
                 class="bg-primary/5 text-primary size-8 rounded-lg">
                 <ng-icon
                   hlm
-                  name="lucideBell"
+                  [name]="variantIcon(notification.variant)"
                   class="text-base"
                   aria-hidden="true" />
               </div>
@@ -115,5 +147,13 @@ export default class NotificationsList {
 
   add(): void {
     this._notificationsService.addNotification();
+  }
+
+  protected variantIcon(variant: ToastVariant): string {
+    return VARIANT_ICON[variant];
+  }
+
+  protected variantMediaClass(variant: ToastVariant): string {
+    return VARIANT_MEDIA_CLASS[variant];
   }
 }

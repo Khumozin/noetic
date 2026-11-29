@@ -1,6 +1,8 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
+import { NgIcon } from '@ng-icons/core';
 import { vi } from 'vitest';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
 import NotificationsList from './notifications-list';
@@ -79,6 +81,24 @@ describe('NotificationsList', () => {
     expect(el.textContent).toContain('Saved');
     expect(el.textContent).toContain('success');
   });
+
+  it.each([
+    ['success', 'lucideCircleCheck'],
+    ['error', 'lucideOctagonX'],
+    ['warning', 'lucideTriangleAlert'],
+    ['info', 'lucideInfo'],
+  ] as const)(
+    'should show the %s icon for a %s notification',
+    async (variant, icon) => {
+      service.addNotification({ name: 'One', variant });
+      await fixture.whenStable();
+
+      const mediaIcon = fixture.debugElement.query(
+        By.css('[hlmItemMedia] ng-icon'),
+      );
+      expect(mediaIcon.injector.get(NgIcon).name()).toBe(icon);
+    },
+  );
 
   it('should create a notification from the header button', async () => {
     createButton().click();
