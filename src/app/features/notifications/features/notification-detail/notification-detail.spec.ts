@@ -51,6 +51,9 @@ describe('NotificationDetail', () => {
     )!;
   const selectTrigger = () =>
     el.querySelector<HTMLButtonElement>('#notification-variant')!;
+  const positionTrigger = () =>
+    el.querySelector<HTMLButtonElement>('#notification-position')!;
+  const checkbox = (id: string) => el.querySelector<HTMLElement>(`#${id}`)!;
 
   async function type(id: string, value: string, blur = true) {
     const control = input(id);
@@ -68,6 +71,14 @@ describe('NotificationDetail', () => {
   // the select panel portals to document.body, outside the fixture's element
   async function chooseVariant(label: string) {
     await click(selectTrigger());
+    const item = Array.from(
+      document.querySelectorAll<HTMLElement>('hlm-select-item'),
+    ).find(i => i.textContent?.trim() === label)!;
+    await click(item);
+  }
+
+  async function choosePosition(label: string) {
+    await click(positionTrigger());
     const item = Array.from(
       document.querySelectorAll<HTMLElement>('hlm-select-item'),
     ).find(i => i.textContent?.trim() === label)!;
@@ -108,6 +119,61 @@ describe('NotificationDetail', () => {
       );
       expect(input('notification-duration').value).toBe('3000');
       expect(selectTrigger().textContent).toContain('Success');
+      expect(
+        checkbox('notification-close-button').getAttribute('aria-checked'),
+      ).toBe('false');
+      expect(
+        checkbox('notification-dismissible').getAttribute('aria-checked'),
+      ).toBe('true');
+    });
+
+    it('should save the close button and dismissible settings', async () => {
+      await click(checkbox('notification-close-button'));
+      await click(checkbox('notification-dismissible'));
+      await click(button('Save'));
+
+      expect(service.notifications()[0]).toEqual(
+        expect.objectContaining({ closeButton: true, dismissible: false }),
+      );
+    });
+
+    it('should default position/invert/important and list every position', async () => {
+      expect(positionTrigger().textContent).toContain("Toaster's default");
+      expect(checkbox('notification-invert').getAttribute('aria-checked')).toBe(
+        'false',
+      );
+      expect(
+        checkbox('notification-important').getAttribute('aria-checked'),
+      ).toBe('false');
+
+      await click(positionTrigger());
+      const labels = Array.from(
+        document.querySelectorAll('hlm-select-item'),
+      ).map(i => i.textContent?.trim());
+      expect(labels).toEqual([
+        "Toaster's default",
+        'Top Left',
+        'Top Center',
+        'Top Right',
+        'Bottom Left',
+        'Bottom Center',
+        'Bottom Right',
+      ]);
+    });
+
+    it('should save position, invert and important', async () => {
+      await choosePosition('Top Center');
+      await click(checkbox('notification-invert'));
+      await click(checkbox('notification-important'));
+      await click(button('Save'));
+
+      expect(service.notifications()[0]).toEqual(
+        expect.objectContaining({
+          position: 'top-center',
+          invert: true,
+          important: true,
+        }),
+      );
     });
 
     it('should disable Save and Reset until something changes', () => {
@@ -169,6 +235,11 @@ describe('NotificationDetail', () => {
       expect(success).toHaveBeenCalledWith('Saved successfully', {
         description: 'Changes were saved.',
         duration: 3000,
+        closeButton: false,
+        dismissible: true,
+        position: undefined,
+        invert: false,
+        important: false,
       });
     });
 

@@ -79,6 +79,11 @@ describe('NotificationsService', () => {
         description: '',
         variant: 'info',
         duration: 4000,
+        closeButton: false,
+        dismissible: true,
+        position: 'default',
+        invert: false,
+        important: false,
       });
     });
 

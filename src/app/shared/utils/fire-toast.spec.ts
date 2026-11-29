@@ -15,6 +15,11 @@ describe('fireToast', () => {
     description: 'Your changes were saved.',
     variant: 'success',
     duration: 3000,
+    closeButton: true,
+    dismissible: false,
+    position: 'top-center',
+    invert: true,
+    important: true,
   };
 
   it.each([
@@ -30,6 +35,11 @@ describe('fireToast', () => {
     expect(spy).toHaveBeenCalledWith('Saved successfully', {
       description: 'Your changes were saved.',
       duration: 3000,
+      closeButton: true,
+      dismissible: false,
+      position: 'top-center',
+      invert: true,
+      important: true,
     });
   });
 
@@ -39,5 +49,16 @@ describe('fireToast', () => {
     fireToast({ ...baseConfig, variant: 'unknown' as ToastConfig['variant'] });
 
     expect(spy).toHaveBeenCalledOnce();
+  });
+
+  it("should omit the position override when it is the toaster's default", () => {
+    const spy = vi.spyOn(toast, 'success');
+
+    fireToast({ ...baseConfig, position: 'default' });
+
+    expect(spy).toHaveBeenCalledWith(
+      'Saved successfully',
+      expect.objectContaining({ position: undefined }),
+    );
   });
 });

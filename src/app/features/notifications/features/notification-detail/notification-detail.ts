@@ -12,8 +12,10 @@ import {
   validateStandardSchema,
 } from '@angular/forms/signals';
 import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmCheckboxImports } from '@neotic/helm/checkbox';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
+import { HlmLabelImports } from '@neotic/helm/label';
 import { HlmSelectImports } from '@neotic/helm/select';
 import { HlmTextareaImports } from '@neotic/helm/textarea';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -23,6 +25,8 @@ import {
   NotificationMetadata,
   notificationMetadataSchema,
   ToastConfig,
+  ToastPosition,
+  toastPositionSchema,
   ToastVariant,
   toastVariantSchema,
 } from '../../../../shared/models/notification.schema';
@@ -40,20 +44,39 @@ const TOAST_VARIANTS: { value: ToastVariant; label: string }[] =
     label: capitalize(value),
   }));
 
+function positionLabel(value: ToastPosition): string {
+  if (value === 'default') return "Toaster's default";
+  return value.split('-').map(capitalize).join(' ');
+}
+
+// derived from the schema so a new position only needs adding there
+const TOAST_POSITIONS: { value: ToastPosition; label: string }[] =
+  toastPositionSchema.options.map(value => ({
+    value,
+    label: positionLabel(value),
+  }));
+
 const EMPTY_NOTIFICATION: NotificationMetadata = {
   name: '',
   title: '',
   description: '',
   variant: 'info',
   duration: 4000,
+  closeButton: false,
+  dismissible: true,
+  position: 'default',
+  invert: false,
+  important: false,
 };
 
 @Component({
   imports: [
     FormField,
     HlmButtonImports,
+    HlmCheckboxImports,
     HlmFieldImports,
     HlmInputImports,
+    HlmLabelImports,
     HlmSelectImports,
     HlmTextareaImports,
     NgIcon,
@@ -175,6 +198,81 @@ const EMPTY_NOTIFICATION: NotificationMetadata = {
                 }
               }
             </div>
+
+            <div hlmField>
+              <label hlmFieldLabel for="notification-position">
+                Position
+                <span class="text-muted-foreground text-xs font-normal">
+                  (overrides the toaster default)
+                </span>
+              </label>
+              <hlm-select
+                [formField]="notificationForm.position"
+                [itemToString]="positionLabel">
+                <hlm-select-trigger
+                  buttonId="notification-position"
+                  data-cy="setting-position"
+                  class="w-full">
+                  <hlm-select-value />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  @for (option of positions; track option.value) {
+                    <hlm-select-item
+                      [value]="option.value"
+                      [attr.data-cy]="
+                        'setting-position-option-' + option.value
+                      ">
+                      {{ option.label }}
+                    </hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <hlm-checkbox
+                inputId="notification-close-button"
+                [formField]="notificationForm.closeButton" />
+              <label hlmLabel for="notification-close-button">
+                Show close button
+              </label>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <hlm-checkbox
+                inputId="notification-dismissible"
+                [formField]="notificationForm.dismissible" />
+              <label hlmLabel for="notification-dismissible">
+                Dismissible
+                <span class="text-muted-foreground text-xs font-normal">
+                  (swipe or click to dismiss)
+                </span>
+              </label>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <hlm-checkbox
+                inputId="notification-invert"
+                [formField]="notificationForm.invert" />
+              <label hlmLabel for="notification-invert">
+                Invert theme
+                <span class="text-muted-foreground text-xs font-normal">
+                  (dark toast on light mode, light toast on dark mode)
+                </span>
+              </label>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <hlm-checkbox
+                inputId="notification-important"
+                [formField]="notificationForm.important" />
+              <label hlmLabel for="notification-important">
+                Important
+                <span class="text-muted-foreground text-xs font-normal">
+                  (announced more assertively to screen readers)
+                </span>
+              </label>
+            </div>
           </div>
 
           <div
@@ -216,13 +314,36 @@ export default class NotificationDetail {
   protected readonly _notificationsService = inject(NotificationsService);
 
   protected readonly variants = TOAST_VARIANTS;
+  protected readonly positions = TOAST_POSITIONS;
 
   // last saved values for the selected notification
   private readonly _saved = computed<NotificationMetadata>(() => {
     const notification = this._notificationsService.activeNotification();
     if (!notification) return EMPTY_NOTIFICATION;
-    const { name, title, description, variant, duration } = notification;
-    return { name, title, description, variant, duration };
+    const {
+      name,
+      title,
+      description,
+      variant,
+      duration,
+      closeButton,
+      dismissible,
+      position,
+      invert,
+      important,
+    } = notification;
+    return {
+      name,
+      title,
+      description,
+      variant,
+      duration,
+      closeButton,
+      dismissible,
+      position,
+      invert,
+      important,
+    };
   });
 
   // reset the form only when the selected notification changes, not on every save
@@ -247,6 +368,8 @@ export default class NotificationDetail {
   });
 
   protected readonly variantLabel = (value: ToastVariant) => capitalize(value);
+  protected readonly positionLabel = (value: ToastPosition) =>
+    positionLabel(value);
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();

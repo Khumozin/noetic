@@ -143,6 +143,11 @@ describe('storedAppsSchema', () => {
         description: '',
         variant: 'success',
         duration: 2000,
+        closeButton: false,
+        dismissible: true,
+        position: 'default',
+        invert: false,
+        important: false,
       },
       {
         id: 'n2',
@@ -151,6 +156,11 @@ describe('storedAppsSchema', () => {
         description: '',
         variant: 'info',
         duration: 4000,
+        closeButton: false,
+        dismissible: true,
+        position: 'default',
+        invert: false,
+        important: false,
       },
     ]);
   });

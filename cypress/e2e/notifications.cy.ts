@@ -94,4 +94,56 @@ describe('Notifications', () => {
 
     cy.contains('Preview title').should('be.visible');
   });
+
+  it('saves the close button and dismissible settings', () => {
+    cy.get('[data-cy=add-notification]').click();
+    selectNotification('New Notification');
+
+    cy.get('#notification-close-button').should(
+      'have.attr',
+      'aria-checked',
+      'false',
+    );
+    cy.get('#notification-dismissible').should(
+      'have.attr',
+      'aria-checked',
+      'true',
+    );
+
+    cy.get('#notification-close-button').click();
+    cy.get('#notification-dismissible').click();
+    cy.contains('button', 'Save').click();
+
+    cy.get('#notification-close-button').should(
+      'have.attr',
+      'aria-checked',
+      'true',
+    );
+    cy.get('#notification-dismissible').should(
+      'have.attr',
+      'aria-checked',
+      'false',
+    );
+  });
+
+  it('saves position, invert and important', () => {
+    cy.get('[data-cy=add-notification]').click();
+    selectNotification('New Notification');
+
+    cy.get('#notification-position').should('contain.text', "Toaster's default");
+
+    cy.get('#notification-position').click();
+    cy.get('[data-cy=setting-position-option-top-center]').click();
+    cy.get('#notification-invert').click();
+    cy.get('#notification-important').click();
+    cy.contains('button', 'Save').click();
+
+    cy.get('#notification-position').should('contain.text', 'Top Center');
+    cy.get('#notification-invert').should('have.attr', 'aria-checked', 'true');
+    cy.get('#notification-important').should(
+      'have.attr',
+      'aria-checked',
+      'true',
+    );
+  });
 });

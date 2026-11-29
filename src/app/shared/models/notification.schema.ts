@@ -11,6 +11,20 @@ export type ToastVariant = z.infer<typeof toastVariantSchema>;
 
 export const DEFAULT_TOAST_DURATION_MS = 4000;
 
+// 'default' defers to the toaster's own default position; the rest override
+// it for this one notification
+export const toastPositionSchema = z.enum([
+  'default',
+  'top-left',
+  'top-center',
+  'top-right',
+  'bottom-left',
+  'bottom-center',
+  'bottom-right',
+]);
+
+export type ToastPosition = z.infer<typeof toastPositionSchema>;
+
 export const toastConfigSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -18,6 +32,11 @@ export const toastConfigSchema = z.object({
   description: z.string(),
   variant: toastVariantSchema,
   duration: z.number(),
+  closeButton: z.boolean(),
+  dismissible: z.boolean(),
+  position: toastPositionSchema,
+  invert: z.boolean(),
+  important: z.boolean(),
 });
 
 export type ToastConfig = z.infer<typeof toastConfigSchema>;
@@ -45,4 +64,9 @@ export const storedToastConfigSchema = toastConfigSchema.extend({
   description: z.string().default(''),
   variant: toastVariantSchema.catch('info'),
   duration: z.number().catch(DEFAULT_TOAST_DURATION_MS),
+  closeButton: z.boolean().default(false),
+  dismissible: z.boolean().default(true),
+  position: toastPositionSchema.catch('default'),
+  invert: z.boolean().default(false),
+  important: z.boolean().default(false),
 });

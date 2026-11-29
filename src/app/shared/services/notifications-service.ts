@@ -38,6 +38,11 @@ export class NotificationsService {
       description: '',
       variant: 'info',
       duration: DEFAULT_TOAST_DURATION_MS,
+      closeButton: false,
+      dismissible: true,
+      position: 'default',
+      invert: false,
+      important: false,
       ...data,
       id,
     };

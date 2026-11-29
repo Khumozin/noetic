@@ -6,6 +6,11 @@ export function fireToast(config: ToastConfig): void {
   const options = {
     description: config.description,
     duration: config.duration,
+    closeButton: config.closeButton,
+    dismissible: config.dismissible,
+    position: config.position === 'default' ? undefined : config.position,
+    invert: config.invert,
+    important: config.important,
   };
 
   switch (config.variant) {
