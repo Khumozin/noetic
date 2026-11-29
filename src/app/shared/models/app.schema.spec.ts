@@ -153,9 +153,132 @@ describe('storedAppsSchema', () => {
         id: 'w1',
         name: 'Greeting',
         steps: [
-          { id: 's1', type: 'show-toast', toastId: 'n1' },
-          { id: 's2', type: 'show-toast', toastId: null },
-          { id: 's3', type: 'show-toast', toastId: 'n2' },
+          { id: 's1', type: 'show-toast', toastId: 'n1', dialogId: null },
+          { id: 's2', type: 'show-toast', toastId: null, dialogId: null },
+          { id: 's3', type: 'show-toast', toastId: 'n2', dialogId: null },
+        ],
+      },
+    ]);
+  });
+
+  it('should default tables for older saves', () => {
+    const result = storedAppsSchema.parse([
+      {
+        id: 'a',
+        homePageId: null,
+        metadata: { name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' },
+      },
+    ]);
+
+    expect(result[0].tables).toEqual([]);
+  });
+
+  it('should keep tables, defaulting missing/invalid column and row-action fields', () => {
+    const result = storedAppsSchema.parse([
+      {
+        ...stored({ name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' })[0],
+        tables: [
+          {
+            id: 't1',
+            name: 'Users',
+            dataSourceType: 'fake',
+            columns: [
+              {
+                id: 'c1',
+                key: 'name',
+                header: 'Name',
+                type: 'text',
+                sortable: true,
+              },
+              { id: 'c2', key: 'active', header: 'Active' },
+              { id: 'c3', key: 'weird', header: 'Weird', type: 'unknown' },
+            ],
+            rowActions: [{ id: 'r1', label: 'Edit', workflowId: 'w1' }],
+          },
+        ],
+      },
+    ]);
+
+    expect(result[0].tables).toEqual([
+      {
+        id: 't1',
+        name: 'Users',
+        dataSourceType: 'fake',
+        staticData: [],
+        columns: [
+          {
+            id: 'c1',
+            key: 'name',
+            header: 'Name',
+            type: 'text',
+            sortable: true,
+          },
+          {
+            id: 'c2',
+            key: 'active',
+            header: 'Active',
+            type: 'text',
+            sortable: false,
+          },
+          {
+            id: 'c3',
+            key: 'weird',
+            header: 'Weird',
+            type: 'text',
+            sortable: false,
+          },
+        ],
+        rowActions: [{ id: 'r1', label: 'Edit', workflowId: 'w1' }],
+        paginated: true,
+        pageSize: 10,
+        searchable: false,
+      },
+    ]);
+  });
+
+  it('should default dialogs for older saves', () => {
+    const result = storedAppsSchema.parse([
+      {
+        id: 'a',
+        homePageId: null,
+        metadata: { name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' },
+      },
+    ]);
+
+    expect(result[0].dialogs).toEqual([]);
+  });
+
+  it('should keep dialogs, defaulting missing/invalid size, description and action variant', () => {
+    const result = storedAppsSchema.parse([
+      {
+        ...stored({ name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' })[0],
+        dialogs: [
+          {
+            id: 'd1',
+            name: 'Confirm',
+            title: 'Are you sure?',
+            size: 'chart',
+            contentPageId: 'p1',
+            actions: [
+              { id: 'a1', label: 'Close', variant: 'ghost', action: 'close' },
+              { id: 'a2', label: 'Go', variant: 'unknown', action: 'w1' },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    expect(result[0].dialogs).toEqual([
+      {
+        id: 'd1',
+        name: 'Confirm',
+        title: 'Are you sure?',
+        description: '',
+        size: 'md',
+        contentPageId: 'p1',
+        actions: [
+          { id: 'a1', label: 'Close', variant: 'ghost', action: 'close' },
+          { id: 'a2', label: 'Go', variant: 'default', action: 'w1' },
         ],
       },
     ]);
@@ -220,7 +343,15 @@ describe('storedAppsSchema', () => {
     ]);
 
     expect(result[0].pages).toEqual([
-      { id: 'p1', name: 'One', slug: 'one', type: 'form', title: '', rows: [] },
+      {
+        id: 'p1',
+        name: 'One',
+        slug: 'one',
+        type: 'form',
+        title: '',
+        rows: [],
+        tableConfigId: null,
+      },
       {
         id: 'p2',
         name: 'Two',
@@ -228,6 +359,7 @@ describe('storedAppsSchema', () => {
         type: 'table',
         title: 'T',
         rows: [],
+        tableConfigId: null,
       },
     ]);
   });
@@ -284,6 +416,7 @@ describe('appPageSchema', () => {
     type: 'form',
     title: '',
     rows: [],
+    tableConfigId: null,
   };
 
   it('should require a title (use storedPageSchema to default a missing one)', () => {

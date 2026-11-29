@@ -44,7 +44,9 @@
       "@neotic/helm/accordion": ["./libs/ui/accordion/src/index.ts"],
       "@neotic/helm/scroll-area": ["./libs/ui/scroll-area/src/index.ts"],
       "@neotic/helm/tabs": ["./libs/ui/tabs/src/index.ts"],
-      "@neotic/helm/hover-card": ["./libs/ui/hover-card/src/index.ts"]
+      "@neotic/helm/hover-card": ["./libs/ui/hover-card/src/index.ts"],
+      "@neotic/helm/table": ["./libs/ui/table/src/index.ts"],
+      "@neotic/helm/dialog": ["./libs/ui/dialog/src/index.ts"]
     }
   },
   "angularCompilerOptions": {

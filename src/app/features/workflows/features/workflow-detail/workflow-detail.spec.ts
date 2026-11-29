@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
+import { DialogsService } from '../../../../shared/services/dialogs-service';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import WorkflowDetail from './workflow-detail';
@@ -10,6 +11,7 @@ describe('WorkflowDetail', () => {
   let fixture: ComponentFixture<WorkflowDetail>;
   let service: WorkflowsService;
   let notifications: NotificationsService;
+  let dialogs: DialogsService;
   let el: HTMLElement;
 
   beforeEach(async () => {
@@ -34,6 +36,7 @@ describe('WorkflowDetail', () => {
 
     service = TestBed.inject(WorkflowsService);
     notifications = TestBed.inject(NotificationsService);
+    dialogs = TestBed.inject(DialogsService);
     fixture = TestBed.createComponent(WorkflowDetail);
     component = fixture.componentInstance;
     el = fixture.nativeElement;
@@ -54,6 +57,10 @@ describe('WorkflowDetail', () => {
     el.querySelector<HTMLButtonElement>(`[data-cy=${name}]`)!;
   const stepSelectTrigger = (stepId: string) =>
     el.querySelector<HTMLButtonElement>(`#step-select-${stepId}`)!;
+  const stepTypeTrigger = (stepId: string) =>
+    el.querySelector<HTMLButtonElement>(`#step-type-${stepId}`)!;
+  const stepDialogSelectTrigger = (stepId: string) =>
+    el.querySelector<HTMLButtonElement>(`#step-dialog-select-${stepId}`)!;
 
   async function type(id: string, value: string, blur = true) {
     const control = input(id);
@@ -184,6 +191,29 @@ describe('WorkflowDetail', () => {
         await click(dataCy('run-workflow'));
 
         expect(info).toHaveBeenCalledOnce();
+      });
+
+      it('should switch the step to show-dialog and show the dialog picker', async () => {
+        await chooseNotification(stepTypeTrigger(stepId), 'Show dialog');
+
+        expect(service.workflows()[0].steps[0].type).toBe('show-dialog');
+        expect(el.querySelector(`#step-select-${stepId}`)).toBeNull();
+        expect(stepDialogSelectTrigger(stepId)).not.toBeNull();
+      });
+
+      it('should pick a dialog for a show-dialog step', async () => {
+        const dialogId = dialogs.addDialog({ name: 'Confirm' });
+        await chooseNotification(stepTypeTrigger(stepId), 'Show dialog');
+
+        await chooseNotification(stepDialogSelectTrigger(stepId), 'Confirm');
+
+        expect(service.workflows()[0].steps[0].dialogId).toBe(dialogId);
+      });
+
+      it('should not throw running a show-dialog step with no dialog picked', async () => {
+        await chooseNotification(stepTypeTrigger(stepId), 'Show dialog');
+
+        await expect(click(dataCy('run-workflow'))).resolves.not.toThrow();
       });
     });
 

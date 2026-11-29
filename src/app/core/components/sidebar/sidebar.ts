@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { HlmSidebarImports } from '@neotic/helm/sidebar';
 import { provideIcons } from '@ng-icons/core';
 import {
+  lucideAppWindow,
   lucideArrowLeftRight,
   lucideBell,
   lucideBlocks,
@@ -63,6 +64,18 @@ const data = {
       icon: 'lucideWorkflow',
       items: [],
     },
+    {
+      title: 'Tables',
+      url: '/tables',
+      icon: 'lucideTable2',
+      items: [],
+    },
+    {
+      title: 'Dialogs',
+      url: '/dialogs',
+      icon: 'lucideAppWindow',
+      items: [],
+    },
   ],
 };
 
@@ -81,6 +94,7 @@ const data = {
       lucideChevronsUpDown,
       lucidePencilRuler,
       lucideWorkflow,
+      lucideAppWindow,
     }),
   ],
   selector: 'app-sidebar',

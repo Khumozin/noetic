@@ -23,6 +23,7 @@ import {
   pageTypeSchema,
 } from '../../../../shared/models/page.schema';
 import { PagesService } from '../../../../shared/services/pages-service';
+import { TablesService } from '../../../../shared/services/tables-service';
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -150,6 +151,35 @@ const EMPTY_PAGE: PageMetadata = {
             <button hlmBtn type="submit" [disabled]="!isChanged()">Save</button>
           </div>
         </form>
+
+        @if (page.type === 'table') {
+          <div class="border-border flex flex-col gap-2 border-t p-3">
+            <label hlmFieldLabel for="page-table">Table</label>
+            <hlm-select
+              [value]="page.tableConfigId ?? ''"
+              [itemToString]="tableLabel"
+              (valueChange)="
+                _pagesService.updatePage(page.id, {
+                  tableConfigId: $event || null,
+                })
+              ">
+              <hlm-select-trigger
+                buttonId="page-table"
+                data-cy="setting-tableConfigId"
+                class="w-full">
+                <hlm-select-value />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                <hlm-select-item value="">None</hlm-select-item>
+                @for (table of _tablesService.tables(); track table.id) {
+                  <hlm-select-item [value]="table.id">
+                    {{ table.name }}
+                  </hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+          </div>
+        }
       } @else {
         <div
           class="text-muted-foreground flex flex-1 items-center justify-center p-3 text-center text-xs">
@@ -161,6 +191,7 @@ const EMPTY_PAGE: PageMetadata = {
 })
 export default class PageDetail {
   protected readonly _pagesService = inject(PagesService);
+  protected readonly _tablesService = inject(TablesService);
 
   protected readonly pageTypes = PAGE_TYPES;
 
@@ -191,6 +222,10 @@ export default class PageDetail {
   });
 
   protected readonly pageTypeLabel = (value: PageType) => capitalize(value);
+  protected readonly tableLabel = (id: string) => {
+    if (!id) return 'None';
+    return this._tablesService.tables().find(t => t.id === id)?.name ?? 'None';
+  };
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();

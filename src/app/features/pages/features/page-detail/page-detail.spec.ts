@@ -3,6 +3,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
 import { AppService } from '../../../../shared/services/app-service';
 import { PagesService } from '../../../../shared/services/pages-service';
+import { TablesService } from '../../../../shared/services/tables-service';
 import PageDetail from './page-detail';
 
 describe('PageDetail', () => {
@@ -263,6 +264,48 @@ describe('PageDetail', () => {
       await fixture.whenStable();
 
       expect(el.textContent).toContain('Select a page to edit its settings.');
+    });
+
+    it('should not show a table picker for a form page', () => {
+      expect(el.querySelector('#page-table')).toBeNull();
+    });
+
+    describe('for a table-type page', () => {
+      beforeEach(async () => {
+        service.updatePage(id, { type: 'table' });
+        await fixture.whenStable();
+      });
+
+      it('should show a table picker', () => {
+        expect(el.querySelector('#page-table')).toBeTruthy();
+      });
+
+      it('should list every table by name', async () => {
+        const tables = TestBed.inject(TablesService);
+        tables.addTable({ name: 'Users' });
+        await fixture.whenStable();
+
+        await click(el.querySelector<HTMLButtonElement>('#page-table')!);
+        const labels = Array.from(
+          document.querySelectorAll('hlm-select-item'),
+        ).map(i => i.textContent?.trim());
+
+        expect(labels).toEqual(['None', 'Users']);
+      });
+
+      it('should link the page to the chosen table immediately, no Save needed', async () => {
+        const tables = TestBed.inject(TablesService);
+        const tableId = tables.addTable({ name: 'Users' });
+        await fixture.whenStable();
+
+        await click(el.querySelector<HTMLButtonElement>('#page-table')!);
+        const item = Array.from(
+          document.querySelectorAll<HTMLElement>('hlm-select-item'),
+        ).find(i => i.textContent?.trim() === 'Users')!;
+        await click(item);
+
+        expect(service.pages()[0].tableConfigId).toBe(tableId);
+      });
     });
   });
 });

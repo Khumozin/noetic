@@ -12,6 +12,7 @@ import {
   validateStandardSchema,
 } from '@angular/forms/signals';
 import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmDialogService } from '@neotic/helm/dialog';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
 import { HlmSelectImports } from '@neotic/helm/select';
@@ -27,10 +28,29 @@ import { toast } from '@spartan-ng/brain/sonner';
 import {
   WorkflowMetadata,
   workflowMetadataSchema,
+  WorkflowStepType,
+  workflowStepTypeSchema,
 } from '../../../../shared/models/workflow.schema';
+import { DialogsService } from '../../../../shared/services/dialogs-service';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
+import { openDialogById } from '../../../../shared/utils/open-dialog';
 import { runWorkflow } from '../../../../shared/utils/run-workflow';
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function stepTypeLabel(value: WorkflowStepType): string {
+  return capitalize(value.replace('-', ' '));
+}
+
+// derived from the schema so a new step type only needs adding there
+const STEP_TYPES: { value: WorkflowStepType; label: string }[] =
+  workflowStepTypeSchema.options.map(value => ({
+    value,
+    label: stepTypeLabel(value),
+  }));
 
 const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
 
@@ -127,32 +147,85 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
               <div
                 class="bg-card flex items-center gap-2 rounded-md border p-2">
                 <hlm-select
-                  [value]="step.toastId ?? ''"
-                  [itemToString]="notificationLabel"
+                  [value]="step.type"
+                  [itemToString]="stepTypeLabel"
                   (valueChange)="
                     _workflowsService.updateStep(workflow.id, step.id, {
-                      toastId: $event || null,
+                      type: $any($event),
                     })
                   "
-                  class="min-w-0 flex-1">
+                  class="w-32 shrink-0">
                   <hlm-select-trigger
-                    [buttonId]="'step-select-' + step.id"
-                    [attr.data-cy]="'step-select-' + step.id"
+                    [buttonId]="'step-type-' + step.id"
                     class="w-full">
                     <hlm-select-value class="truncate" />
                   </hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal>
-                    <hlm-select-item value="">None</hlm-select-item>
-                    @for (
-                      notification of _notificationsService.notifications();
-                      track notification.id
-                    ) {
-                      <hlm-select-item [value]="notification.id">
-                        {{ notification.name }}
+                    @for (option of stepTypes; track option.value) {
+                      <hlm-select-item [value]="option.value">
+                        {{ option.label }}
                       </hlm-select-item>
                     }
                   </hlm-select-content>
                 </hlm-select>
+
+                @if (step.type === 'show-toast') {
+                  <hlm-select
+                    [value]="step.toastId ?? ''"
+                    [itemToString]="notificationLabel"
+                    (valueChange)="
+                      _workflowsService.updateStep(workflow.id, step.id, {
+                        toastId: $event || null,
+                      })
+                    "
+                    class="min-w-0 flex-1">
+                    <hlm-select-trigger
+                      [buttonId]="'step-select-' + step.id"
+                      [attr.data-cy]="'step-select-' + step.id"
+                      class="w-full">
+                      <hlm-select-value class="truncate" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-item value="">None</hlm-select-item>
+                      @for (
+                        notification of _notificationsService.notifications();
+                        track notification.id
+                      ) {
+                        <hlm-select-item [value]="notification.id">
+                          {{ notification.name }}
+                        </hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
+                } @else if (step.type === 'show-dialog') {
+                  <hlm-select
+                    [value]="step.dialogId ?? ''"
+                    [itemToString]="dialogLabel"
+                    (valueChange)="
+                      _workflowsService.updateStep(workflow.id, step.id, {
+                        dialogId: $event || null,
+                      })
+                    "
+                    class="min-w-0 flex-1">
+                    <hlm-select-trigger
+                      [buttonId]="'step-dialog-select-' + step.id"
+                      [attr.data-cy]="'step-dialog-select-' + step.id"
+                      class="w-full">
+                      <hlm-select-value class="truncate" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-item value="">None</hlm-select-item>
+                      @for (
+                        dialog of _dialogsService.dialogs();
+                        track dialog.id
+                      ) {
+                        <hlm-select-item [value]="dialog.id">
+                          {{ dialog.name }}
+                        </hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
+                }
 
                 <button
                   hlmBtn
@@ -216,6 +289,10 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
 export default class WorkflowDetail {
   protected readonly _workflowsService = inject(WorkflowsService);
   protected readonly _notificationsService = inject(NotificationsService);
+  protected readonly _dialogsService = inject(DialogsService);
+  private readonly _dialogService = inject(HlmDialogService);
+
+  protected readonly stepTypes = STEP_TYPES;
 
   // last saved name for the selected workflow
   private readonly _saved = computed<WorkflowMetadata>(() => {
@@ -247,6 +324,14 @@ export default class WorkflowDetail {
       'None'
     );
   };
+  protected readonly dialogLabel = (id: string) => {
+    if (!id) return 'None';
+    return (
+      this._dialogsService.dialogs().find(d => d.id === id)?.name ?? 'None'
+    );
+  };
+  protected readonly stepTypeLabel = (value: WorkflowStepType) =>
+    stepTypeLabel(value);
 
   protected async save(event: Event, workflowId: string): Promise<void> {
     event.preventDefault();
@@ -270,6 +355,8 @@ export default class WorkflowDetail {
       .workflows()
       .find(w => w.id === workflowId);
     if (!workflow) return;
-    runWorkflow(workflow, this._notificationsService.notifications());
+    runWorkflow(workflow, this._notificationsService.notifications(), id =>
+      openDialogById(this._dialogService, id),
+    );
   }
 }

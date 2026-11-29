@@ -63,6 +63,7 @@ export class WorkflowsService {
       id: crypto.randomUUID(),
       type: 'show-toast',
       toastId: null,
+      dialogId: null,
     };
     this._mapSteps(workflowId, steps => [...steps, step]);
   }

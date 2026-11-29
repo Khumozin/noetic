@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { AppService } from '../../../../shared/services/app-service';
 import { FieldTypesService } from '../../../../shared/services/field-types-service';
 import { PagesService } from '../../../../shared/services/pages-service';
+import { TablesService } from '../../../../shared/services/tables-service';
 import { BuilderCanvas } from './builder-canvas';
 
 interface FakeDropEvent {
@@ -266,6 +267,35 @@ describe('BuilderCanvas', () => {
 
         expect(addFieldToRow).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('with a table-type active page', () => {
+    beforeEach(async () => {
+      const pageId = pages.addPage({ name: 'Users', type: 'table' });
+      pages.selectPage(pageId);
+      await fixture.whenStable();
+    });
+
+    it('should prompt to pick a table when none is linked', () => {
+      expect(el.textContent).toContain(
+        'Pick a table in Page Settings to render it here.',
+      );
+      expect(el.querySelector('app-table-preview')).toBeNull();
+    });
+
+    it('should render the linked table once one is picked', async () => {
+      const tables = TestBed.inject(TablesService);
+      const tableId = tables.addTable({ name: 'Users' });
+      pages.updatePage(pages.activePage()!.id, { tableConfigId: tableId });
+      await fixture.whenStable();
+
+      expect(el.querySelector('app-table-preview')).toBeTruthy();
+      expect(el.textContent).not.toContain('Pick a table in Page Settings');
+    });
+
+    it('should not render the row/field editor for a table page', () => {
+      expect(el.textContent).not.toContain('Click "Add Row" to start building');
     });
   });
 });

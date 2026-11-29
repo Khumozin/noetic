@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { AppDialog, storedDialogSchema } from './dialog.schema';
 import { storedToastConfigSchema, ToastConfig } from './notification.schema';
 import { AppPage, storedPageSchema } from './page.schema';
+import { storedTableConfigSchema, TableConfig } from './table.schema';
 import { storedWorkflowSchema, Workflow } from './workflow.schema';
 
 const requiredText = (message: string) => z.string().trim().min(1, message);
@@ -46,6 +48,8 @@ export interface AngularApp {
   pages: AppPage[];
   notifications: ToastConfig[];
   workflows: Workflow[];
+  tables: TableConfig[];
+  dialogs: AppDialog[];
 }
 
 /**
@@ -68,6 +72,8 @@ export const storedAppsSchema = z
       pages: z.array(storedPageSchema).default([]),
       notifications: z.array(storedToastConfigSchema).default([]),
       workflows: z.array(storedWorkflowSchema).default([]),
+      tables: z.array(storedTableConfigSchema).default([]),
+      dialogs: z.array(storedDialogSchema).default([]),
     }),
   )
   .min(1);

@@ -12,6 +12,8 @@ function makeApp(id: string, name = id): AngularApp {
     pages: [],
     notifications: [],
     workflows: [],
+    tables: [],
+    dialogs: [],
     metadata: {
       name,
       slug: name,
@@ -137,6 +139,7 @@ describe('AppService', () => {
           type: 'form',
           title: '',
           rows: [],
+          tableConfigId: null,
         },
       ];
       localStorage.setItem(APPS_KEY, JSON.stringify([app]));

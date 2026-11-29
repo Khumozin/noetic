@@ -57,6 +57,7 @@ export class PagesService {
       type: 'form',
       title: '',
       rows: [{ id: crypto.randomUUID(), fields: [] }],
+      tableConfigId: null,
       ...page,
       id,
     } satisfies AppPage;

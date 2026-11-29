@@ -26,6 +26,7 @@ function createHomePage(id: string): AppPage {
     type: 'form',
     title: '',
     rows: [{ id: crypto.randomUUID(), fields: [] }],
+    tableConfigId: null,
   } satisfies AppPage;
 }
 
@@ -45,6 +46,8 @@ function createDefaultApp(name = 'My Apps'): AngularApp {
     pages: [createHomePage(homePageId)],
     notifications: [],
     workflows: [],
+    tables: [],
+    dialogs: [],
   } satisfies AngularApp;
 }
 

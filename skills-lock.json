@@ -1,6 +1,41 @@
 {
   "version": 2,
   "skills": {
+    "cypress-author": {
+      "source": "cypress-io/ai-toolkit",
+      "commit": "9696164bfb033a2119f751688e5c5d76ab862da7",
+      "sourceType": "github",
+      "skillPath": "skills/cypress-author/SKILL.md",
+      "computedHash": "50d82db526dfcf8a0ee5268bde69cc3512be898b809aba8fd7156e386c33e809"
+    },
+    "cypress-cloud-cli": {
+      "source": "cypress-io/ai-toolkit",
+      "commit": "9696164bfb033a2119f751688e5c5d76ab862da7",
+      "sourceType": "github",
+      "skillPath": "skills/cypress-cloud-cli/SKILL.md",
+      "computedHash": "0a462a882a32e04ecbb53f4c2fe250c367f3171a811a9d608ed2e1a0922e20ad"
+    },
+    "cypress-docs": {
+      "source": "cypress-io/ai-toolkit",
+      "commit": "9696164bfb033a2119f751688e5c5d76ab862da7",
+      "sourceType": "github",
+      "skillPath": "skills/cypress-docs/SKILL.md",
+      "computedHash": "2d3807e315cb1b54f4669eac2424abb6b1f22b06f203467ed22980295f1c465b"
+    },
+    "cypress-explain": {
+      "source": "cypress-io/ai-toolkit",
+      "commit": "9696164bfb033a2119f751688e5c5d76ab862da7",
+      "sourceType": "github",
+      "skillPath": "skills/cypress-explain/SKILL.md",
+      "computedHash": "49290d4372b11a0fbbec951e3083074205ec6acf30bdd506aa50c730c2aa95e5"
+    },
+    "cypress-tap": {
+      "source": "cypress-io/ai-toolkit",
+      "commit": "9696164bfb033a2119f751688e5c5d76ab862da7",
+      "sourceType": "github",
+      "skillPath": "skills/cypress-tap/SKILL.md",
+      "computedHash": "4e36fe8bd60bdbffb86e186da45478ba1cd757801c81dcf9e6ecefb50c5f632d"
+    },
     "spartan": {
       "source": "spartan-ng/spartan",
       "commit": "0a14a52e79ebc4b5b1a45ac55041912fcd80113d",

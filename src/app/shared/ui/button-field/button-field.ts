@@ -1,9 +1,11 @@
 import { Component, inject, input } from '@angular/core';
 import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmDialogService } from '@neotic/helm/dialog';
 import { FormField } from '../../models/field';
 import { NotificationsService } from '../../services/notifications-service';
 import { PagesService } from '../../services/pages-service';
 import { WorkflowsService } from '../../services/workflows-service';
+import { openDialogById } from '../../utils/open-dialog';
 import { runWorkflow } from '../../utils/run-workflow';
 
 @Component({
@@ -25,6 +27,7 @@ export class ButtonField {
   private readonly _pagesService = inject(PagesService);
   private readonly _workflowsService = inject(WorkflowsService);
   private readonly _notificationsService = inject(NotificationsService);
+  private readonly _dialogService = inject(HlmDialogService);
 
   field = input.required<FormField>();
 
@@ -39,6 +42,8 @@ export class ButtonField {
       .find(w => w.id === workflowId);
     if (!workflow) return;
 
-    runWorkflow(workflow, this._notificationsService.notifications());
+    runWorkflow(workflow, this._notificationsService.notifications(), id =>
+      openDialogById(this._dialogService, id),
+    );
   }
 }

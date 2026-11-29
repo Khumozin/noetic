@@ -139,6 +139,7 @@ describe('PagesService', () => {
           type: 'form',
           title: '',
           rows: [{ id: expect.any(String), fields: [] }],
+          tableConfigId: null,
         },
       ]);
     });
@@ -157,6 +158,7 @@ describe('PagesService', () => {
         type: 'table',
         title: '',
         rows: [{ id: expect.any(String), fields: [] }],
+        tableConfigId: null,
       });
     });
 

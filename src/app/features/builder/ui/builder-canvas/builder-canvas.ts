@@ -1,14 +1,16 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { FormField } from '../../../../shared/models/field';
 import { FieldTypesService } from '../../../../shared/services/field-types-service';
 import { PagesService } from '../../../../shared/services/pages-service';
+import { TablesService } from '../../../../shared/services/tables-service';
+import { TablePreview } from '../../../../shared/ui/table-preview/table-preview';
 import { BuilderCanvasToolbar } from './ui/builder-canvas-toolbar/builder-canvas-toolbar';
 import { FormEditor } from './ui/form-editor/form-editor';
 import { FormPreview } from './ui/form-preview/form-preview';
 
 @Component({
-  imports: [BuilderCanvasToolbar, FormEditor, FormPreview],
+  imports: [BuilderCanvasToolbar, FormEditor, FormPreview, TablePreview],
   selector: 'app-builder-canvas',
   styles: ``,
   template: `
@@ -19,6 +21,14 @@ import { FormPreview } from './ui/form-preview/form-preview';
           <p class="text-muted-foreground mt-10 text-center text-sm">
             Select or create a page to start building.
           </p>
+        } @else if (activePage()!.type === 'table') {
+          @if (activeTable(); as table) {
+            <app-table-preview [table]="table" />
+          } @else {
+            <p class="text-muted-foreground mt-10 text-center text-sm">
+              Pick a table in Page Settings to render it here.
+            </p>
+          }
         } @else {
           @if (activePage()!.rows.length === 0) {
             <p class="text-muted-foreground mt-10 text-center text-sm">
@@ -41,8 +51,15 @@ import { FormPreview } from './ui/form-preview/form-preview';
 export class BuilderCanvas {
   protected readonly _pagesService = inject(PagesService);
   private readonly _fieldTypesService = inject(FieldTypesService);
+  private readonly _tablesService = inject(TablesService);
 
   protected readonly activePage = this._pagesService.activePage;
+
+  protected readonly activeTable = computed(() => {
+    const id = this.activePage()?.tableConfigId;
+    if (!id) return null;
+    return this._tablesService.tables().find(t => t.id === id) ?? null;
+  });
 
   onRowDrop(event: CdkDragDrop<unknown>): void {
     if (event.previousContainer !== event.container) return;
