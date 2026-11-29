@@ -1,3 +1,9 @@
+# [1.1.0-staging.9](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.8...v1.1.0-staging.9) (2026-11-29)
+
+### Features
+
+- **workflows:** add Workflows so Button fields can trigger notifications ([#16](https://github.com/Khumozin/noetic/issues/16)) ([6a81d55](https://github.com/Khumozin/noetic/commit/6a81d558f76e066a5f7c85e7f22de167f81089e8))
+
 # [1.1.0-staging.8](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.7...v1.1.0-staging.8) (2026-11-29)
 
 ### Bug Fixes
