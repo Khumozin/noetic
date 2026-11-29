@@ -106,6 +106,65 @@ describe('storedAppsSchema', () => {
     expect(result[0].pages).toEqual([]);
   });
 
+  it('should default notifications for older saves', () => {
+    const result = storedAppsSchema.parse([
+      {
+        id: 'a',
+        homePageId: null,
+        metadata: { name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' },
+      },
+    ]);
+
+    expect(result[0].notifications).toEqual([]);
+  });
+
+  it('should keep notifications, defaulting an unknown variant and duration', () => {
+    const result = storedAppsSchema.parse([
+      {
+        ...stored({ name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' })[0],
+        notifications: [
+          {
+            id: 'n1',
+            name: 'Saved',
+            title: 'Saved!',
+            variant: 'success',
+            duration: 2000,
+          },
+          { id: 'n2', name: 'Bad', title: 'Oops', variant: 'chart' },
+        ],
+      },
+    ]);
+
+    expect(result[0].notifications).toEqual([
+      {
+        id: 'n1',
+        name: 'Saved',
+        title: 'Saved!',
+        description: '',
+        variant: 'success',
+        duration: 2000,
+        closeButton: false,
+        dismissible: true,
+        position: 'default',
+        invert: false,
+        important: false,
+      },
+      {
+        id: 'n2',
+        name: 'Bad',
+        title: 'Oops',
+        description: '',
+        variant: 'info',
+        duration: 4000,
+        closeButton: false,
+        dismissible: true,
+        position: 'default',
+        invert: false,
+        important: false,
+      },
+    ]);
+  });
+
   it('should keep pages, defaulting a missing title', () => {
     const result = storedAppsSchema.parse([
       {

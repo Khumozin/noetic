@@ -1,9 +1,10 @@
 import { Routes } from '@angular/router';
 
 const BUILDER_ROUTES: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'pages' },
   {
-    path: '',
-    loadComponent: () => import('./builder'),
+    path: 'pages',
+    loadComponent: () => import('./ui/builder-pages-view/builder-pages-view'),
   },
 ];
 

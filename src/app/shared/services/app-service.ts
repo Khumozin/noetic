@@ -43,6 +43,7 @@ function createDefaultApp(name = 'My Apps'): AngularApp {
       version: '1.0.0',
     },
     pages: [createHomePage(homePageId)],
+    notifications: [],
   } satisfies AngularApp;
 }
 
