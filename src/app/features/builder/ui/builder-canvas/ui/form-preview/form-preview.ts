@@ -16,10 +16,20 @@ const VIEWPORT_WIDTHS = {
   selector: 'app-form-preview',
   styles: ``,
   template: `
-    <div class="flex w-full justify-center py-6">
+    <div
+      [class]="
+        embedded()
+          ? 'my-2 flex w-full flex-col gap-4'
+          : 'flex w-full justify-center py-6'
+      ">
       <div
-        [class]="deviceWidth()"
-        class="border-border bg-background flex flex-col gap-4 rounded-lg border p-6 shadow-md transition-[width] duration-300 ease-in-out">
+        [class]="embedded() ? '' : deviceWidth()"
+        [class.border-border]="!embedded()"
+        [class.bg-background]="!embedded()"
+        [class.border]="!embedded()"
+        [class.p-6]="!embedded()"
+        [class.shadow-md]="!embedded()"
+        class="flex flex-col gap-4 rounded-lg transition-[width] duration-300 ease-in-out">
         @for (row of rows(); track row.id) {
           <div class="flex flex-wrap gap-4">
             @for (field of row.fields; track field.id) {
@@ -37,6 +47,8 @@ export class FormPreview {
   private readonly _pagesService = inject(PagesService);
 
   rows = input.required<FormRow[]>();
+  /** When rendered inside another surface (e.g. a dialog), drop the card chrome. */
+  embedded = input(false);
 
   protected readonly deviceWidth = computed(
     () => VIEWPORT_WIDTHS[this._pagesService.viewportSize()],

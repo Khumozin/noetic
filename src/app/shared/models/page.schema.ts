@@ -19,15 +19,21 @@ export const appPageSchema = z.object({
   type: pageTypeSchema,
   title: z.string(),
   rows: rowsSchema,
+  /** Which `TableConfig` a `'table'`-type page renders. */
+  tableConfigId: z.string().nullable(),
 });
 
 export type AppPage = z.infer<typeof appPageSchema>;
 
 const requiredText = (message: string) => z.string().trim().min(1, message);
 
-/** Rules for editing a page (used by the page detail form). Everything but `id`/`rows`. */
+/**
+ * Rules for editing a page (used by the page detail form). Everything but
+ * `id`/`rows`/`tableConfigId` — the table link is edited directly, not
+ * through this validated form.
+ */
 export const pageMetadataSchema = appPageSchema
-  .omit({ id: true, rows: true })
+  .omit({ id: true, rows: true, tableConfigId: true })
   .extend({
     name: requiredText('Enter a page name.'),
     slug: requiredText('Enter a slug.').pipe(
@@ -50,4 +56,5 @@ export type PageMetadata = z.infer<typeof pageMetadataSchema>;
 export const storedPageSchema = appPageSchema.extend({
   type: pageTypeSchema.catch('custom'),
   title: z.string().default(''),
+  tableConfigId: z.string().nullable().catch(null),
 });

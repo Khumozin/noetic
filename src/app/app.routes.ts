@@ -26,6 +26,14 @@ export const routes: Routes = [
         path: 'workflows',
         loadChildren: () => import('./features/workflows/workflows.routes'),
       },
+      {
+        path: 'tables',
+        loadChildren: () => import('./features/tables/tables.routes'),
+      },
+      {
+        path: 'dialogs',
+        loadChildren: () => import('./features/dialogs/dialogs.routes'),
+      },
     ],
   },
 ];

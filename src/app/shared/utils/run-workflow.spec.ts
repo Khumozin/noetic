@@ -28,7 +28,7 @@ describe('runWorkflow', () => {
     const workflow: Workflow = {
       id: 'w1',
       name: 'Greeting',
-      steps: [{ id: 's1', type: 'show-toast', toastId: 'n1' }],
+      steps: [{ id: 's1', type: 'show-toast', toastId: 'n1', dialogId: null }],
     };
 
     runWorkflow(workflow, [notification]);
@@ -41,7 +41,9 @@ describe('runWorkflow', () => {
     const workflow: Workflow = {
       id: 'w1',
       name: 'Greeting',
-      steps: [{ id: 's1', type: 'show-toast', toastId: 'missing' }],
+      steps: [
+        { id: 's1', type: 'show-toast', toastId: 'missing', dialogId: null },
+      ],
     };
 
     expect(() => runWorkflow(workflow, [notification])).not.toThrow();
@@ -52,7 +54,7 @@ describe('runWorkflow', () => {
     const workflow: Workflow = {
       id: 'w1',
       name: 'Greeting',
-      steps: [{ id: 's1', type: 'show-toast', toastId: null }],
+      steps: [{ id: 's1', type: 'show-toast', toastId: null, dialogId: null }],
     };
 
     expect(() => runWorkflow(workflow, [notification])).not.toThrow();
@@ -74,8 +76,8 @@ describe('runWorkflow', () => {
       id: 'w1',
       name: 'Multi',
       steps: [
-        { id: 's1', type: 'show-toast', toastId: 'n1' },
-        { id: 's2', type: 'show-toast', toastId: 'n2' },
+        { id: 's1', type: 'show-toast', toastId: 'n1', dialogId: null },
+        { id: 's2', type: 'show-toast', toastId: 'n2', dialogId: null },
       ],
     };
 
@@ -88,5 +90,48 @@ describe('runWorkflow', () => {
       expect.anything(),
     );
     expect(success).toHaveBeenNthCalledWith(2, 'Second', expect.anything());
+  });
+
+  describe('show-dialog steps', () => {
+    it('calls openDialog with the configured dialogId', () => {
+      const openDialog = vi.fn();
+      const workflow: Workflow = {
+        id: 'w1',
+        name: 'Open it',
+        steps: [
+          { id: 's1', type: 'show-dialog', toastId: null, dialogId: 'd1' },
+        ],
+      };
+
+      runWorkflow(workflow, [], openDialog);
+
+      expect(openDialog).toHaveBeenCalledWith('d1');
+    });
+
+    it('does nothing if no openDialog callback is given', () => {
+      const workflow: Workflow = {
+        id: 'w1',
+        name: 'Open it',
+        steps: [
+          { id: 's1', type: 'show-dialog', toastId: null, dialogId: 'd1' },
+        ],
+      };
+
+      expect(() => runWorkflow(workflow, [])).not.toThrow();
+    });
+
+    it('does nothing if the step has no dialogId, without throwing', () => {
+      const openDialog = vi.fn();
+      const workflow: Workflow = {
+        id: 'w1',
+        name: 'Open it',
+        steps: [
+          { id: 's1', type: 'show-dialog', toastId: null, dialogId: null },
+        ],
+      };
+
+      expect(() => runWorkflow(workflow, [], openDialog)).not.toThrow();
+      expect(openDialog).not.toHaveBeenCalled();
+    });
   });
 });

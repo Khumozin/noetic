@@ -1,0 +1,240 @@
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { AppService } from './app-service';
+import { TablesService } from './tables-service';
+
+describe('TablesService', () => {
+  let service: TablesService;
+  let apps: AppService;
+
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+    });
+    TestBed.configureTestingModule({});
+    apps = TestBed.inject(AppService);
+    service = TestBed.inject(TablesService);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
+
+  describe('tables', () => {
+    it('should start empty', () => {
+      expect(service.tables()).toEqual([]);
+    });
+
+    it('should reflect the active app tables', () => {
+      const id = service.addTable({ name: 'A' });
+      expect(service.tables().map(t => t.id)).toEqual([id]);
+
+      apps.createApp('Two');
+      expect(service.tables()).toEqual([]); // Two's own, unrelated app
+
+      apps.selectApp(apps.apps()[0].id);
+      expect(service.tables().map(t => t.id)).toEqual([id]);
+    });
+  });
+
+  describe('selectTable / activeTable', () => {
+    it('should default to null when nothing is selected', () => {
+      service.addTable();
+
+      expect(service.activeTable()).toBeNull();
+    });
+
+    it('should select the matching table', () => {
+      const id = service.addTable({ name: 'A' });
+
+      service.selectTable(id);
+
+      expect(service.activeTable()?.id).toBe(id);
+    });
+
+    it('should not fall back to the first table when the selected one is gone', () => {
+      const id = service.addTable({ name: 'A' });
+      service.selectTable(id);
+
+      service.deleteTable(id);
+
+      expect(service.activeTable()).toBeNull();
+      expect(service.tables()).toEqual([]);
+    });
+  });
+
+  describe('addTable', () => {
+    it('should apply sensible defaults', () => {
+      const id = service.addTable();
+
+      expect(service.tables()[0]).toEqual({
+        id,
+        name: 'New Table',
+        dataSourceType: 'static',
+        staticData: [],
+        columns: [],
+        rowActions: [],
+        paginated: true,
+        pageSize: 10,
+        searchable: false,
+      });
+    });
+
+    it('should accept overrides', () => {
+      service.addTable({ name: 'Users', dataSourceType: 'fake' });
+
+      expect(service.tables()[0]).toEqual(
+        expect.objectContaining({ name: 'Users', dataSourceType: 'fake' }),
+      );
+    });
+  });
+
+  describe('updateTable', () => {
+    it('should merge the given fields', () => {
+      const id = service.addTable({ name: 'A' });
+
+      service.updateTable(id, { name: 'B' });
+
+      expect(service.tables()[0]).toEqual(
+        expect.objectContaining({ name: 'B' }),
+      );
+    });
+  });
+
+  describe('deleteTable', () => {
+    it('should remove the table, even if it is the only one', () => {
+      const id = service.addTable();
+
+      service.deleteTable(id);
+
+      expect(service.tables()).toEqual([]);
+    });
+
+    it('should leave other tables untouched', () => {
+      const first = service.addTable({ name: 'A' });
+      service.addTable({ name: 'B' });
+
+      service.deleteTable(first);
+
+      expect(service.tables()).toHaveLength(1);
+      expect(service.tables()[0].name).toBe('B');
+    });
+  });
+
+  describe('column mutators', () => {
+    it('should append a text column with sensible defaults', () => {
+      const id = service.addTable();
+
+      service.addColumn(id);
+
+      expect(service.tables()[0].columns).toHaveLength(1);
+      expect(service.tables()[0].columns[0]).toEqual(
+        expect.objectContaining({ type: 'text', sortable: false }),
+      );
+    });
+
+    it('should patch only the targeted column', () => {
+      const id = service.addTable();
+      service.addColumn(id);
+      service.addColumn(id);
+      const [first, second] = service.tables()[0].columns;
+
+      service.updateColumn(id, second.id, { header: 'Renamed' });
+
+      expect(service.tables()[0].columns[0]).toEqual(
+        expect.objectContaining({ id: first.id, header: 'New Column' }),
+      );
+      expect(service.tables()[0].columns[1]).toEqual(
+        expect.objectContaining({ id: second.id, header: 'Renamed' }),
+      );
+    });
+
+    it('should remove only the targeted column', () => {
+      const id = service.addTable();
+      service.addColumn(id);
+      service.addColumn(id);
+      const [first, second] = service.tables()[0].columns;
+
+      service.removeColumn(id, first.id);
+
+      expect(service.tables()[0].columns).toEqual([second]);
+    });
+
+    it('should move a column up, and no-op when already first', () => {
+      const id = service.addTable();
+      service.addColumn(id);
+      service.addColumn(id);
+      const [first, second] = service.tables()[0].columns;
+
+      service.moveColumnUp(id, second.id);
+      expect(service.tables()[0].columns.map(c => c.id)).toEqual([
+        second.id,
+        first.id,
+      ]);
+
+      service.moveColumnUp(id, second.id);
+      expect(service.tables()[0].columns.map(c => c.id)).toEqual([
+        second.id,
+        first.id,
+      ]);
+    });
+
+    it('should move a column down, and no-op when already last', () => {
+      const id = service.addTable();
+      service.addColumn(id);
+      service.addColumn(id);
+      const [first, second] = service.tables()[0].columns;
+
+      service.moveColumnDown(id, first.id);
+      expect(service.tables()[0].columns.map(c => c.id)).toEqual([
+        second.id,
+        first.id,
+      ]);
+
+      service.moveColumnDown(id, first.id);
+      expect(service.tables()[0].columns.map(c => c.id)).toEqual([
+        second.id,
+        first.id,
+      ]);
+    });
+  });
+
+  describe('row action mutators', () => {
+    it('should append an action with no workflow selected', () => {
+      const id = service.addTable();
+
+      service.addRowAction(id);
+
+      expect(service.tables()[0].rowActions).toHaveLength(1);
+      expect(service.tables()[0].rowActions[0]).toEqual(
+        expect.objectContaining({ workflowId: null }),
+      );
+    });
+
+    it('should patch only the targeted action', () => {
+      const id = service.addTable();
+      service.addRowAction(id);
+      const actionId = service.tables()[0].rowActions[0].id;
+
+      service.updateRowAction(id, actionId, { workflowId: 'w1' });
+
+      expect(service.tables()[0].rowActions[0].workflowId).toBe('w1');
+    });
+
+    it('should remove only the targeted action', () => {
+      const id = service.addTable();
+      service.addRowAction(id);
+      service.addRowAction(id);
+      const [first, second] = service.tables()[0].rowActions;
+
+      service.removeRowAction(id, first.id);
+
+      expect(service.tables()[0].rowActions).toEqual([second]);
+    });
+  });
+});

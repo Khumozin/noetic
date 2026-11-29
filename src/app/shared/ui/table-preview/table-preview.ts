@@ -1,0 +1,249 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmDialogService } from '@neotic/helm/dialog';
+import { HlmInputImports } from '@neotic/helm/input';
+import { HlmTableImports } from '@neotic/helm/table';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideArrowDown,
+  lucideArrowUp,
+  lucideArrowUpDown,
+  lucideChevronLeft,
+  lucideChevronRight,
+} from '@ng-icons/lucide';
+import { TableColumn, TableConfig } from '../../models/table.schema';
+import { NotificationsService } from '../../services/notifications-service';
+import { WorkflowsService } from '../../services/workflows-service';
+import { generateFakeRows } from '../../utils/fake-table-data';
+import { openDialogById } from '../../utils/open-dialog';
+import { runWorkflow } from '../../utils/run-workflow';
+
+interface SortState {
+  columnId: string;
+  direction: 'asc' | 'desc';
+}
+
+@Component({
+  imports: [HlmButtonImports, HlmInputImports, HlmTableImports, NgIcon],
+  providers: [
+    provideIcons({
+      lucideArrowDown,
+      lucideArrowUp,
+      lucideArrowUpDown,
+      lucideChevronLeft,
+      lucideChevronRight,
+    }),
+  ],
+  selector: 'app-table-preview',
+  styles: ``,
+  template: `
+    <div class="flex flex-col gap-3">
+      @if (table().searchable) {
+        <input
+          hlmInput
+          placeholder="Search..."
+          data-cy="table-search"
+          class="max-w-xs"
+          [value]="searchTerm()"
+          (input)="searchTerm.set($any($event.target).value)" />
+      }
+
+      <div hlmTableContainer class="rounded-md border">
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              @for (column of table().columns; track column.id) {
+                <th hlmTh>
+                  @if (column.sortable) {
+                    <button
+                      type="button"
+                      class="flex items-center gap-1"
+                      [attr.data-cy]="'table-sort-' + column.id"
+                      (click)="toggleSort(column)">
+                      {{ column.header }}
+                      <ng-icon
+                        hlm
+                        [name]="sortIcon(column)"
+                        class="text-muted-foreground"
+                        aria-hidden="true" />
+                    </button>
+                  } @else {
+                    {{ column.header }}
+                  }
+                </th>
+              }
+              @if (table().rowActions.length > 0) {
+                <th hlmTh>Actions</th>
+              }
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (row of pagedRows(); track $index) {
+              <tr hlmTr>
+                @for (column of table().columns; track column.id) {
+                  <td hlmTd>{{ cellValue(row, column) }}</td>
+                }
+                @if (table().rowActions.length > 0) {
+                  <td hlmTd>
+                    <div class="flex gap-1">
+                      @for (action of table().rowActions; track action.id) {
+                        <button
+                          hlmBtn
+                          size="sm"
+                          variant="outline"
+                          [attr.data-cy]="'row-action-' + action.id"
+                          (click)="runRowAction(action.workflowId)">
+                          {{ action.label }}
+                        </button>
+                      }
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr hlmTr>
+                <td
+                  hlmTd
+                  [attr.colspan]="
+                    table().columns.length +
+                    (table().rowActions.length > 0 ? 1 : 0)
+                  "
+                  class="text-muted-foreground text-center">
+                  No rows.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (table().paginated && pageCount() > 1) {
+        <div class="flex items-center justify-end gap-2">
+          <span class="text-muted-foreground text-xs">
+            Page {{ currentPage() + 1 }} of {{ pageCount() }}
+          </span>
+          <button
+            hlmBtn
+            size="icon"
+            variant="outline"
+            data-cy="table-prev-page"
+            [disabled]="currentPage() === 0"
+            (click)="page.set(currentPage() - 1)">
+            <ng-icon hlm name="lucideChevronLeft" aria-hidden="true" />
+          </button>
+          <button
+            hlmBtn
+            size="icon"
+            variant="outline"
+            data-cy="table-next-page"
+            [disabled]="currentPage() >= pageCount() - 1"
+            (click)="page.set(currentPage() + 1)">
+            <ng-icon hlm name="lucideChevronRight" aria-hidden="true" />
+          </button>
+        </div>
+      }
+    </div>
+  `,
+})
+export class TablePreview {
+  private readonly _workflowsService = inject(WorkflowsService);
+  private readonly _notificationsService = inject(NotificationsService);
+  private readonly _dialogService = inject(HlmDialogService);
+
+  table = input.required<TableConfig>();
+
+  protected readonly searchTerm = signal('');
+  protected readonly sort = signal<SortState | null>(null);
+  protected readonly page = signal(0);
+
+  private readonly _rows = computed<Record<string, unknown>[]>(() => {
+    const table = this.table();
+    return table.dataSourceType === 'fake'
+      ? generateFakeRows(table.columns)
+      : table.staticData;
+  });
+
+  private readonly _filteredRows = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    if (!term || !this.table().searchable) return this._rows();
+    return this._rows().filter(row =>
+      Object.values(row).some(value =>
+        String(value).toLowerCase().includes(term),
+      ),
+    );
+  });
+
+  private readonly _sortedRows = computed(() => {
+    const sort = this.sort();
+    const column = this.table().columns.find(c => c.id === sort?.columnId);
+    if (!sort || !column) return this._filteredRows();
+
+    const rows = [...this._filteredRows()];
+    rows.sort((a, b) => {
+      const aValue = a[column.key];
+      const bValue = b[column.key];
+      if (aValue === bValue) return 0;
+      return (aValue ?? '') < (bValue ?? '') ? -1 : 1;
+    });
+    return sort.direction === 'desc' ? rows.reverse() : rows;
+  });
+
+  protected readonly pageCount = computed(() =>
+    Math.max(
+      1,
+      Math.ceil(this._sortedRows().length / (this.table().pageSize || 10)),
+    ),
+  );
+
+  protected readonly currentPage = computed(() =>
+    Math.min(this.page(), this.pageCount() - 1),
+  );
+
+  protected readonly pagedRows = computed(() => {
+    const rows = this._sortedRows();
+    if (!this.table().paginated) return rows;
+
+    const size = this.table().pageSize || 10;
+    const start = this.currentPage() * size;
+    return rows.slice(start, start + size);
+  });
+
+  protected cellValue(
+    row: Record<string, unknown>,
+    column: TableColumn,
+  ): string {
+    const value = row[column.key];
+    if (column.type === 'boolean') return value ? 'Yes' : 'No';
+    return value === undefined || value === null ? '' : String(value);
+  }
+
+  protected toggleSort(column: TableColumn): void {
+    const current = this.sort();
+    if (current?.columnId !== column.id) {
+      this.sort.set({ columnId: column.id, direction: 'asc' });
+      return;
+    }
+    this.sort.set(
+      current.direction === 'asc'
+        ? { columnId: column.id, direction: 'desc' }
+        : null,
+    );
+  }
+
+  protected sortIcon(column: TableColumn): string {
+    const sort = this.sort();
+    if (sort?.columnId !== column.id) return 'lucideArrowUpDown';
+    return sort.direction === 'asc' ? 'lucideArrowUp' : 'lucideArrowDown';
+  }
+
+  protected runRowAction(workflowId: string | null): void {
+    if (!workflowId) return;
+    const workflow = this._workflowsService
+      .workflows()
+      .find(w => w.id === workflowId);
+    if (!workflow) return;
+    runWorkflow(workflow, this._notificationsService.notifications(), id =>
+      openDialogById(this._dialogService, id),
+    );
+  }
+}

@@ -64,6 +64,18 @@ describe('Sidebar', () => {
         icon: 'lucideWorkflow',
         items: [],
       },
+      {
+        title: 'Tables',
+        url: '/tables',
+        icon: 'lucideTable2',
+        items: [],
+      },
+      {
+        title: 'Dialogs',
+        url: '/dialogs',
+        icon: 'lucideAppWindow',
+        items: [],
+      },
     ]);
   });
 
