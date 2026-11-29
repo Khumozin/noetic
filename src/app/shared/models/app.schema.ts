@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedToastConfigSchema, ToastConfig } from './notification.schema';
 import { AppPage, storedPageSchema } from './page.schema';
 
 const requiredText = (message: string) => z.string().trim().min(1, message);
@@ -42,6 +43,7 @@ export interface AngularApp {
   homePageId: string | null;
   metadata: ApplicationMetadata;
   pages: AppPage[];
+  notifications: ToastConfig[];
 }
 
 /**
@@ -62,6 +64,7 @@ export const storedAppsSchema = z
         version: z.string(),
       }),
       pages: z.array(storedPageSchema).default([]),
+      notifications: z.array(storedToastConfigSchema).default([]),
     }),
   )
   .min(1);

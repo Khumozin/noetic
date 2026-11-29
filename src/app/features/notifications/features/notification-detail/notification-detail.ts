@@ -1,0 +1,252 @@
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  untracked,
+} from '@angular/core';
+import {
+  form,
+  FormField,
+  submit,
+  validateStandardSchema,
+} from '@angular/forms/signals';
+import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmFieldImports } from '@neotic/helm/field';
+import { HlmInputImports } from '@neotic/helm/input';
+import { HlmSelectImports } from '@neotic/helm/select';
+import { HlmTextareaImports } from '@neotic/helm/textarea';
+import { toast } from '@spartan-ng/brain/sonner';
+import {
+  NotificationMetadata,
+  notificationMetadataSchema,
+  ToastVariant,
+  toastVariantSchema,
+} from '../../../../shared/models/notification.schema';
+import { NotificationsService } from '../../../../shared/services/notifications-service';
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+// derived from the schema so a new variant only needs adding there
+const TOAST_VARIANTS: { value: ToastVariant; label: string }[] =
+  toastVariantSchema.options.map(value => ({
+    value,
+    label: capitalize(value),
+  }));
+
+const EMPTY_NOTIFICATION: NotificationMetadata = {
+  name: '',
+  title: '',
+  description: '',
+  variant: 'info',
+  duration: 4000,
+};
+
+@Component({
+  imports: [
+    FormField,
+    HlmButtonImports,
+    HlmFieldImports,
+    HlmInputImports,
+    HlmSelectImports,
+    HlmTextareaImports,
+  ],
+  selector: 'app-notification-detail',
+  styles: ``,
+  template: `
+    <div class="flex h-full w-full flex-col">
+      <div
+        class="border-border flex h-12 shrink-0 items-center justify-between gap-2 border-b px-3">
+        <h2
+          class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+          Notification Settings
+        </h2>
+        @if (_notificationsService.activeNotification(); as notification) {
+          <span class="text-muted-foreground min-w-0 truncate text-xs">
+            {{ notification.name }}
+          </span>
+        }
+      </div>
+
+      @if (_notificationsService.activeNotification(); as notification) {
+        <form
+          class="flex min-h-0 flex-1 flex-col"
+          novalidate
+          (submit)="save($event)">
+          <div class="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
+            <div hlmField>
+              <label hlmFieldLabel for="notification-name">Name</label>
+              <input
+                hlmInput
+                id="notification-name"
+                data-cy="setting-name"
+                autocomplete="off"
+                [formField]="notificationForm.name" />
+              @if (notificationForm.name().touched()) {
+                @for (error of notificationForm.name().errors(); track error) {
+                  <hlm-field-error class="text-xs">
+                    {{ error.message }}
+                  </hlm-field-error>
+                }
+              }
+            </div>
+
+            <div hlmField>
+              <label hlmFieldLabel for="notification-title">Title</label>
+              <input
+                hlmInput
+                id="notification-title"
+                data-cy="setting-title"
+                autocomplete="off"
+                [formField]="notificationForm.title" />
+              @if (notificationForm.title().touched()) {
+                @for (error of notificationForm.title().errors(); track error) {
+                  <hlm-field-error class="text-xs">
+                    {{ error.message }}
+                  </hlm-field-error>
+                }
+              }
+            </div>
+
+            <div hlmField>
+              <label hlmFieldLabel for="notification-description">
+                Description
+                <span class="text-muted-foreground text-xs font-normal">
+                  (optional)
+                </span>
+              </label>
+              <textarea
+                hlmTextarea
+                id="notification-description"
+                data-cy="setting-description"
+                [formField]="notificationForm.description"></textarea>
+            </div>
+
+            <div hlmField>
+              <label hlmFieldLabel for="notification-variant">Variant</label>
+              <hlm-select
+                [formField]="notificationForm.variant"
+                [itemToString]="variantLabel">
+                <hlm-select-trigger
+                  buttonId="notification-variant"
+                  data-cy="setting-variant"
+                  class="w-full">
+                  <hlm-select-value />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  @for (option of variants; track option.value) {
+                    <hlm-select-item
+                      [value]="option.value"
+                      [attr.data-cy]="'setting-variant-option-' + option.value">
+                      {{ option.label }}
+                    </hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select>
+            </div>
+
+            <div hlmField>
+              <label hlmFieldLabel for="notification-duration">
+                Duration (ms)
+              </label>
+              <input
+                hlmInput
+                type="number"
+                id="notification-duration"
+                data-cy="setting-duration"
+                autocomplete="off"
+                [formField]="notificationForm.duration" />
+              @if (notificationForm.duration().touched()) {
+                @for (
+                  error of notificationForm.duration().errors();
+                  track error
+                ) {
+                  <hlm-field-error class="text-xs">
+                    {{ error.message }}
+                  </hlm-field-error>
+                }
+              }
+            </div>
+          </div>
+
+          <div
+            class="border-border flex shrink-0 flex-wrap justify-end gap-2 border-t p-3">
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              [disabled]="!isChanged()"
+              (click)="reset()">
+              Reset
+            </button>
+            <button hlmBtn type="submit" [disabled]="!isChanged()">Save</button>
+          </div>
+        </form>
+      } @else {
+        <div
+          class="text-muted-foreground flex flex-1 items-center justify-center p-3 text-center text-xs">
+          Select a notification to edit its settings.
+        </div>
+      }
+    </div>
+  `,
+})
+export default class NotificationDetail {
+  protected readonly _notificationsService = inject(NotificationsService);
+
+  protected readonly variants = TOAST_VARIANTS;
+
+  // last saved values for the selected notification
+  private readonly _saved = computed<NotificationMetadata>(() => {
+    const notification = this._notificationsService.activeNotification();
+    if (!notification) return EMPTY_NOTIFICATION;
+    const { name, title, description, variant, duration } = notification;
+    return { name, title, description, variant, duration };
+  });
+
+  // reset the form only when the selected notification changes, not on every save
+  protected readonly model = linkedSignal<
+    string | undefined,
+    NotificationMetadata
+  >({
+    source: () => this._notificationsService.activeNotification()?.id,
+    computation: () => untracked(() => this._saved()),
+  });
+
+  protected readonly isChanged = computed(() => {
+    const value = this.model();
+    const saved = this._saved();
+    return (Object.keys(saved) as (keyof NotificationMetadata)[]).some(
+      key => value[key] !== saved[key],
+    );
+  });
+
+  protected readonly notificationForm = form(this.model, path => {
+    validateStandardSchema(path, notificationMetadataSchema);
+  });
+
+  protected readonly variantLabel = (value: ToastVariant) => capitalize(value);
+
+  protected async save(event: Event): Promise<void> {
+    event.preventDefault();
+
+    const notification = this._notificationsService.activeNotification();
+    if (!notification) return;
+
+    // submit() marks every field touched and only runs the action when valid
+    await submit(this.notificationForm, async () => {
+      // parse to apply the schema's trimming before saving
+      const data = notificationMetadataSchema.parse(this.model());
+      this._notificationsService.updateNotification(notification.id, data);
+      this.notificationForm().reset(data);
+      toast.success('Notification settings saved');
+      return undefined;
+    });
+  }
+
+  protected reset(): void {
+    this.notificationForm().reset(this._saved());
+  }
+}

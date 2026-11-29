@@ -52,6 +52,12 @@ describe('Sidebar', () => {
         icon: 'lucidePencilRuler',
         items: [],
       },
+      {
+        title: 'Notifications',
+        url: '/notifications',
+        icon: 'lucideBell',
+        items: [],
+      },
     ]);
   });
 

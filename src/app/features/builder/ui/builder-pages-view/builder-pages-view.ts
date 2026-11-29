@@ -1,13 +1,13 @@
 import { CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { Component } from '@angular/core';
-import { BuilderCanvas } from './ui/builder-canvas/builder-canvas';
-import { BuilderLeftPanel } from './ui/builder-left-panel/builder-left-panel';
-import { BuilderRightPanel } from './ui/builder-right-panel/builder-right-panel';
+import { BuilderCanvas } from '../builder-canvas/builder-canvas';
+import { BuilderLeftPanel } from '../builder-left-panel/builder-left-panel';
+import { BuilderRightPanel } from '../builder-right-panel/builder-right-panel';
 
 @Component({
   hostDirectives: [CdkDropListGroup],
   imports: [BuilderLeftPanel, BuilderCanvas, BuilderRightPanel],
-  selector: 'app-builder',
+  selector: 'app-builder-pages-view',
   styles: ``,
   template: `
     <aside class="border-border h-full w-72 shrink-0 overflow-hidden border-r">
@@ -24,4 +24,4 @@ import { BuilderRightPanel } from './ui/builder-right-panel/builder-right-panel'
     class: 'flex h-full w-full',
   },
 })
-export default class Builder {}
+export default class BuilderPagesView {}

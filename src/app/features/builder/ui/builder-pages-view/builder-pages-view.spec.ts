@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import Builder from './builder';
+import BuilderPagesView from './builder-pages-view';
 
-describe('Builder', () => {
-  let component: Builder;
-  let fixture: ComponentFixture<Builder>;
+describe('BuilderPagesView', () => {
+  let component: BuilderPagesView;
+  let fixture: ComponentFixture<BuilderPagesView>;
   let el: HTMLElement;
 
   beforeEach(async () => {
@@ -13,10 +13,10 @@ describe('Builder', () => {
       setItem: () => undefined,
     });
     await TestBed.configureTestingModule({
-      imports: [Builder],
+      imports: [BuilderPagesView],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(Builder);
+    fixture = TestBed.createComponent(BuilderPagesView);
     component = fixture.componentInstance;
     el = fixture.nativeElement;
     await fixture.whenStable();

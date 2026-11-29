@@ -50,6 +50,12 @@ const data = {
       icon: 'lucidePencilRuler',
       items: [],
     },
+    {
+      title: 'Notifications',
+      url: '/notifications',
+      icon: 'lucideBell',
+      items: [],
+    },
   ],
 };
 

@@ -17,6 +17,11 @@ export const routes: Routes = [
         path: 'builder',
         loadChildren: () => import('./features/builder/builder.routes'),
       },
+      {
+        path: 'notifications',
+        loadChildren: () =>
+          import('./features/notifications/notifications.routes'),
+      },
     ],
   },
 ];
