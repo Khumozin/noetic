@@ -22,6 +22,10 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/notifications/notifications.routes'),
       },
+      {
+        path: 'workflows',
+        loadChildren: () => import('./features/workflows/workflows.routes'),
+      },
     ],
   },
 ];

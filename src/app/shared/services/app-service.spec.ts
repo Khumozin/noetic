@@ -11,6 +11,7 @@ function makeApp(id: string, name = id): AngularApp {
     homePageId: `${id}-home`,
     pages: [],
     notifications: [],
+    workflows: [],
     metadata: {
       name,
       slug: name,

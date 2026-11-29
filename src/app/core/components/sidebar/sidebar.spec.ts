@@ -58,6 +58,12 @@ describe('Sidebar', () => {
         icon: 'lucideBell',
         items: [],
       },
+      {
+        title: 'Workflows',
+        url: '/workflows',
+        icon: 'lucideWorkflow',
+        items: [],
+      },
     ]);
   });
 

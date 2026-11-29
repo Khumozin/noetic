@@ -7,6 +7,7 @@ import {
   FieldGroupSettingsDefinition,
   FormField,
 } from '../../../../shared/models/field';
+import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { FieldSettingsPanel, SettingChangeEvent } from './field-settings-panel';
 
 const FIELD: FormField = {
@@ -59,6 +60,16 @@ describe('FieldSettingsPanel', () => {
       getItem: () => null,
       setItem: () => undefined,
     });
+    // the select's overlay panel needs these, which jsdom doesn't implement
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
 
     await TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -118,5 +129,92 @@ describe('FieldSettingsPanel', () => {
     await fixture.whenStable();
 
     expect(emitted).toHaveBeenCalledWith({ key: 'required', value: true });
+  });
+
+  describe('workflow setting', () => {
+    const WORKFLOW_GROUP: FieldGroupSettingsDefinition = {
+      label: 'Buttons',
+      key: 'button',
+      settings: [
+        { type: 'workflow', key: 'onClickWorkflowId', label: 'On Click' },
+      ],
+    };
+
+    let workflows: WorkflowsService;
+    let workflowFixture: ComponentFixture<HostComponent>;
+    let workflowEl: HTMLElement;
+    let workflowPanel: FieldSettingsPanel;
+
+    beforeEach(async () => {
+      workflows = TestBed.inject(WorkflowsService);
+      workflowFixture = TestBed.createComponent(HostComponent);
+      workflowFixture.componentInstance.group = WORKFLOW_GROUP;
+      workflowEl = workflowFixture.nativeElement;
+      workflowPanel = workflowFixture.debugElement.query(
+        By.directive(FieldSettingsPanel),
+      ).componentInstance;
+      await workflowFixture.whenStable();
+    });
+
+    const trigger = () =>
+      workflowEl.querySelector<HTMLButtonElement>(
+        '#setting-onClickWorkflowId',
+      )!;
+
+    async function chooseWorkflow(label: string) {
+      trigger().click();
+      await workflowFixture.whenStable();
+      const item = Array.from(
+        document.querySelectorAll<HTMLElement>('hlm-select-item'),
+      ).find(i => i.textContent?.trim() === label)!;
+      item.click();
+      await workflowFixture.whenStable();
+    }
+
+    it('should list "None" plus every workflow by name', async () => {
+      workflows.addWorkflow({ name: 'Greeting' });
+      await workflowFixture.whenStable();
+
+      trigger().click();
+      await workflowFixture.whenStable();
+      const labels = Array.from(
+        document.querySelectorAll('hlm-select-item'),
+      ).map(i => i.textContent?.trim());
+
+      expect(labels).toEqual(['None', 'Greeting']);
+    });
+
+    it('should emit the workflow id when one is chosen', async () => {
+      const id = workflows.addWorkflow({ name: 'Greeting' });
+      await workflowFixture.whenStable();
+      const emitted = vi.fn<(event: SettingChangeEvent) => void>();
+      workflowPanel.settingChange.subscribe(emitted);
+
+      await chooseWorkflow('Greeting');
+
+      expect(emitted).toHaveBeenCalledWith({
+        key: 'onClickWorkflowId',
+        value: id,
+      });
+    });
+
+    it('should emit undefined when switching back to "None"', async () => {
+      const id = workflows.addWorkflow({ name: 'Greeting' });
+      // simulate the parent persisting a previous selection back onto the field
+      workflowFixture.componentInstance.field = {
+        ...workflowFixture.componentInstance.field,
+        onClickWorkflowId: id,
+      };
+      await workflowFixture.whenStable();
+      const emitted = vi.fn<(event: SettingChangeEvent) => void>();
+      workflowPanel.settingChange.subscribe(emitted);
+
+      await chooseWorkflow('None');
+
+      expect(emitted).toHaveBeenCalledWith({
+        key: 'onClickWorkflowId',
+        value: undefined,
+      });
+    });
   });
 });

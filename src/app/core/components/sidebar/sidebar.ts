@@ -12,6 +12,7 @@ import {
   lucideLayoutTemplate,
   lucidePencilRuler,
   lucideTable2,
+  lucideWorkflow,
 } from '@ng-icons/lucide';
 import { NavMain } from '../nav-main/nav-main';
 import { NavUser } from '../nav-user/nav-user';
@@ -56,6 +57,12 @@ const data = {
       icon: 'lucideBell',
       items: [],
     },
+    {
+      title: 'Workflows',
+      url: '/workflows',
+      icon: 'lucideWorkflow',
+      items: [],
+    },
   ],
 };
 
@@ -73,6 +80,7 @@ const data = {
       lucideGitBranch,
       lucideChevronsUpDown,
       lucidePencilRuler,
+      lucideWorkflow,
     }),
   ],
   selector: 'app-sidebar',

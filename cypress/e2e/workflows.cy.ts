@@ -1,0 +1,115 @@
+function seedNotifications() {
+  cy.fixture('dev-app.json').then(apps => {
+    cy.visit('/notifications', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('noetic-apps', JSON.stringify(apps));
+        win.localStorage.setItem('noetic-app-active-id', apps[0].id);
+      },
+    });
+  });
+}
+
+function selectByContent(name: string) {
+  cy.contains('[hlmItemContent]', name).click();
+}
+
+const VIEW_TRANSITION_SETTLE_MS = 500;
+
+describe('Workflows', () => {
+  beforeEach(() => seedNotifications());
+
+  it('shows an empty list and no settings panel when the app has no workflows', () => {
+    cy.visit('/workflows');
+
+    cy.get('[data-cy^=workflow-item-]').should('not.exist');
+    cy.contains('Workflows').should('be.visible');
+    cy.contains('Workflow Settings').should('not.exist');
+  });
+
+  it('creates a workflow, adds a step, picks a notification, and renames it', () => {
+    cy.get('[data-cy=add-notification]').click();
+    selectByContent('New Notification');
+    cy.get('#notification-name').clear().type('Welcome');
+    cy.contains('button', 'Save').click();
+
+    cy.visit('/workflows');
+    cy.get('[data-cy=add-workflow]').click();
+    selectByContent('New Workflow');
+
+    cy.get('#workflow-name').clear().type('On Signup');
+    cy.contains('button', 'Save').click();
+
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-select-]').click();
+    cy.contains('hlm-select-item', 'Welcome').click();
+
+    cy.contains('[data-cy^=workflow-item-]', 'On Signup').should('exist');
+    cy.contains('[data-cy^=workflow-item-]', '1 step').should('exist');
+  });
+
+  it('reorders and removes steps', () => {
+    cy.visit('/workflows');
+    cy.get('[data-cy=add-workflow]').click();
+    selectByContent('New Workflow');
+
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-select-]').should('have.length', 2);
+
+    cy.get('[data-cy^=move-step-up-]').first().should('be.disabled');
+    cy.get('[data-cy^=move-step-down-]').last().should('be.disabled');
+
+    cy.get('[data-cy=remove-step]').first().click();
+    cy.get('[id^=step-select-]').should('have.length', 1);
+  });
+
+  it('runs a workflow manually and fires the configured toast', () => {
+    cy.get('[data-cy=add-notification]').click();
+    selectByContent('New Notification');
+    cy.get('#notification-title').clear().type('Run button fired this');
+    cy.contains('button', 'Save').click();
+
+    cy.visit('/workflows');
+    cy.get('[data-cy=add-workflow]').click();
+    selectByContent('New Workflow');
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-select-]').click();
+    cy.contains('hlm-select-item', 'New Notification').click();
+
+    cy.get('[data-cy=run-workflow]').click();
+
+    cy.contains('Run button fired this').should('be.visible');
+  });
+
+  it('runs a workflow from a Button field, only in Preview mode', () => {
+    cy.get('[data-cy=add-notification]').click();
+    selectByContent('New Notification');
+    cy.get('#notification-title').clear().type('Button triggered this');
+    cy.contains('button', 'Save').click();
+
+    cy.visit('/workflows');
+    cy.get('[data-cy=add-workflow]').click();
+    selectByContent('New Workflow');
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-select-]').click();
+    cy.contains('hlm-select-item', 'New Notification').click();
+    cy.contains('[data-cy^=workflow-item-]', 'New Workflow').should('exist');
+
+    cy.visit('/builder');
+    cy.get('[data-cy=palette-field-button]').scrollIntoView().dragTo('[data-cy=row-dropzone]');
+    cy.wait(VIEW_TRANSITION_SETTLE_MS);
+    cy.get('[data-cy=canvas-field-button]').click();
+
+    cy.get('[data-cy=setting-onClickWorkflowId]').click();
+    cy.contains('hlm-select-item', 'New Workflow').click();
+
+    // clicking the button in editor mode must not fire anything
+    cy.get('[data-cy=canvas-field-button] button:not([data-cy=remove-field])').click();
+    cy.contains('Button triggered this').should('not.exist');
+
+    cy.get('[aria-label=Preview]').click();
+    cy.get('app-form-preview').contains('button', 'Button').click();
+
+    cy.contains('Button triggered this').should('be.visible');
+  });
+});
