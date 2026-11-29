@@ -84,15 +84,16 @@ describe('Notifications', () => {
     cy.get('[data-cy^=notification-item-]').should('not.exist');
   });
 
-  it('fires a real toast preview from the settings panel', () => {
+  it('previews unsaved edits as a real toast, without saving them', () => {
     cy.get('[data-cy=add-notification]').click();
     selectNotification('New Notification');
-    cy.get('#notification-title').clear().type('Preview title');
-    cy.contains('button', 'Save').click();
+    cy.get('#notification-title').clear().type('Unsaved preview title');
 
     cy.get('[data-cy=fire-notification]').click();
 
-    cy.contains('Preview title').should('be.visible');
+    cy.contains('Unsaved preview title').should('be.visible');
+    cy.get('#notification-title').should('have.value', 'Unsaved preview title');
+    cy.contains('button', 'Save').should('not.be.disabled');
   });
 
   it('saves the close button and dismissible settings', () => {
