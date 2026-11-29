@@ -1,3 +1,9 @@
+# [1.1.0-staging.7](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.6...v1.1.0-staging.7) (2026-11-29)
+
+### Features
+
+- **notifications:** add top-level notifications feature ([#14](https://github.com/Khumozin/noetic/issues/14)) ([4f71d2a](https://github.com/Khumozin/noetic/commit/4f71d2af6b11f5405ea33ba652fa89033e7562c3))
+
 # [1.1.0-staging.6](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.5...v1.1.0-staging.6) (2026-11-29)
 
 ### Features
