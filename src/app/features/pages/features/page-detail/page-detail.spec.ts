@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
+import { AppService } from '../../../../shared/services/app-service';
 import { PagesService } from '../../../../shared/services/pages-service';
 import PageDetail from './page-detail';
 
@@ -31,6 +32,8 @@ describe('PageDetail', () => {
     }).compileComponents();
 
     service = TestBed.inject(PagesService);
+    // start from a page-less app; these tests build up their own pages
+    TestBed.inject(AppService).updateActiveApp(app => ({ ...app, pages: [] }));
     fixture = TestBed.createComponent(PageDetail);
     component = fixture.componentInstance;
     el = fixture.nativeElement;
@@ -243,10 +246,20 @@ describe('PageDetail', () => {
       expect(service.pages()[0].name).toBe('Home');
     });
 
-    it('should show the empty state again once the page is deleted', async () => {
+    it('should fall back to the first remaining page once the selected one is deleted', async () => {
       service.addPage({ name: 'About' });
 
       service.deletePage(id);
+      await fixture.whenStable();
+
+      expect(input('page-name').value).toBe('About');
+    });
+
+    it('should show the empty state when the app has no pages at all', async () => {
+      TestBed.inject(AppService).updateActiveApp(app => ({
+        ...app,
+        pages: [],
+      }));
       await fixture.whenStable();
 
       expect(el.textContent).toContain('Select a page to edit its settings.');

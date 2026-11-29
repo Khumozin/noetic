@@ -1,0 +1,40 @@
+[
+  {
+    "id": "4220df6f-9e66-48e3-8254-c7a77f4740c6",
+    "homePageId": "dc465e7c-b4e3-497b-b39b-feba508916a4",
+    "metadata": {
+      "name": "Dev App",
+      "slug": "new-app",
+      "description": "",
+      "prefix": "app",
+      "version": "1.0.0"
+    },
+    "pages": [
+      {
+        "id": "dc465e7c-b4e3-497b-b39b-feba508916a4",
+        "name": "Home",
+        "slug": "home",
+        "type": "form",
+        "title": "",
+        "rows": [
+          {
+            "id": "bfb601a7-6df8-40d0-a716-353a83c84cd9",
+            "fields": [
+              {
+                "label": "Heading",
+                "content": "Section title",
+                "typographyVariant": "h4",
+                "required": false,
+                "columnSpan": "col-span-12",
+                "columnStart": "col-start-auto",
+                "visible": true,
+                "id": "9a35ca76-42f4-40b1-9b92-9479a9032d90",
+                "type": "heading"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

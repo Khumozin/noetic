@@ -1,0 +1,271 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { AppService } from '../../../../shared/services/app-service';
+import { FieldTypesService } from '../../../../shared/services/field-types-service';
+import { PagesService } from '../../../../shared/services/pages-service';
+import { BuilderCanvas } from './builder-canvas';
+
+interface FakeDropEvent {
+  previousContainer: unknown;
+  container: unknown;
+  previousIndex: number;
+  currentIndex: number;
+  item: { data: string };
+}
+
+interface DroppableCanvas {
+  onRowDrop(event: FakeDropEvent): void;
+  onFieldDrop(rowId: string, event: FakeDropEvent): void;
+}
+
+describe('BuilderCanvas', () => {
+  let component: BuilderCanvas;
+  let fixture: ComponentFixture<BuilderCanvas>;
+  let pages: PagesService;
+  let fieldTypes: FieldTypesService;
+  let el: HTMLElement;
+
+  beforeEach(async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [BuilderCanvas],
+    }).compileComponents();
+
+    pages = TestBed.inject(PagesService);
+    fieldTypes = TestBed.inject(FieldTypesService);
+    fixture = TestBed.createComponent(BuilderCanvas);
+    component = fixture.componentInstance;
+    el = fixture.nativeElement;
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const addRowButton = () =>
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(b =>
+      b.textContent?.includes('Add Row'),
+    )!;
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should prompt to select or create a page when none is active', async () => {
+    TestBed.inject(AppService).updateActiveApp(app => ({ ...app, pages: [] }));
+    await fixture.whenStable();
+
+    expect(el.textContent).toContain('Select or create a page');
+  });
+
+  describe('with an active page', () => {
+    let pageId: string;
+
+    beforeEach(async () => {
+      pageId = pages.addPage({ name: 'Home', rows: [] });
+      pages.selectPage(pageId);
+      await fixture.whenStable();
+    });
+
+    it('should prompt to add a row when the page has none', () => {
+      expect(el.textContent).toContain('Click "Add Row" to start building');
+    });
+
+    it('should add an empty row from the toolbar button', async () => {
+      addRowButton().click();
+      await fixture.whenStable();
+
+      expect(pages.activePage()?.rows).toHaveLength(1);
+      expect(pages.activePage()?.rows[0].fields).toEqual([]);
+    });
+
+    describe('with a row', () => {
+      let rowId: string;
+
+      beforeEach(async () => {
+        rowId = pages.addRow();
+        await fixture.whenStable();
+      });
+
+      it('should prompt to drag fields into an empty row', () => {
+        expect(el.textContent).toContain('Drag and drop form elements here');
+      });
+
+      it('should render a field using its own component', async () => {
+        pages.addFieldToRow(
+          rowId,
+          'text',
+          fieldTypes.getFieldType('text')!.defaultConfig as object,
+        );
+        await fixture.whenStable();
+
+        expect(el.querySelector('app-text-field')).toBeTruthy();
+        expect(el.textContent).not.toContain(
+          'Drag and drop form elements here',
+        );
+      });
+
+      it('should render two fields in the same row side by side', async () => {
+        pages.addFieldToRow(
+          rowId,
+          'text',
+          fieldTypes.getFieldType('text')!.defaultConfig as object,
+        );
+        pages.addFieldToRow(
+          rowId,
+          'checkbox',
+          fieldTypes.getFieldType('checkbox')!.defaultConfig as object,
+        );
+        await fixture.whenStable();
+
+        expect(el.querySelectorAll('app-text-field')).toHaveLength(1);
+        expect(el.querySelectorAll('app-checkbox-field')).toHaveLength(1);
+      });
+
+      it('should remove the field when its delete button is clicked', async () => {
+        pages.addFieldToRow(
+          rowId,
+          'text',
+          fieldTypes.getFieldType('text')!.defaultConfig as object,
+        );
+        await fixture.whenStable();
+
+        el.querySelector<HTMLButtonElement>(
+          'button[aria-label^="Remove"]',
+        )!.click();
+        await fixture.whenStable();
+
+        expect(pages.activePage()?.rows[0].fields).toHaveLength(0);
+        expect(el.textContent).toContain('Drag and drop form elements here');
+      });
+
+      it('should collapse and expand the row', async () => {
+        pages.addFieldToRow(
+          rowId,
+          'text',
+          fieldTypes.getFieldType('text')!.defaultConfig as object,
+        );
+        await fixture.whenStable();
+
+        el.querySelector<HTMLButtonElement>(
+          'button[aria-label="Collapse row"]',
+        )!.click();
+        await fixture.whenStable();
+        expect(el.querySelector('app-text-field')).toBeNull();
+
+        el.querySelector<HTMLButtonElement>(
+          'button[aria-label="Expand row"]',
+        )!.click();
+        await fixture.whenStable();
+        expect(el.querySelector('app-text-field')).toBeTruthy();
+      });
+
+      it('should delete a row, keeping at least one', async () => {
+        const secondRowId = pages.addRow();
+        pages.addFieldToRow(
+          rowId,
+          'text',
+          fieldTypes.getFieldType('text')!.defaultConfig as object,
+        );
+        await fixture.whenStable();
+
+        el.querySelectorAll<HTMLButtonElement>(
+          'button[aria-label="Delete row"]',
+        )[0]!.click();
+        await fixture.whenStable();
+
+        expect(pages.activePage()?.rows.map(r => r.id)).toEqual([secondRowId]);
+      });
+
+      it('should hide the delete-row button when it is the last remaining row', () => {
+        expect(el.querySelector('button[aria-label="Delete row"]')).toBeNull();
+      });
+
+      it('should select a field on click', async () => {
+        const fieldId = pages.addFieldToRow(
+          rowId,
+          'text',
+          fieldTypes.getFieldType('text')!.defaultConfig as object,
+        )!;
+        await fixture.whenStable();
+
+        el.querySelector<HTMLElement>('app-text-field')!
+          .closest<HTMLElement>('[tabindex="0"]')!
+          .click();
+        await fixture.whenStable();
+
+        expect(pages.activeField()?.id).toBe(fieldId);
+      });
+
+      it('should mark the selected field with aria-current', async () => {
+        const fieldId = pages.addFieldToRow(
+          rowId,
+          'text',
+          fieldTypes.getFieldType('text')!.defaultConfig as object,
+        )!;
+        await fixture.whenStable();
+        pages.selectField(fieldId);
+        await fixture.whenStable();
+
+        const wrapper = el
+          .querySelector<HTMLElement>('app-text-field')!
+          .closest<HTMLElement>('[tabindex="0"]')!;
+        expect(wrapper.getAttribute('aria-current')).toBe('true');
+      });
+
+      it('should reorder rows when dropped within the row list', () => {
+        const moveRow = vi.spyOn(pages, 'moveRow');
+        const sameContainer = {};
+
+        (component as unknown as DroppableCanvas).onRowDrop({
+          previousContainer: sameContainer,
+          container: sameContainer,
+          previousIndex: 0,
+          currentIndex: 2,
+          item: { data: rowId },
+        });
+
+        expect(moveRow).toHaveBeenCalledWith(0, 2);
+      });
+
+      it('should add a field when dropped on the row from the palette', () => {
+        const addFieldToRow = vi.spyOn(pages, 'addFieldToRow');
+        const definition = fieldTypes.getFieldType('checkbox')!;
+
+        (component as unknown as DroppableCanvas).onFieldDrop(rowId, {
+          previousContainer: {},
+          container: {},
+          previousIndex: 0,
+          currentIndex: 0,
+          item: { data: 'checkbox' },
+        });
+
+        expect(addFieldToRow).toHaveBeenCalledWith(
+          rowId,
+          'checkbox',
+          definition.defaultConfig,
+        );
+      });
+
+      it('should do nothing when dropping an unknown field type', () => {
+        const addFieldToRow = vi.spyOn(pages, 'addFieldToRow');
+
+        (component as unknown as DroppableCanvas).onFieldDrop(rowId, {
+          previousContainer: {},
+          container: {},
+          previousIndex: 0,
+          currentIndex: 0,
+          item: { data: 'not-a-real-type' },
+        });
+
+        expect(addFieldToRow).not.toHaveBeenCalled();
+      });
+    });
+  });
+});

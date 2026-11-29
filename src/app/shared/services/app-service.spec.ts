@@ -57,8 +57,13 @@ describe('AppService', () => {
   });
 
   describe('initial state', () => {
-    it('should seed the default app with no pages', () => {
-      expect(service.apps()[0].pages).toEqual([]);
+    it('should seed the default app with a Home page containing one empty row', () => {
+      const pages = service.apps()[0].pages;
+
+      expect(pages).toHaveLength(1);
+      expect(pages[0].id).toBe(service.apps()[0].homePageId);
+      expect(pages[0].name).toBe('Home');
+      expect(pages[0].rows).toEqual([{ id: expect.any(String), fields: [] }]);
     });
 
     it('should seed a default app when storage is empty', () => {
@@ -123,7 +128,14 @@ describe('AppService', () => {
     it('should load stored pages', () => {
       const app = makeApp('a');
       app.pages = [
-        { id: 'p1', name: 'Home', slug: 'home', type: 'form', title: '' },
+        {
+          id: 'p1',
+          name: 'Home',
+          slug: 'home',
+          type: 'form',
+          title: '',
+          rows: [],
+        },
       ];
       localStorage.setItem(APPS_KEY, JSON.stringify([app]));
 

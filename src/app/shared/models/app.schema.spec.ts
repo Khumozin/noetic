@@ -118,8 +118,15 @@ describe('storedAppsSchema', () => {
     ]);
 
     expect(result[0].pages).toEqual([
-      { id: 'p1', name: 'One', slug: 'one', type: 'form', title: '' },
-      { id: 'p2', name: 'Two', slug: 'two', type: 'table', title: 'T' },
+      { id: 'p1', name: 'One', slug: 'one', type: 'form', title: '', rows: [] },
+      {
+        id: 'p2',
+        name: 'Two',
+        slug: 'two',
+        type: 'table',
+        title: 'T',
+        rows: [],
+      },
     ]);
   });
 
@@ -174,6 +181,7 @@ describe('appPageSchema', () => {
     slug: 'page',
     type: 'form',
     title: '',
+    rows: [],
   };
 
   it('should require a title (use storedPageSchema to default a missing one)', () => {

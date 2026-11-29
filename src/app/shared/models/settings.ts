@@ -164,6 +164,17 @@ export const LABEL_SETTINGS: FieldGroupSettingsDefinition[] = [
   },
 ];
 
+// for fields whose label always sits in a fixed spot next to a compact
+// control (e.g. a switch), where position/alignment have nothing to do
+export const LABEL_SETTINGS_FOR_COMPACT_CONTROL: FieldGroupSettingsDefinition[] =
+  LABEL_SETTINGS.map(group => ({
+    ...group,
+    settings: group.settings.filter(
+      setting =>
+        setting.key !== 'labelAlignment' && setting.key !== 'labelPosition',
+    ),
+  }));
+
 export const APPEARANCE_SETTINGS: FieldGroupSettingsDefinition[] = [
   {
     label: 'Appearance',

@@ -1,18 +1,38 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 import Apps from './apps';
+
+@Component({ template: '' })
+class MetadataStub {}
 
 describe('Apps', () => {
   let component: Apps;
   let fixture: ComponentFixture<Apps>;
 
   beforeEach(async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+    });
+
     await TestBed.configureTestingModule({
       imports: [Apps],
+      providers: [
+        provideRouter([
+          { path: 'metadata/:id', outlet: 'content', component: MetadataStub },
+        ]),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Apps);
     component = fixture.componentInstance;
     await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('should create', () => {

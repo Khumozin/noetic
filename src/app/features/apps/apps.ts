@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
+import { AppService } from '../../shared/services/app-service';
 
 @Component({
   imports: [RouterOutlet],
@@ -18,4 +19,25 @@ import { RouterOutlet } from '@angular/router';
     class: 'flex h-full w-full',
   },
 })
-export default class Apps {}
+export default class Apps {
+  private readonly _router = inject(Router);
+  private readonly _route = inject(ActivatedRoute);
+  private readonly _appService = inject(AppService);
+
+  constructor() {
+    const alreadySelected = this._route.children.some(
+      c => c.outlet === 'content',
+    );
+
+    if (!alreadySelected) {
+      this._router.navigate(
+        [
+          {
+            outlets: { content: ['metadata', this._appService.activeApp().id] },
+          },
+        ],
+        { relativeTo: this._route },
+      );
+    }
+  }
+}

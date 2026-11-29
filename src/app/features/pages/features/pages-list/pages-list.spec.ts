@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
+import { AppService } from '../../../../shared/services/app-service';
 import { PagesService } from '../../../../shared/services/pages-service';
 import PagesList from './pages-list';
 
@@ -29,6 +30,8 @@ describe('PagesList', () => {
     }).compileComponents();
 
     service = TestBed.inject(PagesService);
+    // start from a page-less app; these tests build up their own pages
+    TestBed.inject(AppService).updateActiveApp(app => ({ ...app, pages: [] }));
     fixture = TestBed.createComponent(PagesList);
     component = fixture.componentInstance;
     el = fixture.nativeElement;

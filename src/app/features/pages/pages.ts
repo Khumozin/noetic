@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
+import { PagesService } from '../../shared/services/pages-service';
 
 @Component({
   imports: [RouterOutlet],
@@ -18,4 +19,21 @@ import { RouterOutlet } from '@angular/router';
     class: 'flex h-full w-full',
   },
 })
-export default class Pages {}
+export default class Pages {
+  private readonly _router = inject(Router);
+  private readonly _route = inject(ActivatedRoute);
+  private readonly _pagesService = inject(PagesService);
+
+  constructor() {
+    const alreadySelected = this._route.children.some(
+      c => c.outlet === 'content',
+    );
+    const page = this._pagesService.activePage();
+
+    if (!alreadySelected && page) {
+      this._router.navigate([{ outlets: { content: ['detail', page.id] } }], {
+        relativeTo: this._route,
+      });
+    }
+  }
+}

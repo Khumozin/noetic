@@ -13,6 +13,10 @@ export const routes: Routes = [
         path: 'pages',
         loadChildren: () => import('./features/pages/pages.routes'),
       },
+      {
+        path: 'builder',
+        loadChildren: () => import('./features/builder/builder.routes'),
+      },
     ],
   },
 ];
