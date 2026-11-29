@@ -118,6 +118,49 @@ describe('storedAppsSchema', () => {
     expect(result[0].notifications).toEqual([]);
   });
 
+  it('should default workflows for older saves', () => {
+    const result = storedAppsSchema.parse([
+      {
+        id: 'a',
+        homePageId: null,
+        metadata: { name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' },
+      },
+    ]);
+
+    expect(result[0].workflows).toEqual([]);
+  });
+
+  it('should keep workflows, defaulting a missing/invalid step toastId', () => {
+    const result = storedAppsSchema.parse([
+      {
+        ...stored({ name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' })[0],
+        workflows: [
+          {
+            id: 'w1',
+            name: 'Greeting',
+            steps: [
+              { id: 's1', type: 'show-toast', toastId: 'n1' },
+              { id: 's2', type: 'show-toast' },
+              { id: 's3', type: 'chart', toastId: 'n2' },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    expect(result[0].workflows).toEqual([
+      {
+        id: 'w1',
+        name: 'Greeting',
+        steps: [
+          { id: 's1', type: 'show-toast', toastId: 'n1' },
+          { id: 's2', type: 'show-toast', toastId: null },
+          { id: 's3', type: 'show-toast', toastId: 'n2' },
+        ],
+      },
+    ]);
+  });
+
   it('should keep notifications, defaulting an unknown variant and duration', () => {
     const result = storedAppsSchema.parse([
       {

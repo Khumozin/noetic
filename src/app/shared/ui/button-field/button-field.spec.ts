@@ -1,5 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { toast } from '@spartan-ng/brain/sonner';
+import { vi } from 'vitest';
 import { FormField } from '../../models/field';
+import { NotificationsService } from '../../services/notifications-service';
+import { PagesService } from '../../services/pages-service';
+import { WorkflowsService } from '../../services/workflows-service';
 import { ButtonField } from './button-field';
 
 function makeField(overrides: Partial<FormField> = {}): FormField {
@@ -18,6 +23,9 @@ describe('ButtonField', () => {
   let component: ButtonField;
   let fixture: ComponentFixture<ButtonField>;
   let el: HTMLElement;
+  let pages: PagesService;
+  let workflows: WorkflowsService;
+  let notifications: NotificationsService;
 
   async function setField(field: FormField) {
     fixture = TestBed.createComponent(ButtonField);
@@ -28,10 +36,24 @@ describe('ButtonField', () => {
   }
 
   beforeEach(async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+    });
     await TestBed.configureTestingModule({
       imports: [ButtonField],
     }).compileComponents();
+
+    pages = TestBed.inject(PagesService);
+    workflows = TestBed.inject(WorkflowsService);
+    notifications = TestBed.inject(NotificationsService);
+
     await setField(makeField());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('should create', () => {
@@ -51,5 +73,57 @@ describe('ButtonField', () => {
   it('should apply the variant', () => {
     const button = el.querySelector('button')!;
     expect(button.className).toContain('border');
+  });
+
+  describe('on click', () => {
+    it('should do nothing in editor mode, even with a configured workflow', async () => {
+      const notificationId = notifications.addNotification({ name: 'Saved' });
+      const workflowId = workflows.addWorkflow({ name: 'Greet' });
+      workflows.addStep(workflowId);
+      workflows.updateStep(workflowId, workflows.workflows()[0].steps[0].id, {
+        toastId: notificationId,
+      });
+      const info = vi.spyOn(toast, 'info');
+      await setField(makeField({ onClickWorkflowId: workflowId }));
+
+      el.querySelector<HTMLButtonElement>('button')!.click();
+
+      expect(info).not.toHaveBeenCalled();
+    });
+
+    it('should run the configured workflow in preview mode', async () => {
+      pages.activeTab.set('preview');
+      const notificationId = notifications.addNotification({ name: 'Saved' });
+      const workflowId = workflows.addWorkflow({ name: 'Greet' });
+      workflows.addStep(workflowId);
+      workflows.updateStep(workflowId, workflows.workflows()[0].steps[0].id, {
+        toastId: notificationId,
+      });
+      const info = vi.spyOn(toast, 'info');
+      await setField(makeField({ onClickWorkflowId: workflowId }));
+
+      el.querySelector<HTMLButtonElement>('button')!.click();
+
+      expect(info).toHaveBeenCalledOnce();
+    });
+
+    it('should do nothing in preview mode with no workflow configured', async () => {
+      pages.activeTab.set('preview');
+      const info = vi.spyOn(toast, 'info');
+      await setField(makeField());
+
+      el.querySelector<HTMLButtonElement>('button')!.click();
+
+      expect(info).not.toHaveBeenCalled();
+    });
+
+    it('should not throw in preview mode with a stale/unknown workflow id', async () => {
+      pages.activeTab.set('preview');
+      await setField(makeField({ onClickWorkflowId: 'missing' }));
+
+      expect(() =>
+        el.querySelector<HTMLButtonElement>('button')!.click(),
+      ).not.toThrow();
+    });
   });
 });

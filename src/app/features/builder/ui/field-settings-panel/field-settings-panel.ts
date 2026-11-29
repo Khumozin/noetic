@@ -18,6 +18,7 @@ import {
   FormField,
 } from '../../../../shared/models/field';
 import { PagesService } from '../../../../shared/services/pages-service';
+import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { isResponsiveValue } from '../../../../shared/utils/responsive-helpers';
 import { DynamicOptions } from '../dynamic-options/dynamic-options';
 import { DynamicValidations } from '../dynamic-validations/dynamic-validations';
@@ -71,7 +72,8 @@ const RESPONSIVE_DEFAULTS: Record<string, unknown> = {
           @for (setting of group().settings; track setting.key) {
             @if (
               setting.type === 'dynamic-options' ||
-              setting.type === 'dynamic-validations'
+              setting.type === 'dynamic-validations' ||
+              setting.type === 'workflow'
             ) {
               @switch (setting.type) {
                 @case ('dynamic-options') {
@@ -83,6 +85,41 @@ const RESPONSIVE_DEFAULTS: Record<string, unknown> = {
                   <app-dynamic-validations
                     [validations]="$any(valueOf(setting.key)) ?? []"
                     (validationsChange)="emit(setting.key, $event)" />
+                }
+                @case ('workflow') {
+                  <hlm-select
+                    [value]="$any(valueOf(setting.key)) ?? ''"
+                    [itemToString]="workflowLabel"
+                    (valueChange)="emit(setting.key, $event || undefined)"
+                    class="min-w-0 flex-1">
+                    <hlm-select-trigger
+                      [buttonId]="'setting-' + setting.key"
+                      [attr.data-cy]="'setting-' + setting.key"
+                      class="w-full">
+                      <hlm-select-value class="truncate" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal class="max-h-60">
+                      <hlm-select-item
+                        value=""
+                        [attr.data-cy]="
+                          'setting-' + setting.key + '-option-none'
+                        ">
+                        None
+                      </hlm-select-item>
+                      @for (
+                        workflow of _workflowsService.workflows();
+                        track workflow.id
+                      ) {
+                        <hlm-select-item
+                          [value]="workflow.id"
+                          [attr.data-cy]="
+                            'setting-' + setting.key + '-option-' + workflow.id
+                          ">
+                          {{ workflow.name }}
+                        </hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
                 }
               }
             } @else {
@@ -245,6 +282,7 @@ const RESPONSIVE_DEFAULTS: Record<string, unknown> = {
 })
 export class FieldSettingsPanel {
   private readonly _pagesService = inject(PagesService);
+  protected readonly _workflowsService = inject(WorkflowsService);
 
   group = input.required<FieldGroupSettingsDefinition>();
   field = input.required<FormField>();
@@ -255,6 +293,13 @@ export class FieldSettingsPanel {
     return (value: unknown) =>
       setting.options?.find(o => o.value === value)?.label ?? String(value);
   }
+
+  protected readonly workflowLabel = (id: string) => {
+    if (!id) return 'None';
+    return (
+      this._workflowsService.workflows().find(w => w.id === id)?.name ?? 'None'
+    );
+  };
 
   /** The raw stored value, resolved to the viewport currently being edited. */
   protected valueOf(key: string): unknown {

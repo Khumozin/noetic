@@ -412,6 +412,11 @@ export const BUTTON_SETTINGS: FieldGroupSettingsDefinition[] = [
         label: 'Content',
       },
       {
+        type: 'workflow',
+        key: 'onClickWorkflowId',
+        label: 'On Click',
+      },
+      {
         type: 'select',
         key: 'type',
         label: 'Type',

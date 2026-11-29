@@ -41,6 +41,7 @@ export type BuiltInFieldType =
   | 'select'
   | 'dynamic-options'
   | 'dynamic-validations'
+  | 'workflow'
   | 'toggle'
   | 'switch'
   | 'date'
@@ -186,6 +187,7 @@ export interface FormField {
   /** Button */
   content?: string;
   variant?: Variant;
+  onClickWorkflowId?: string;
 
   /** Typography */
   typographyVariant?: TypographyVariant;

@@ -44,6 +44,7 @@ function createDefaultApp(name = 'My Apps'): AngularApp {
     },
     pages: [createHomePage(homePageId)],
     notifications: [],
+    workflows: [],
   } satisfies AngularApp;
 }
 
