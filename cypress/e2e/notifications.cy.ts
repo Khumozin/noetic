@@ -83,4 +83,15 @@ describe('Notifications', () => {
 
     cy.get('[data-cy^=notification-item-]').should('not.exist');
   });
+
+  it('fires a real toast preview from the settings panel', () => {
+    cy.get('[data-cy=add-notification]').click();
+    selectNotification('New Notification');
+    cy.get('#notification-title').clear().type('Preview title');
+    cy.contains('button', 'Save').click();
+
+    cy.get('[data-cy=fire-notification]').click();
+
+    cy.contains('Preview title').should('be.visible');
+  });
 });

@@ -16,14 +16,18 @@ import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
 import { HlmSelectImports } from '@neotic/helm/select';
 import { HlmTextareaImports } from '@neotic/helm/textarea';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideBellRing } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import {
   NotificationMetadata,
   notificationMetadataSchema,
+  ToastConfig,
   ToastVariant,
   toastVariantSchema,
 } from '../../../../shared/models/notification.schema';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
+import { fireToast } from '../../../../shared/utils/fire-toast';
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -52,7 +56,9 @@ const EMPTY_NOTIFICATION: NotificationMetadata = {
     HlmInputImports,
     HlmSelectImports,
     HlmTextareaImports,
+    NgIcon,
   ],
+  providers: [provideIcons({ lucideBellRing })],
   selector: 'app-notification-detail',
   styles: ``,
   template: `
@@ -172,16 +178,29 @@ const EMPTY_NOTIFICATION: NotificationMetadata = {
           </div>
 
           <div
-            class="border-border flex shrink-0 flex-wrap justify-end gap-2 border-t p-3">
+            class="border-border flex shrink-0 flex-wrap justify-between gap-2 border-t p-3">
             <button
               hlmBtn
               type="button"
               variant="outline"
-              [disabled]="!isChanged()"
-              (click)="reset()">
-              Reset
+              data-cy="fire-notification"
+              (click)="fire(notification)">
+              <ng-icon hlm name="lucideBellRing" aria-hidden="true" />
+              Fire
             </button>
-            <button hlmBtn type="submit" [disabled]="!isChanged()">Save</button>
+            <div class="flex gap-2">
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                [disabled]="!isChanged()"
+                (click)="reset()">
+                Reset
+              </button>
+              <button hlmBtn type="submit" [disabled]="!isChanged()">
+                Save
+              </button>
+            </div>
           </div>
         </form>
       } @else {
@@ -248,5 +267,9 @@ export default class NotificationDetail {
 
   protected reset(): void {
     this.notificationForm().reset(this._saved());
+  }
+
+  protected fire(notification: ToastConfig): void {
+    fireToast(notification);
   }
 }

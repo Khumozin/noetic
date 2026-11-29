@@ -160,6 +160,18 @@ describe('NotificationDetail', () => {
       expect(service.notifications()[0].duration).toBe(3000);
     });
 
+    it('should fire a preview toast with the current saved values, not pending edits', async () => {
+      const success = vi.spyOn(toast, 'success');
+
+      await type('notification-name', 'Unsaved edit', false);
+      await click(button('Fire'));
+
+      expect(success).toHaveBeenCalledWith('Saved successfully', {
+        description: 'Changes were saved.',
+        duration: 3000,
+      });
+    });
+
     it('should switch to a different notification when selection changes', async () => {
       const other = service.addNotification({ name: 'Other' });
       await type('notification-name', 'Unsaved edit', false);
