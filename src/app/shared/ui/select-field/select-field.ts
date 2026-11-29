@@ -2,16 +2,25 @@ import { Component, computed, input } from '@angular/core';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmSelectImports } from '@neotic/helm/select';
 import { FormField } from '../../models/field';
-import { getValueForViewport } from '../../utils/responsive-helpers';
+import {
+  getLabelAlignmentClass,
+  getValueForViewport,
+} from '../../utils/responsive-helpers';
 
 @Component({
   imports: [HlmFieldImports, HlmSelectImports],
   selector: 'app-select-field',
   styles: ``,
   template: `
-    <div hlmField>
+    <div
+      hlmField
+      [class.flex]="labelPosition() || labelAlignment()"
+      [class.flex-col]="labelPosition() === 'top'"
+      [class.flex-row]="labelPosition() === 'right'"
+      [class.flex-row-reverse]="labelPosition() === 'left'"
+      [class.items-center]="labelPosition() !== 'top'">
       @if (shouldShowLabel()) {
-        <label hlmFieldLabel [for]="field().id">
+        <label hlmFieldLabel [for]="field().id" [class]="labelClass()">
           {{ field().label }}
         </label>
       }
@@ -37,5 +46,17 @@ export class SelectField {
 
   shouldShowLabel = computed(() =>
     getValueForViewport(this.field().showLabel, 'lg', true),
+  );
+
+  protected readonly labelPosition = computed(() =>
+    getValueForViewport(this.field().labelPosition, 'lg', 'top'),
+  );
+
+  protected readonly labelAlignment = computed(() =>
+    getValueForViewport(this.field().labelAlignment, 'lg', 'alignLeft'),
+  );
+
+  protected readonly labelClass = computed(() =>
+    getLabelAlignmentClass(this.labelPosition(), this.labelAlignment()),
   );
 }

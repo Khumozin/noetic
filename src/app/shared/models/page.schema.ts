@@ -1,8 +1,16 @@
 import { z } from 'zod';
+import { FormRow } from './form';
 
 export const pageTypeSchema = z.enum(['form', 'table', 'custom']);
 
 export type PageType = z.infer<typeof pageTypeSchema>;
+
+// Row/field content isn't validated here: a field's shape depends on its
+// FieldType (checked, if at all, by the builder that edits it), not on the
+// page it lives on.
+const rowsSchema = z
+  .custom<FormRow[]>(value => Array.isArray(value))
+  .default([]);
 
 export const appPageSchema = z.object({
   id: z.string(),
@@ -10,24 +18,27 @@ export const appPageSchema = z.object({
   slug: z.string(),
   type: pageTypeSchema,
   title: z.string(),
+  rows: rowsSchema,
 });
 
 export type AppPage = z.infer<typeof appPageSchema>;
 
 const requiredText = (message: string) => z.string().trim().min(1, message);
 
-/** Rules for editing a page (used by the page detail form). Everything but `id`. */
-export const pageMetadataSchema = appPageSchema.omit({ id: true }).extend({
-  name: requiredText('Enter a page name.'),
-  slug: requiredText('Enter a slug.').pipe(
-    z
-      .string()
-      .regex(
-        /^[a-z0-9]+(-[a-z0-9]+)*$/,
-        'Use lowercase letters, numbers and hyphens only.',
-      ),
-  ),
-});
+/** Rules for editing a page (used by the page detail form). Everything but `id`/`rows`. */
+export const pageMetadataSchema = appPageSchema
+  .omit({ id: true, rows: true })
+  .extend({
+    name: requiredText('Enter a page name.'),
+    slug: requiredText('Enter a slug.').pipe(
+      z
+        .string()
+        .regex(
+          /^[a-z0-9]+(-[a-z0-9]+)*$/,
+          'Use lowercase letters, numbers and hyphens only.',
+        ),
+    ),
+  });
 
 export type PageMetadata = z.infer<typeof pageMetadataSchema>;
 

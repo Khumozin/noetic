@@ -10,6 +10,7 @@ import {
   lucideGlobe,
   lucideLayoutGrid,
   lucideLayoutTemplate,
+  lucidePencilRuler,
   lucideTable2,
 } from '@ng-icons/lucide';
 import { NavMain } from '../nav-main/nav-main';
@@ -43,6 +44,12 @@ const data = {
       icon: 'lucideLayoutTemplate',
       items: [],
     },
+    {
+      title: 'Builder',
+      url: '/builder',
+      icon: 'lucidePencilRuler',
+      items: [],
+    },
   ],
 };
 
@@ -59,6 +66,7 @@ const data = {
       lucideBell,
       lucideGitBranch,
       lucideChevronsUpDown,
+      lucidePencilRuler,
     }),
   ],
   selector: 'app-sidebar',

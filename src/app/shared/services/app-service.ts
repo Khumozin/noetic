@@ -4,6 +4,7 @@ import {
   ApplicationMetadata,
   storedAppsSchema,
 } from '../models/app.schema';
+import { AppPage } from '../models/page.schema';
 import { persistedSignal } from '../utils/persisted-signal';
 
 export type { AngularApp, ApplicationMetadata };
@@ -15,6 +16,17 @@ function slugify(name: string): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'app'
   );
+}
+
+function createHomePage(id: string): AppPage {
+  return {
+    id,
+    name: 'Home',
+    slug: 'home',
+    type: 'form',
+    title: '',
+    rows: [{ id: crypto.randomUUID(), fields: [] }],
+  } satisfies AppPage;
 }
 
 function createDefaultApp(name = 'My Apps'): AngularApp {
@@ -30,7 +42,7 @@ function createDefaultApp(name = 'My Apps'): AngularApp {
       prefix: 'app',
       version: '1.0.0',
     },
-    pages: [],
+    pages: [createHomePage(homePageId)],
   } satisfies AngularApp;
 }
 

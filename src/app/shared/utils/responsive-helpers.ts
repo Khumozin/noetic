@@ -31,3 +31,26 @@ export function getValueForViewport<T>(
   if (isResponsiveValue<T>(value)) return value[viewport];
   return value;
 }
+
+/**
+ * Classes for a field-preview's label when stacked above its control.
+ * `HlmFieldLabel` forces `flex w-fit` unconditionally, which makes
+ * text-align a no-op unless overridden — so Label Alignment has somewhere
+ * to move the text. A no-op (empty string) when the label sits beside the
+ * control instead, since alignment only applies to the stacked layout.
+ */
+export function getLabelAlignmentClass(
+  labelPosition: string,
+  labelAlignment: string,
+): string {
+  if (labelPosition !== 'top') return '';
+
+  const align =
+    labelAlignment === 'alignCenter'
+      ? 'text-center'
+      : labelAlignment === 'alignRight'
+        ? 'text-right'
+        : 'text-left';
+
+  return `!block !w-full ${align}`;
+}

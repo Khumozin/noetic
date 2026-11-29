@@ -47,6 +47,9 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  --dot-bg: var(--background); /* light mode background */
+  --dot-color: var(--border); /* light mode dot */
 }
 
 :root.dark {
@@ -83,6 +86,13 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  --dot-bg: var(--background); /* dark mode background */
+  --dot-color: color-mix(
+    in oklch,
+    var(--foreground) 15%,
+    transparent
+  ); /* dark mode dot */
 }
 
 @layer base {
@@ -92,4 +102,41 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  .bg-dotted {
+    background-color: var(--dot-bg);
+    background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+}
+
+.cdk-drop-list-dragging:not(.elements-menu) {
+  border: 2px solid var(--border) !important;
+  background-color: var(--muted) !important;
+}
+
+::view-transition-old(.field-transition),
+::view-transition-new(.field-transition) {
+  height: 100%;
+}
+
+::-webkit-scrollbar {
+  width: 0.25rem;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--dot-bg); /* light = white, dark = zinc-900 */
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--dot-color); /* light = zinc-300, dark = zinc-600 */
+}
+
+/* ngx-scrollbar defaults to a hardcoded dodger blue (#1e90ff); match the
+   native scrollbar theme above instead */
+ng-scrollbar {
+  --scrollbar-thumb-color: var(--dot-color);
+  --scrollbar-thumb-hover-color: var(--muted-foreground);
+  --scrollbar-thumb-active-color: var(--muted-foreground);
+  --scrollbar-track-color: transparent;
 }

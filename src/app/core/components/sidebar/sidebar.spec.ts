@@ -46,6 +46,12 @@ describe('Sidebar', () => {
         icon: 'lucideLayoutTemplate',
         items: [],
       },
+      {
+        title: 'Builder',
+        url: '/builder',
+        icon: 'lucidePencilRuler',
+        items: [],
+      },
     ]);
   });
 
