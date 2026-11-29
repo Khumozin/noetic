@@ -24,7 +24,6 @@ import { toast } from '@spartan-ng/brain/sonner';
 import {
   NotificationMetadata,
   notificationMetadataSchema,
-  ToastConfig,
   ToastPosition,
   toastPositionSchema,
   ToastVariant,
@@ -282,7 +281,7 @@ const EMPTY_NOTIFICATION: NotificationMetadata = {
               type="button"
               variant="outline"
               data-cy="fire-notification"
-              (click)="fire(notification)">
+              (click)="fire(notification.id)">
               <ng-icon hlm name="lucideBellRing" aria-hidden="true" />
               Fire
             </button>
@@ -392,7 +391,8 @@ export default class NotificationDetail {
     this.notificationForm().reset(this._saved());
   }
 
-  protected fire(notification: ToastConfig): void {
-    fireToast(notification);
+  /** Previews the form's current, possibly-unsaved values as a live toast. */
+  protected fire(id: string): void {
+    fireToast({ id, ...this.model() });
   }
 }
