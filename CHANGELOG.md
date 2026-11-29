@@ -1,3 +1,9 @@
+# [1.1.0-staging.8](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.7...v1.1.0-staging.8) (2026-11-29)
+
+### Bug Fixes
+
+- **notifications:** fire previews unsaved form edits, not stale saved values ([#15](https://github.com/Khumozin/noetic/issues/15)) ([7b248d3](https://github.com/Khumozin/noetic/commit/7b248d3f9cc45c50a84e754985e1f29447776a18))
+
 # [1.1.0-staging.7](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.6...v1.1.0-staging.7) (2026-11-29)
 
 ### Features
