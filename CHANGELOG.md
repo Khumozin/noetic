@@ -1,3 +1,9 @@
+# [1.1.0-staging.6](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.5...v1.1.0-staging.6) (2026-11-29)
+
+### Features
+
+- **builder:** implement drag-and-drop form builder ([#13](https://github.com/Khumozin/noetic/issues/13)) ([4f27827](https://github.com/Khumozin/noetic/commit/4f27827e1bf65eaa5d9d04bdce9fb15341c53ce5))
+
 # [1.1.0-staging.5](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.4...v1.1.0-staging.5) (2026-11-24)
 
 ### Features
