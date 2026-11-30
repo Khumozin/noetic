@@ -1,3 +1,9 @@
+# [1.1.0-staging.13](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.12...v1.1.0-staging.13) (2026-11-30)
+
+### Features
+
+- **routes:** add Routing feature (route tree, guards, redirects) ([#20](https://github.com/Khumozin/noetic/issues/20)) ([b1a3c82](https://github.com/Khumozin/noetic/commit/b1a3c82c2962a249989621f9ea38822ac373e80f))
+
 # [1.1.0-staging.12](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.11...v1.1.0-staging.12) (2026-11-30)
 
 ### Features
