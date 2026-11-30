@@ -362,6 +362,60 @@ describe('storedAppsSchema', () => {
     ]);
   });
 
+  it('should default routes for older saves', () => {
+    const result = storedAppsSchema.parse([
+      {
+        id: 'a',
+        homePageId: null,
+        metadata: { name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' },
+      },
+    ]);
+
+    expect(result[0].routes).toEqual([]);
+  });
+
+  it('should keep routes, defaulting missing/invalid guard type and nested children', () => {
+    const result = storedAppsSchema.parse([
+      {
+        ...stored({ name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' })[0],
+        routes: [
+          {
+            id: 'r1',
+            name: 'Home',
+            path: '',
+            pageId: 'p1',
+            guards: [{ id: 'g1', type: 'unknown', redirectTo: '/login' }],
+            children: [{ id: 'r2', name: 'Child', pageId: 'p2' }],
+          },
+        ],
+      },
+    ]);
+
+    expect(result[0].routes).toEqual([
+      {
+        id: 'r1',
+        name: 'Home',
+        path: '',
+        pageId: 'p1',
+        lazyLoad: false,
+        redirectTo: null,
+        guards: [{ id: 'g1', type: 'auth', redirectTo: '/login' }],
+        children: [
+          {
+            id: 'r2',
+            name: 'Child',
+            path: '',
+            pageId: 'p2',
+            lazyLoad: false,
+            redirectTo: null,
+            guards: [],
+            children: [],
+          },
+        ],
+      },
+    ]);
+  });
+
   it('should keep notifications, defaulting an unknown variant and duration', () => {
     const result = storedAppsSchema.parse([
       {

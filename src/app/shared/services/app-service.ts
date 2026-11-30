@@ -49,6 +49,7 @@ function createDefaultApp(name = 'My Apps'): AngularApp {
     tables: [],
     dialogs: [],
     apis: [],
+    routes: [],
   } satisfies AngularApp;
 }
 

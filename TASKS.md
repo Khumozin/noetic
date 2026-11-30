@@ -98,10 +98,10 @@ published app to navigate within. Built for completeness/visibility only;
 redirects and guards are inert configuration in Preview, same as the rest of
 this list's "no live runtime yet" caveat.
 
-- [ ] 43. `route.schema.ts` — `AppRoute { id, name, path, pageId, children: AppRoute[], lazyLoad, guards: RouteGuard[], redirectTo, data }` (recursive — needs `z.lazy()`); `RouteGuard { id, type: 'auth' | 'can-deactivate', redirectTo }`
-- [ ] 44. Add `routes: AppRoute[]` to `AngularApp` / `storedAppsSchema` / `createDefaultApp()`
-- [ ] 45. `RoutesService` — tree-aware mutators (add/update/remove/move within nested `children`, not a flat list like the other resource services)
-- [ ] 46. `src/app/features/routes/` builder UI — a recursive route-tree view + a settings panel per node (path, page picker, lazyLoad checkbox, guards list, redirect field)
-- [ ] 47. Sidebar entry + `/routes` route
-- [ ] 48. Vitest coverage (schema, service tree mutators, list/detail)
-- [ ] 49. Cypress e2e (build a small route tree, add a guard, reorder/nest a child route)
+- [x] 43. `route.schema.ts` — `AppRoute { id, name, path, pageId, children: AppRoute[], lazyLoad, guards: RouteGuard[], redirectTo, data }` (recursive — needs `z.lazy()`); `RouteGuard { id, type: 'auth' | 'can-deactivate', redirectTo }`
+- [x] 44. Add `routes: AppRoute[]` to `AngularApp` / `storedAppsSchema` / `createDefaultApp()`
+- [x] 45. `RoutesService` — tree-aware mutators (add/update/remove/move within nested `children`, not a flat list like the other resource services)
+- [x] 46. `src/app/features/routes/` builder UI — a recursive route-tree view + a settings panel per node (path, page picker, lazyLoad checkbox, guards list, redirect field)
+- [x] 47. Sidebar entry + `/routes` route
+- [x] 48. Vitest coverage (schema, service tree mutators, list/detail)
+- [x] 49. Cypress e2e (build a small route tree, add a guard, reorder/nest a child route)

@@ -38,6 +38,10 @@ export const routes: Routes = [
         path: 'apis',
         loadChildren: () => import('./features/apis/apis.routes'),
       },
+      {
+        path: 'routes',
+        loadChildren: () => import('./features/routes/routes.routes'),
+      },
     ],
   },
 ];
