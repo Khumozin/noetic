@@ -22,6 +22,24 @@ export const conditionOperatorSchema = z.enum([
 
 export type ConditionOperator = z.infer<typeof conditionOperatorSchema>;
 
+export const workflowTriggerTypeSchema = z.enum([
+  'manual',
+  'button-click',
+  'page-enter',
+  'form-submit',
+  'api-success',
+  'api-error',
+]);
+
+export type WorkflowTriggerType = z.infer<typeof workflowTriggerTypeSchema>;
+
+export const workflowTriggerSchema = z.object({
+  type: workflowTriggerTypeSchema,
+  pageId: z.string().nullable(),
+});
+
+export type WorkflowTrigger = z.infer<typeof workflowTriggerSchema>;
+
 export const workflowConditionSchema = z.object({
   variable: z.string(),
   operator: conditionOperatorSchema,
@@ -70,6 +88,7 @@ export const workflowSchema = z.object({
   steps: z.array(workflowStepSchema),
   /** Reset at the start of each run; written by `set-variable`, read by `conditional`. */
   variables: z.record(z.string(), z.string()),
+  trigger: workflowTriggerSchema,
 });
 
 export type Workflow = z.infer<typeof workflowSchema>;
@@ -107,7 +126,16 @@ export const storedWorkflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
   }),
 );
 
+export const storedWorkflowTriggerSchema = workflowTriggerSchema.extend({
+  type: workflowTriggerTypeSchema.catch('manual'),
+  pageId: z.string().nullable().catch(null),
+});
+
 export const storedWorkflowSchema = workflowSchema.extend({
   steps: z.array(storedWorkflowStepSchema).default([]),
   variables: z.record(z.string(), z.string()).default({}),
+  trigger: storedWorkflowTriggerSchema.default({
+    type: 'manual',
+    pageId: null,
+  }),
 });

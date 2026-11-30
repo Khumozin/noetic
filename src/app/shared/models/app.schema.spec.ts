@@ -153,6 +153,7 @@ describe('storedAppsSchema', () => {
         id: 'w1',
         name: 'Greeting',
         variables: {},
+        trigger: { type: 'manual', pageId: null },
         steps: [
           {
             id: 's1',
@@ -196,6 +197,41 @@ describe('storedAppsSchema', () => {
         ],
       },
     ]);
+  });
+
+  it('should default a workflow trigger to manual for saves from before triggers existed', () => {
+    const result = storedAppsSchema.parse([
+      {
+        ...stored({ name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' })[0],
+        workflows: [{ id: 'w1', name: 'Greeting', steps: [] }],
+      },
+    ]);
+
+    expect(result[0].workflows[0].trigger).toEqual({
+      type: 'manual',
+      pageId: null,
+    });
+  });
+
+  it('should keep a workflow trigger, defaulting an unknown type', () => {
+    const result = storedAppsSchema.parse([
+      {
+        ...stored({ name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' })[0],
+        workflows: [
+          {
+            id: 'w1',
+            name: 'Greeting',
+            steps: [],
+            trigger: { type: 'unknown', pageId: 'p1' },
+          },
+        ],
+      },
+    ]);
+
+    expect(result[0].workflows[0].trigger).toEqual({
+      type: 'manual',
+      pageId: 'p1',
+    });
   });
 
   it('should default tables for older saves', () => {

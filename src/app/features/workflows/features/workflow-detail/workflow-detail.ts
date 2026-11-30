@@ -33,6 +33,8 @@ import {
   workflowMetadataSchema,
   WorkflowStepType,
   workflowStepTypeSchema,
+  WorkflowTriggerType,
+  workflowTriggerTypeSchema,
 } from '../../../../shared/models/workflow.schema';
 import { ApisService } from '../../../../shared/services/apis-service';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
@@ -85,6 +87,17 @@ const OPERATORS: { value: ConditionOperator; label: string }[] =
   conditionOperatorSchema.options.map(value => ({
     value,
     label: operatorLabel(value),
+  }));
+
+function triggerTypeLabel(value: WorkflowTriggerType): string {
+  return capitalize(value.replace('-', ' '));
+}
+
+// derived from the schema so a new trigger type only needs adding there
+const TRIGGER_TYPES: { value: WorkflowTriggerType; label: string }[] =
+  workflowTriggerTypeSchema.options.map(value => ({
+    value,
+    label: triggerTypeLabel(value),
   }));
 
 const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
@@ -160,6 +173,61 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
               </button>
             </div>
           </form>
+
+          <div class="mt-5 flex flex-col gap-2 border-t pt-3">
+            <label hlmFieldLabel for="workflow-trigger">Trigger</label>
+            <hlm-select
+              [value]="workflow.trigger.type"
+              [itemToString]="triggerTypeLabel"
+              (valueChange)="
+                _workflowsService.updateWorkflow(workflow.id, {
+                  trigger: {
+                    type: $any($event),
+                    pageId: workflow.trigger.pageId,
+                  },
+                })
+              ">
+              <hlm-select-trigger
+                buttonId="workflow-trigger"
+                data-cy="setting-trigger-type"
+                class="w-full">
+                <hlm-select-value />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                @for (option of triggerTypes; track option.value) {
+                  <hlm-select-item [value]="option.value">
+                    {{ option.label }}
+                  </hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+
+            @if (workflow.trigger.type === 'page-enter') {
+              <hlm-select
+                [value]="workflow.trigger.pageId ?? ''"
+                [itemToString]="pageLabel"
+                (valueChange)="
+                  _workflowsService.updateWorkflow(workflow.id, {
+                    trigger: { type: 'page-enter', pageId: $event || null },
+                  })
+                ">
+                <hlm-select-trigger
+                  buttonId="workflow-trigger-page"
+                  data-cy="setting-trigger-pageId"
+                  class="w-full">
+                  <hlm-select-value />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  <hlm-select-item value="">None</hlm-select-item>
+                  @for (page of _pagesService.pages(); track page.id) {
+                    <hlm-select-item [value]="page.id">
+                      {{ page.name }}
+                    </hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select>
+            }
+          </div>
 
           <div
             class="border-border mt-5 flex items-center justify-between border-t pt-3">
@@ -332,6 +400,13 @@ export default class WorkflowDetail {
   protected readonly branchStepTypes = BRANCH_STEP_TYPES;
   protected readonly operators = OPERATORS;
   protected readonly operatorLabel = operatorLabel;
+  protected readonly triggerTypes = TRIGGER_TYPES;
+  protected readonly triggerTypeLabel = triggerTypeLabel;
+
+  protected readonly pageLabel = (id: string) => {
+    if (!id) return 'None';
+    return this._pagesService.pages().find(p => p.id === id)?.name ?? 'None';
+  };
 
   // last saved name for the selected workflow
   private readonly _saved = computed<WorkflowMetadata>(() => {

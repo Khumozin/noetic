@@ -49,6 +49,7 @@ export class WorkflowsService {
       name: 'New Workflow',
       steps: [],
       variables: {},
+      trigger: { type: 'manual', pageId: null },
       ...data,
       id,
     };

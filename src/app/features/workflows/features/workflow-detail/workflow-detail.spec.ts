@@ -159,6 +159,39 @@ describe('WorkflowDetail', () => {
       expect(service.workflows()[0].name).toBe('Greeting');
     });
 
+    it('should default the trigger to manual with no page picker', () => {
+      expect(input('workflow-trigger').textContent).toContain('Manual');
+      expect(el.querySelector('#workflow-trigger-page')).toBeNull();
+    });
+
+    it('should switch the trigger to page-enter and show a page picker', async () => {
+      await chooseNotification(input('workflow-trigger'), 'Page enter');
+
+      expect(service.workflows()[0].trigger.type).toBe('page-enter');
+      expect(el.querySelector('#workflow-trigger-page')).not.toBeNull();
+    });
+
+    it('should pick a page for the page-enter trigger', async () => {
+      const pageId = pages.addPage({ name: 'Landing' });
+      await fixture.whenStable();
+      await chooseNotification(input('workflow-trigger'), 'Page enter');
+
+      await chooseNotification(input('workflow-trigger-page'), 'Landing');
+
+      expect(service.workflows()[0].trigger).toEqual({
+        type: 'page-enter',
+        pageId,
+      });
+    });
+
+    it('should hide the page picker again when switching away from page-enter', async () => {
+      await chooseNotification(input('workflow-trigger'), 'Page enter');
+      await chooseNotification(input('workflow-trigger'), 'Manual');
+
+      expect(el.querySelector('#workflow-trigger-page')).toBeNull();
+      expect(service.workflows()[0].trigger.type).toBe('manual');
+    });
+
     it('should add a step from the Add step button', async () => {
       await click(dataCy('add-step'));
 

@@ -213,4 +213,35 @@ describe('Workflows', () => {
     cy.contains('Then fired').should('be.visible');
     cy.contains('Else fired').should('not.exist');
   });
+
+  it('fires a page-enter workflow when its target page is selected in Preview, not in Editor', () => {
+    cy.get('[data-cy=add-notification]').click();
+    selectByContent('New Notification');
+    cy.get('#notification-title').clear().type('Entered Home');
+    cy.contains('button', 'Save').click();
+
+    cy.visit('/workflows');
+    cy.get('[data-cy=add-workflow]').click();
+    selectByContent('New Workflow');
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-select-]').click();
+    cy.contains('hlm-select-item', 'New Notification').click();
+
+    cy.get('#workflow-trigger').click();
+    cy.contains('hlm-select-item', 'Page enter').click();
+    cy.get('#workflow-trigger-page').click();
+    cy.contains('hlm-select-item', 'Home').click();
+
+    cy.visit('/builder');
+    cy.get('button[hlmTabsTrigger=pages]').click();
+
+    // selecting the page while still in Editor mode must not fire anything
+    cy.get('[hlmTabsContent=pages]').contains('li', 'Home').find('button').click();
+    cy.contains('Entered Home').should('not.exist');
+
+    cy.get('[aria-label=Preview]').click();
+    cy.get('[hlmTabsContent=pages]').contains('li', 'Home').find('button').click();
+
+    cy.contains('Entered Home').should('be.visible');
+  });
 });
