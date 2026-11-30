@@ -1,3 +1,9 @@
+# [1.1.0-staging.11](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.10...v1.1.0-staging.11) (2026-11-30)
+
+### Features
+
+- **apis,workflows:** add APIs resource and call-api/navigate workflow steps ([#18](https://github.com/Khumozin/noetic/issues/18)) ([dc8ae33](https://github.com/Khumozin/noetic/commit/dc8ae332d444ca053159b70b29235c8514a7db8e))
+
 # [1.1.0-staging.10](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.9...v1.1.0-staging.10) (2026-11-29)
 
 ### Features
