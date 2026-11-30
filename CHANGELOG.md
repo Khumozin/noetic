@@ -1,3 +1,9 @@
+# [1.1.0-staging.10](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.9...v1.1.0-staging.10) (2026-11-29)
+
+### Features
+
+- **tables,dialogs:** add Tables (spartan data-table) and Dialogs (page-backed content) features ([#17](https://github.com/Khumozin/noetic/issues/17)) ([7425765](https://github.com/Khumozin/noetic/commit/7425765b7aab4b5d5501b2b3b972908a7139efd1))
+
 # [1.1.0-staging.9](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.8...v1.1.0-staging.9) (2026-11-29)
 
 ### Features
