@@ -85,10 +85,10 @@ nowhere to report success/error. Those three stay modeled-but-inert until
 those prerequisites exist; don't invent a submit affordance or a call-api
 result callback just to make them fire.
 
-- [ ] 39. `workflow.schema.ts` — add `trigger: { type: WorkflowTriggerType, pageId: string | null }` to `Workflow` (default `{ type: 'manual', pageId: null }`); `workflowTriggerTypeSchema = z.enum(['manual', 'button-click', 'page-enter', 'form-submit', 'api-success', 'api-error'])`
-- [ ] 40. Workflow settings UI — a Trigger section (type select + page picker shown only when type is `page-enter`)
-- [ ] 41. Preview wiring — when `PagesService.selectPage` fires (including from a `navigate` step), run every workflow whose trigger is `page-enter` targeting that page
-- [ ] 42. Vitest + Cypress coverage (page-enter fires on navigation to its page, not on other pages; manual/button-click workflows are unaffected by the wiring)
+- [x] 39. `workflow.schema.ts` — add `trigger: { type: WorkflowTriggerType, pageId: string | null }` to `Workflow` (default `{ type: 'manual', pageId: null }`); `workflowTriggerTypeSchema = z.enum(['manual', 'button-click', 'page-enter', 'form-submit', 'api-success', 'api-error'])`
+- [x] 40. Workflow settings UI — a Trigger section (type select + page picker shown only when type is `page-enter`)
+- [x] 41. Preview wiring — when `PagesService.selectPage` fires (including from a `navigate` step), run every workflow whose trigger is `page-enter` targeting that page
+- [x] 42. Vitest + Cypress coverage (page-enter fires on navigation to its page, not on other pages; manual/button-click workflows are unaffected by the wiring)
 
 ## Routing (route tree, guards, redirects)
 

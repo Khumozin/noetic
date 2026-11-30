@@ -77,6 +77,7 @@ describe('WorkflowsService', () => {
         name: 'New Workflow',
         steps: [],
         variables: {},
+        trigger: { type: 'manual', pageId: null },
       });
     });
 

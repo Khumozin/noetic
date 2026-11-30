@@ -1,9 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
 import { AppService } from '../../../../shared/services/app-service';
 import { FieldTypesService } from '../../../../shared/services/field-types-service';
+import { NotificationsService } from '../../../../shared/services/notifications-service';
 import { PagesService } from '../../../../shared/services/pages-service';
 import { TablesService } from '../../../../shared/services/tables-service';
+import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { BuilderCanvas } from './builder-canvas';
 
 interface FakeDropEvent {
@@ -296,6 +299,88 @@ describe('BuilderCanvas', () => {
 
     it('should not render the row/field editor for a table page', () => {
       expect(el.textContent).not.toContain('Click "Add Row" to start building');
+    });
+  });
+
+  describe('page-enter trigger', () => {
+    let notifications: NotificationsService;
+    let workflows: WorkflowsService;
+    let pageAId: string;
+    let pageBId: string;
+
+    beforeEach(async () => {
+      notifications = TestBed.inject(NotificationsService);
+      workflows = TestBed.inject(WorkflowsService);
+      pageAId = pages.addPage({ name: 'A' });
+      pageBId = pages.addPage({ name: 'B' });
+      notifications.addNotification({ name: 'Entered A', title: 'Entered A' });
+      const workflowId = workflows.addWorkflow({ name: 'On A' });
+      workflows.addStep(workflowId);
+      const stepId = workflows.workflows()[0].steps[0].id;
+      workflows.updateStep(workflowId, stepId, {
+        toastId: notifications.notifications()[0].id,
+      });
+      workflows.updateWorkflow(workflowId, {
+        trigger: { type: 'page-enter', pageId: pageAId },
+      });
+      await fixture.whenStable();
+    });
+
+    it('should fire a page-enter workflow when its page becomes active in Preview', async () => {
+      pages.activeTab.set('preview');
+      pages.selectPage(pageBId); // land on an unrelated page first
+      await fixture.whenStable();
+      const info = vi.spyOn(toast, 'info');
+
+      pages.selectPage(pageAId);
+      await fixture.whenStable();
+
+      expect(info).toHaveBeenCalledOnce();
+    });
+
+    it('should not fire for a different page', async () => {
+      pages.activeTab.set('preview');
+      const info = vi.spyOn(toast, 'info');
+
+      pages.selectPage(pageBId);
+      await fixture.whenStable();
+
+      expect(info).not.toHaveBeenCalled();
+    });
+
+    it('should not fire while in Editor mode', async () => {
+      const info = vi.spyOn(toast, 'info');
+
+      pages.selectPage(pageAId);
+      await fixture.whenStable();
+
+      expect(info).not.toHaveBeenCalled();
+    });
+
+    it('should not re-fire when the same page is selected again while already in Preview', async () => {
+      pages.activeTab.set('preview');
+      pages.selectPage(pageAId);
+      await fixture.whenStable();
+      const info = vi.spyOn(toast, 'info');
+
+      pages.selectPage(pageAId);
+      await fixture.whenStable();
+
+      expect(info).not.toHaveBeenCalled();
+    });
+
+    it('should re-fire when re-entering Preview after leaving and returning', async () => {
+      pages.activeTab.set('preview');
+      pages.selectPage(pageAId);
+      await fixture.whenStable();
+      const info = vi.spyOn(toast, 'info');
+
+      pages.activeTab.set('editor');
+      await fixture.whenStable();
+      pages.activeTab.set('preview');
+      await fixture.whenStable();
+
+      expect(info).toHaveBeenCalledOnce();
     });
   });
 });

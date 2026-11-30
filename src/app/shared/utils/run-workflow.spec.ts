@@ -28,6 +28,7 @@ function makeWorkflow(
   return {
     steps: [],
     variables: {},
+    trigger: { type: 'manual', pageId: null },
     ...overrides,
   };
 }
