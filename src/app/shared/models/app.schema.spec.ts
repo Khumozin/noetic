@@ -152,6 +152,7 @@ describe('storedAppsSchema', () => {
       {
         id: 'w1',
         name: 'Greeting',
+        variables: {},
         steps: [
           {
             id: 's1',
@@ -160,6 +161,11 @@ describe('storedAppsSchema', () => {
             dialogId: null,
             endpointId: null,
             pageId: null,
+            condition: null,
+            thenSteps: [],
+            elseSteps: [],
+            variableName: null,
+            variableValue: null,
           },
           {
             id: 's2',
@@ -168,6 +174,11 @@ describe('storedAppsSchema', () => {
             dialogId: null,
             endpointId: null,
             pageId: null,
+            condition: null,
+            thenSteps: [],
+            elseSteps: [],
+            variableName: null,
+            variableValue: null,
           },
           {
             id: 's3',
@@ -176,6 +187,11 @@ describe('storedAppsSchema', () => {
             dialogId: null,
             endpointId: null,
             pageId: null,
+            condition: null,
+            thenSteps: [],
+            elseSteps: [],
+            variableName: null,
+            variableValue: null,
           },
         ],
       },

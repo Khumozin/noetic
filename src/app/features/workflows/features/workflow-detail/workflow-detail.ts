@@ -26,18 +26,25 @@ import {
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import {
+  ConditionOperator,
+  conditionOperatorSchema,
+  WorkflowCondition,
   WorkflowMetadata,
   workflowMetadataSchema,
   WorkflowStepType,
   workflowStepTypeSchema,
 } from '../../../../shared/models/workflow.schema';
 import { ApisService } from '../../../../shared/services/apis-service';
-import { DialogsService } from '../../../../shared/services/dialogs-service';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
 import { PagesService } from '../../../../shared/services/pages-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { openDialogById } from '../../../../shared/utils/open-dialog';
 import { runWorkflow } from '../../../../shared/utils/run-workflow';
+import { WorkflowBranchSteps } from './ui/workflow-branch-steps/workflow-branch-steps';
+import {
+  StepTypeOption,
+  WorkflowStepFields,
+} from './ui/workflow-step-fields/workflow-step-fields';
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -48,10 +55,36 @@ function stepTypeLabel(value: WorkflowStepType): string {
 }
 
 // derived from the schema so a new step type only needs adding there
-const STEP_TYPES: { value: WorkflowStepType; label: string }[] =
-  workflowStepTypeSchema.options.map(value => ({
+const STEP_TYPES: StepTypeOption[] = workflowStepTypeSchema.options.map(
+  value => ({ value, label: stepTypeLabel(value) }),
+);
+
+// a conditional step's branches can't themselves branch
+const BRANCH_STEP_TYPES: StepTypeOption[] = STEP_TYPES.filter(
+  t => t.value !== 'conditional',
+);
+
+function operatorLabel(value: ConditionOperator): string {
+  switch (value) {
+    case 'eq':
+      return 'Equals';
+    case 'neq':
+      return 'Not equals';
+    case 'gt':
+      return 'Greater than';
+    case 'lt':
+      return 'Less than';
+    case 'truthy':
+      return 'Is truthy';
+    case 'falsy':
+      return 'Is falsy';
+  }
+}
+
+const OPERATORS: { value: ConditionOperator; label: string }[] =
+  conditionOperatorSchema.options.map(value => ({
     value,
-    label: stepTypeLabel(value),
+    label: operatorLabel(value),
   }));
 
 const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
@@ -64,6 +97,8 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
     HlmInputImports,
     HlmSelectImports,
     NgIcon,
+    WorkflowBranchSteps,
+    WorkflowStepFields,
   ],
   providers: [
     provideIcons({
@@ -146,173 +181,121 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
 
           <div class="mt-3 flex flex-col gap-2">
             @for (step of workflow.steps; track step.id; let i = $index) {
-              <div
-                class="bg-card flex items-center gap-2 rounded-md border p-2">
-                <hlm-select
-                  [value]="step.type"
-                  [itemToString]="stepTypeLabel"
-                  (valueChange)="
-                    _workflowsService.updateStep(workflow.id, step.id, {
-                      type: $any($event),
-                    })
-                  "
-                  class="w-32 shrink-0">
-                  <hlm-select-trigger
-                    [buttonId]="'step-type-' + step.id"
-                    class="w-full">
-                    <hlm-select-value class="truncate" />
-                  </hlm-select-trigger>
-                  <hlm-select-content *hlmSelectPortal>
-                    @for (option of stepTypes; track option.value) {
-                      <hlm-select-item [value]="option.value">
-                        {{ option.label }}
-                      </hlm-select-item>
-                    }
-                  </hlm-select-content>
-                </hlm-select>
+              <div class="bg-card flex flex-col gap-2 rounded-md border p-2">
+                <div class="flex items-center gap-2">
+                  <app-workflow-step-fields
+                    [step]="step"
+                    [availableTypes]="stepTypes"
+                    (update)="
+                      _workflowsService.updateStep(workflow.id, step.id, $event)
+                    " />
 
-                @if (step.type === 'show-toast') {
-                  <hlm-select
-                    [value]="step.toastId ?? ''"
-                    [itemToString]="notificationLabel"
-                    (valueChange)="
-                      _workflowsService.updateStep(workflow.id, step.id, {
-                        toastId: $event || null,
-                      })
-                    "
-                    class="min-w-0 flex-1">
-                    <hlm-select-trigger
-                      [buttonId]="'step-select-' + step.id"
-                      [attr.data-cy]="'step-select-' + step.id"
-                      class="w-full">
-                      <hlm-select-value class="truncate" />
-                    </hlm-select-trigger>
-                    <hlm-select-content *hlmSelectPortal>
-                      <hlm-select-item value="">None</hlm-select-item>
-                      @for (
-                        notification of _notificationsService.notifications();
-                        track notification.id
-                      ) {
-                        <hlm-select-item [value]="notification.id">
-                          {{ notification.name }}
-                        </hlm-select-item>
-                      }
-                    </hlm-select-content>
-                  </hlm-select>
-                } @else if (step.type === 'show-dialog') {
-                  <hlm-select
-                    [value]="step.dialogId ?? ''"
-                    [itemToString]="dialogLabel"
-                    (valueChange)="
-                      _workflowsService.updateStep(workflow.id, step.id, {
-                        dialogId: $event || null,
-                      })
-                    "
-                    class="min-w-0 flex-1">
-                    <hlm-select-trigger
-                      [buttonId]="'step-dialog-select-' + step.id"
-                      [attr.data-cy]="'step-dialog-select-' + step.id"
-                      class="w-full">
-                      <hlm-select-value class="truncate" />
-                    </hlm-select-trigger>
-                    <hlm-select-content *hlmSelectPortal>
-                      <hlm-select-item value="">None</hlm-select-item>
-                      @for (
-                        dialog of _dialogsService.dialogs();
-                        track dialog.id
-                      ) {
-                        <hlm-select-item [value]="dialog.id">
-                          {{ dialog.name }}
-                        </hlm-select-item>
-                      }
-                    </hlm-select-content>
-                  </hlm-select>
-                } @else if (step.type === 'call-api') {
-                  <hlm-select
-                    [value]="step.endpointId ?? ''"
-                    [itemToString]="endpointLabel"
-                    (valueChange)="
-                      _workflowsService.updateStep(workflow.id, step.id, {
-                        endpointId: $event || null,
-                      })
-                    "
-                    class="min-w-0 flex-1">
-                    <hlm-select-trigger
-                      [buttonId]="'step-endpoint-select-' + step.id"
-                      [attr.data-cy]="'step-endpoint-select-' + step.id"
-                      class="w-full">
-                      <hlm-select-value class="truncate" />
-                    </hlm-select-trigger>
-                    <hlm-select-content *hlmSelectPortal>
-                      <hlm-select-item value="">None</hlm-select-item>
-                      @for (api of _apisService.apis(); track api.id) {
-                        <hlm-select-item [value]="api.id">
-                          {{ api.name }}
-                        </hlm-select-item>
-                      }
-                    </hlm-select-content>
-                  </hlm-select>
-                } @else if (step.type === 'navigate') {
-                  <hlm-select
-                    [value]="step.pageId ?? ''"
-                    [itemToString]="pageLabel"
-                    (valueChange)="
-                      _workflowsService.updateStep(workflow.id, step.id, {
-                        pageId: $event || null,
-                      })
-                    "
-                    class="min-w-0 flex-1">
-                    <hlm-select-trigger
-                      [buttonId]="'step-page-select-' + step.id"
-                      [attr.data-cy]="'step-page-select-' + step.id"
-                      class="w-full">
-                      <hlm-select-value class="truncate" />
-                    </hlm-select-trigger>
-                    <hlm-select-content *hlmSelectPortal>
-                      <hlm-select-item value="">None</hlm-select-item>
-                      @for (page of _pagesService.pages(); track page.id) {
-                        <hlm-select-item [value]="page.id">
-                          {{ page.name }}
-                        </hlm-select-item>
-                      }
-                    </hlm-select-content>
-                  </hlm-select>
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="icon"
+                    class="size-7 shrink-0"
+                    [attr.data-cy]="'move-step-up-' + step.id"
+                    [disabled]="i === 0"
+                    [attr.aria-label]="'Move step ' + (i + 1) + ' up'"
+                    (click)="
+                      _workflowsService.moveStepUp(workflow.id, step.id)
+                    ">
+                    <ng-icon hlm name="lucideChevronUp" aria-hidden="true" />
+                  </button>
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="icon"
+                    class="size-7 shrink-0"
+                    [attr.data-cy]="'move-step-down-' + step.id"
+                    [disabled]="i === workflow.steps.length - 1"
+                    [attr.aria-label]="'Move step ' + (i + 1) + ' down'"
+                    (click)="
+                      _workflowsService.moveStepDown(workflow.id, step.id)
+                    ">
+                    <ng-icon hlm name="lucideChevronDown" aria-hidden="true" />
+                  </button>
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="icon"
+                    class="text-muted-foreground hover:text-destructive size-7 shrink-0"
+                    data-cy="remove-step"
+                    [attr.aria-label]="'Remove step ' + (i + 1)"
+                    (click)="
+                      _workflowsService.removeStep(workflow.id, step.id)
+                    ">
+                    <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
+                  </button>
+                </div>
+
+                @if (step.type === 'conditional') {
+                  <div
+                    class="bg-muted/30 flex flex-col gap-2 rounded-md border p-2">
+                    <div class="flex items-center gap-2">
+                      <input
+                        hlmInput
+                        placeholder="Variable"
+                        class="min-w-0 flex-1 text-xs"
+                        [attr.data-cy]="'condition-variable-' + step.id"
+                        [value]="step.condition?.variable ?? ''"
+                        (input)="
+                          updateCondition(workflow.id, step, {
+                            variable: $any($event.target).value,
+                          })
+                        " />
+                      <hlm-select
+                        [value]="step.condition?.operator ?? 'eq'"
+                        [itemToString]="operatorLabel"
+                        (valueChange)="
+                          updateCondition(workflow.id, step, {
+                            operator: $any($event),
+                          })
+                        "
+                        class="w-36 shrink-0">
+                        <hlm-select-trigger
+                          [buttonId]="'condition-operator-' + step.id"
+                          class="w-full">
+                          <hlm-select-value class="truncate" />
+                        </hlm-select-trigger>
+                        <hlm-select-content *hlmSelectPortal>
+                          @for (option of operators; track option.value) {
+                            <hlm-select-item [value]="option.value">
+                              {{ option.label }}
+                            </hlm-select-item>
+                          }
+                        </hlm-select-content>
+                      </hlm-select>
+                      <input
+                        hlmInput
+                        placeholder="Value"
+                        class="min-w-0 flex-1 text-xs"
+                        [attr.data-cy]="'condition-value-' + step.id"
+                        [value]="step.condition?.value ?? ''"
+                        (input)="
+                          updateCondition(workflow.id, step, {
+                            value: $any($event.target).value,
+                          })
+                        " />
+                    </div>
+
+                    <app-workflow-branch-steps
+                      [workflowId]="workflow.id"
+                      [conditionalStepId]="step.id"
+                      branch="thenSteps"
+                      label="Then"
+                      [steps]="step.thenSteps"
+                      [availableTypes]="branchStepTypes" />
+                    <app-workflow-branch-steps
+                      [workflowId]="workflow.id"
+                      [conditionalStepId]="step.id"
+                      branch="elseSteps"
+                      label="Else"
+                      [steps]="step.elseSteps"
+                      [availableTypes]="branchStepTypes" />
+                  </div>
                 }
-
-                <button
-                  hlmBtn
-                  variant="ghost"
-                  size="icon"
-                  class="size-7 shrink-0"
-                  [attr.data-cy]="'move-step-up-' + step.id"
-                  [disabled]="i === 0"
-                  [attr.aria-label]="'Move step ' + (i + 1) + ' up'"
-                  (click)="_workflowsService.moveStepUp(workflow.id, step.id)">
-                  <ng-icon hlm name="lucideChevronUp" aria-hidden="true" />
-                </button>
-                <button
-                  hlmBtn
-                  variant="ghost"
-                  size="icon"
-                  class="size-7 shrink-0"
-                  [attr.data-cy]="'move-step-down-' + step.id"
-                  [disabled]="i === workflow.steps.length - 1"
-                  [attr.aria-label]="'Move step ' + (i + 1) + ' down'"
-                  (click)="
-                    _workflowsService.moveStepDown(workflow.id, step.id)
-                  ">
-                  <ng-icon hlm name="lucideChevronDown" aria-hidden="true" />
-                </button>
-                <button
-                  hlmBtn
-                  variant="ghost"
-                  size="icon"
-                  class="text-muted-foreground hover:text-destructive size-7 shrink-0"
-                  data-cy="remove-step"
-                  [attr.aria-label]="'Remove step ' + (i + 1)"
-                  (click)="_workflowsService.removeStep(workflow.id, step.id)">
-                  <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
-                </button>
               </div>
             }
           </div>
@@ -341,12 +324,14 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
 export default class WorkflowDetail {
   protected readonly _workflowsService = inject(WorkflowsService);
   protected readonly _notificationsService = inject(NotificationsService);
-  protected readonly _dialogsService = inject(DialogsService);
   protected readonly _apisService = inject(ApisService);
   protected readonly _pagesService = inject(PagesService);
   private readonly _dialogService = inject(HlmDialogService);
 
   protected readonly stepTypes = STEP_TYPES;
+  protected readonly branchStepTypes = BRANCH_STEP_TYPES;
+  protected readonly operators = OPERATORS;
+  protected readonly operatorLabel = operatorLabel;
 
   // last saved name for the selected workflow
   private readonly _saved = computed<WorkflowMetadata>(() => {
@@ -371,29 +356,20 @@ export default class WorkflowDetail {
     validateStandardSchema(path, workflowMetadataSchema);
   });
 
-  protected readonly notificationLabel = (id: string) => {
-    if (!id) return 'None';
-    return (
-      this._notificationsService.notifications().find(n => n.id === id)?.name ??
-      'None'
-    );
-  };
-  protected readonly dialogLabel = (id: string) => {
-    if (!id) return 'None';
-    return (
-      this._dialogsService.dialogs().find(d => d.id === id)?.name ?? 'None'
-    );
-  };
-  protected readonly endpointLabel = (id: string) => {
-    if (!id) return 'None';
-    return this._apisService.apis().find(a => a.id === id)?.name ?? 'None';
-  };
-  protected readonly pageLabel = (id: string) => {
-    if (!id) return 'None';
-    return this._pagesService.pages().find(p => p.id === id)?.name ?? 'None';
-  };
-  protected readonly stepTypeLabel = (value: WorkflowStepType) =>
-    stepTypeLabel(value);
+  protected updateCondition(
+    workflowId: string,
+    step: { id: string; condition: WorkflowCondition | null },
+    patch: Partial<WorkflowCondition>,
+  ): void {
+    const condition: WorkflowCondition = {
+      variable: '',
+      operator: 'eq',
+      value: '',
+      ...step.condition,
+      ...patch,
+    };
+    this._workflowsService.updateStep(workflowId, step.id, { condition });
+  }
 
   protected async save(event: Event, workflowId: string): Promise<void> {
     event.preventDefault();

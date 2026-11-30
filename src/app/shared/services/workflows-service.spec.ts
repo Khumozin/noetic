@@ -76,6 +76,7 @@ describe('WorkflowsService', () => {
         id,
         name: 'New Workflow',
         steps: [],
+        variables: {},
       });
     });
 

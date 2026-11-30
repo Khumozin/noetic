@@ -169,4 +169,48 @@ describe('Workflows', () => {
 
     cy.contains('li', 'Target').find('button[aria-current]').should('exist');
   });
+
+  it('sets a variable, branches on it with a conditional step, and runs the matching branch', () => {
+    cy.get('[data-cy=add-notification]').click();
+    selectByContent('New Notification');
+    cy.get('#notification-name').clear().type('Then');
+    cy.get('#notification-title').clear().type('Then fired');
+    cy.contains('button', 'Save').click();
+
+    cy.visit('/notifications');
+    cy.get('[data-cy=add-notification]').click();
+    selectByContent('New Notification');
+    cy.get('#notification-name').clear().type('Else');
+    cy.get('#notification-title').clear().type('Else fired');
+    cy.contains('button', 'Save').click();
+
+    cy.visit('/workflows');
+    cy.get('[data-cy=add-workflow]').click();
+    selectByContent('New Workflow');
+
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-type-]').first().click();
+    cy.contains('hlm-select-item', 'Set variable').click();
+    cy.get('[data-cy^=step-variable-name-]').type('role');
+    cy.get('[data-cy^=step-variable-value-]').type('admin');
+
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-type-]').last().click();
+    cy.contains('hlm-select-item', 'Conditional').click();
+    cy.get('[data-cy^=condition-variable-]').type('role');
+    cy.get('[data-cy^=condition-value-]').type('admin');
+
+    cy.get('[data-cy^=add-then-step-]').click();
+    cy.get('[id^=step-select-]').click();
+    cy.contains('hlm-select-item', 'Then').click();
+
+    cy.get('[data-cy^=add-else-step-]').click();
+    cy.get('[id^=step-select-]').last().click();
+    cy.contains('hlm-select-item', 'Else').click();
+
+    cy.get('[data-cy=run-workflow]').click();
+
+    cy.contains('Then fired').should('be.visible');
+    cy.contains('Else fired').should('not.exist');
+  });
 });

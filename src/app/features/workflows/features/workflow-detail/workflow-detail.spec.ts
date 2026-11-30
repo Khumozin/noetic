@@ -61,6 +61,10 @@ describe('WorkflowDetail', () => {
     )!;
   const dataCy = (name: string) =>
     el.querySelector<HTMLButtonElement>(`[data-cy=${name}]`)!;
+  const dataCyInput = (name: string) =>
+    el.querySelector<HTMLInputElement>(`[data-cy=${name}]`)!;
+  const conditionOperatorTrigger = (stepId: string) =>
+    el.querySelector<HTMLButtonElement>(`#condition-operator-${stepId}`)!;
   const stepSelectTrigger = (stepId: string) =>
     el.querySelector<HTMLButtonElement>(`#step-select-${stepId}`)!;
   const stepTypeTrigger = (stepId: string) =>
@@ -77,6 +81,12 @@ describe('WorkflowDetail', () => {
     control.value = value;
     control.dispatchEvent(new Event('input'));
     if (blur) control.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+  }
+
+  async function typeEl(control: HTMLInputElement, value: string) {
+    control.value = value;
+    control.dispatchEvent(new Event('input'));
     await fixture.whenStable();
   }
 
@@ -280,6 +290,85 @@ describe('WorkflowDetail', () => {
         await click(dataCy('run-workflow'));
 
         expect(pages.activePage()?.id).toBe(pageId);
+      });
+
+      it('should switch the step to set-variable and edit name/value', async () => {
+        await chooseNotification(stepTypeTrigger(stepId), 'Set variable');
+
+        expect(service.workflows()[0].steps[0].type).toBe('set-variable');
+
+        await typeEl(dataCyInput(`step-variable-name-${stepId}`), 'role');
+        await typeEl(dataCyInput(`step-variable-value-${stepId}`), 'admin');
+
+        expect(service.workflows()[0].steps[0]).toEqual(
+          expect.objectContaining({
+            variableName: 'role',
+            variableValue: 'admin',
+          }),
+        );
+      });
+
+      it('should switch the step to conditional and set the condition', async () => {
+        await chooseNotification(stepTypeTrigger(stepId), 'Conditional');
+
+        expect(service.workflows()[0].steps[0].type).toBe('conditional');
+
+        await typeEl(dataCyInput(`condition-variable-${stepId}`), 'role');
+        await chooseNotification(conditionOperatorTrigger(stepId), 'Equals');
+        await typeEl(dataCyInput(`condition-value-${stepId}`), 'admin');
+
+        expect(service.workflows()[0].steps[0].condition).toEqual({
+          variable: 'role',
+          operator: 'eq',
+          value: 'admin',
+        });
+      });
+
+      it('should add, pick, and remove a step inside the Then branch', async () => {
+        const toastId = notifications.addNotification({ name: 'Then toast' });
+        await chooseNotification(stepTypeTrigger(stepId), 'Conditional');
+
+        await click(dataCy(`add-then-step-${stepId}`));
+        expect(service.workflows()[0].steps[0].thenSteps).toHaveLength(1);
+        const branchStepId = service.workflows()[0].steps[0].thenSteps[0].id;
+
+        await chooseNotification(stepSelectTrigger(branchStepId), 'Then toast');
+        expect(service.workflows()[0].steps[0].thenSteps[0].toastId).toBe(
+          toastId,
+        );
+
+        await click(dataCy('remove-then-step'));
+        expect(service.workflows()[0].steps[0].thenSteps).toEqual([]);
+      });
+
+      it('should run the correct branch of a conditional step', async () => {
+        await chooseNotification(stepTypeTrigger(stepId), 'Conditional');
+        await typeEl(dataCyInput(`condition-variable-${stepId}`), 'role');
+        await chooseNotification(conditionOperatorTrigger(stepId), 'Equals');
+        await typeEl(dataCyInput(`condition-value-${stepId}`), 'admin');
+
+        notifications.addNotification({
+          name: 'Then toast',
+          title: 'Then fired',
+        });
+        notifications.addNotification({
+          name: 'Else toast',
+          title: 'Else fired',
+        });
+        await click(dataCy(`add-then-step-${stepId}`));
+        const thenStepId = service.workflows()[0].steps[0].thenSteps[0].id;
+        await chooseNotification(stepSelectTrigger(thenStepId), 'Then toast');
+
+        await click(dataCy(`add-else-step-${stepId}`));
+        const elseStepId = service.workflows()[0].steps[0].elseSteps[0].id;
+        await chooseNotification(stepSelectTrigger(elseStepId), 'Else toast');
+
+        const info = vi.spyOn(toast, 'info');
+        service.updateWorkflow(id, { variables: { role: 'admin' } });
+
+        await click(dataCy('run-workflow'));
+
+        expect(info).toHaveBeenCalledWith('Then fired', expect.anything());
       });
     });
 
