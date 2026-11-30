@@ -1,3 +1,9 @@
+# [1.1.0-staging.12](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.11...v1.1.0-staging.12) (2026-11-30)
+
+### Features
+
+- **workflows:** add variables, conditional, and set-variable steps ([#19](https://github.com/Khumozin/noetic/issues/19)) ([9b67748](https://github.com/Khumozin/noetic/commit/9b6774827c872ee2e8471a813f17ec48e93e174a))
+
 # [1.1.0-staging.11](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.10...v1.1.0-staging.11) (2026-11-30)
 
 ### Features
