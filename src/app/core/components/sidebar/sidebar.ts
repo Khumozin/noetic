@@ -83,6 +83,12 @@ const data = {
       icon: 'lucidePlug',
       items: [],
     },
+    {
+      title: 'Routes',
+      url: '/routes',
+      icon: 'lucideGitBranch',
+      items: [],
+    },
   ],
 };
 

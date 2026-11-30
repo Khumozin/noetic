@@ -3,6 +3,7 @@ import { ApiEndpoint, storedApiEndpointSchema } from './api.schema';
 import { AppDialog, storedDialogSchema } from './dialog.schema';
 import { storedToastConfigSchema, ToastConfig } from './notification.schema';
 import { AppPage, storedPageSchema } from './page.schema';
+import { AppRoute, storedAppRouteSchema } from './route.schema';
 import { storedTableConfigSchema, TableConfig } from './table.schema';
 import { storedWorkflowSchema, Workflow } from './workflow.schema';
 
@@ -52,6 +53,7 @@ export interface AngularApp {
   tables: TableConfig[];
   dialogs: AppDialog[];
   apis: ApiEndpoint[];
+  routes: AppRoute[];
 }
 
 /**
@@ -77,6 +79,7 @@ export const storedAppsSchema = z
       tables: z.array(storedTableConfigSchema).default([]),
       dialogs: z.array(storedDialogSchema).default([]),
       apis: z.array(storedApiEndpointSchema).default([]),
+      routes: z.array(storedAppRouteSchema).default([]),
     }),
   )
   .min(1);
