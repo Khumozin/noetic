@@ -2,6 +2,24 @@ import { computed, inject, Service, signal } from '@angular/core';
 import { Workflow, WorkflowStep } from '../models/workflow.schema';
 import { AppService } from './app-service';
 
+function createStep(): WorkflowStep {
+  return {
+    id: crypto.randomUUID(),
+    type: 'show-toast',
+    toastId: null,
+    dialogId: null,
+    endpointId: null,
+    pageId: null,
+    condition: null,
+    thenSteps: [],
+    elseSteps: [],
+    variableName: null,
+    variableValue: null,
+  };
+}
+
+type Branch = 'thenSteps' | 'elseSteps';
+
 @Service()
 export class WorkflowsService {
   private readonly _appService = inject(AppService);
@@ -30,6 +48,7 @@ export class WorkflowsService {
     const workflow: Workflow = {
       name: 'New Workflow',
       steps: [],
+      variables: {},
       ...data,
       id,
     };
@@ -59,15 +78,7 @@ export class WorkflowsService {
   }
 
   addStep(workflowId: string): void {
-    const step: WorkflowStep = {
-      id: crypto.randomUUID(),
-      type: 'show-toast',
-      toastId: null,
-      dialogId: null,
-      endpointId: null,
-      pageId: null,
-    };
-    this._mapSteps(workflowId, steps => [...steps, step]);
+    this._mapSteps(workflowId, steps => [...steps, createStep()]);
   }
 
   updateStep(
@@ -126,5 +137,58 @@ export class WorkflowsService {
         w.id === workflowId ? { ...w, steps: fn(w.steps) } : w,
       ),
     }));
+  }
+
+  /**
+   * Mutators for a `conditional` step's `thenSteps`/`elseSteps`. The builder
+   * UI only ever edits one level of nesting (a branch can't itself contain
+   * another conditional's branches), so these are addressed by the owning
+   * top-level step's id rather than a general nested path.
+   */
+  addBranchStep(
+    workflowId: string,
+    conditionalStepId: string,
+    branch: Branch,
+  ): void {
+    this._mapBranch(workflowId, conditionalStepId, branch, steps => [
+      ...steps,
+      createStep(),
+    ]);
+  }
+
+  updateBranchStep(
+    workflowId: string,
+    conditionalStepId: string,
+    branch: Branch,
+    stepId: string,
+    data: Partial<Omit<WorkflowStep, 'id'>>,
+  ): void {
+    this._mapBranch(workflowId, conditionalStepId, branch, steps =>
+      steps.map(s => (s.id === stepId ? { ...s, ...data } : s)),
+    );
+  }
+
+  removeBranchStep(
+    workflowId: string,
+    conditionalStepId: string,
+    branch: Branch,
+    stepId: string,
+  ): void {
+    this._mapBranch(workflowId, conditionalStepId, branch, steps =>
+      steps.filter(s => s.id !== stepId),
+    );
+  }
+
+  private _mapBranch(
+    workflowId: string,
+    conditionalStepId: string,
+    branch: Branch,
+    fn: (steps: WorkflowStep[]) => WorkflowStep[],
+  ): void {
+    this._mapSteps(workflowId, steps =>
+      steps.map(s =>
+        s.id === conditionalStepId ? { ...s, [branch]: fn(s[branch]) } : s,
+      ),
+    );
   }
 }

@@ -5,25 +5,71 @@ export const workflowStepTypeSchema = z.enum([
   'show-dialog',
   'call-api',
   'navigate',
+  'conditional',
+  'set-variable',
 ]);
 
 export type WorkflowStepType = z.infer<typeof workflowStepTypeSchema>;
 
-export const workflowStepSchema = z.object({
-  id: z.string(),
-  type: workflowStepTypeSchema,
-  toastId: z.string().nullable(),
-  dialogId: z.string().nullable(),
-  endpointId: z.string().nullable(),
-  pageId: z.string().nullable(),
+export const conditionOperatorSchema = z.enum([
+  'eq',
+  'neq',
+  'gt',
+  'lt',
+  'truthy',
+  'falsy',
+]);
+
+export type ConditionOperator = z.infer<typeof conditionOperatorSchema>;
+
+export const workflowConditionSchema = z.object({
+  variable: z.string(),
+  operator: conditionOperatorSchema,
+  value: z.string(),
 });
 
-export type WorkflowStep = z.infer<typeof workflowStepSchema>;
+export type WorkflowCondition = z.infer<typeof workflowConditionSchema>;
+
+/**
+ * Recursive: a `conditional` step holds its own branch step lists, so both the
+ * TS type and its zod schema are declared via `z.lazy()` rather than `z.infer`.
+ */
+export interface WorkflowStep {
+  id: string;
+  type: WorkflowStepType;
+  toastId: string | null;
+  dialogId: string | null;
+  endpointId: string | null;
+  pageId: string | null;
+  condition: WorkflowCondition | null;
+  thenSteps: WorkflowStep[];
+  elseSteps: WorkflowStep[];
+  variableName: string | null;
+  variableValue: string | null;
+}
+
+export const workflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    type: workflowStepTypeSchema,
+    toastId: z.string().nullable(),
+    dialogId: z.string().nullable(),
+    endpointId: z.string().nullable(),
+    pageId: z.string().nullable(),
+    condition: workflowConditionSchema.nullable(),
+    thenSteps: z.array(workflowStepSchema),
+    elseSteps: z.array(workflowStepSchema),
+    variableName: z.string().nullable(),
+    variableValue: z.string().nullable(),
+  }),
+);
 
 export const workflowSchema = z.object({
   id: z.string(),
   name: z.string(),
   steps: z.array(workflowStepSchema),
+  /** Reset at the start of each run; written by `set-variable`, read by `conditional`. */
+  variables: z.record(z.string(), z.string()),
 });
 
 export type Workflow = z.infer<typeof workflowSchema>;
@@ -45,14 +91,23 @@ export type WorkflowMetadata = z.infer<typeof workflowMetadataSchema>;
  * the step is kept (as a harmless no-op) rather than the whole app being
  * discarded.
  */
-export const storedWorkflowStepSchema = workflowStepSchema.extend({
-  type: workflowStepTypeSchema.catch('show-toast'),
-  toastId: z.string().nullable().catch(null),
-  dialogId: z.string().nullable().catch(null),
-  endpointId: z.string().nullable().catch(null),
-  pageId: z.string().nullable().catch(null),
-});
+export const storedWorkflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    type: workflowStepTypeSchema.catch('show-toast'),
+    toastId: z.string().nullable().catch(null),
+    dialogId: z.string().nullable().catch(null),
+    endpointId: z.string().nullable().catch(null),
+    pageId: z.string().nullable().catch(null),
+    condition: workflowConditionSchema.nullable().catch(null),
+    thenSteps: z.array(storedWorkflowStepSchema).default([]),
+    elseSteps: z.array(storedWorkflowStepSchema).default([]),
+    variableName: z.string().nullable().catch(null),
+    variableValue: z.string().nullable().catch(null),
+  }),
+);
 
 export const storedWorkflowSchema = workflowSchema.extend({
   steps: z.array(storedWorkflowStepSchema).default([]),
+  variables: z.record(z.string(), z.string()).default({}),
 });

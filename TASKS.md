@@ -58,3 +58,50 @@ rule as above.
 - [x] 31. Workflow step UI — type select gains `Call API`/`Navigate`; each renders its own endpoint/page picker (mirrors the existing toast/dialog picker branches)
 - [x] 32. Vitest coverage (`run-workflow` branches for both new step types, `workflow-detail` picker UI)
 - [x] 33. Cypress e2e (call-api step toasts with the endpoint name; navigate step switches the rendered page in Preview; editor-mode negative case still holds)
+
+## Variables & conditional/set-variable workflow steps
+
+Rules: a workflow carries its own `variables: Record<string, string>` bag, reset
+at the start of each run — no cross-workflow or cross-run persistence, that's a
+separate feature nobody's asked for. `set-variable` writes to it; `conditional`
+branches into `thenSteps`/`elseSteps` based on a simple operator comparison
+against it. Same mark-done rule as above.
+
+- [x] 34. `workflow.schema.ts` — add `variables: Record<string, string>` (default `{}`) to `Workflow`; add `'conditional'`/`'set-variable'` to the step type enum; add `condition: { variable, operator, value }`, `thenSteps`/`elseSteps` (recursive — needs `z.lazy()`), `variableName`, `variableValue` to `WorkflowStep`
+- [x] 35. `runWorkflow` — thread a mutable variables record through the step loop; `set-variable` writes `variableName`/`variableValue`; `conditional` evaluates `eq`/`neq`/`gt`/`lt`/`truthy`/`falsy` against `variables[condition.variable]` and recurses into `thenSteps`/`elseSteps`
+- [x] 36. Workflow step UI — type select gains `Conditional`/`Set variable`; `set-variable` renders name/value inputs; `conditional` renders variable/operator/value inputs plus two nested step lists (reuse the step-row template recursively)
+- [x] 37. Vitest coverage (schema, `runWorkflow` branches including nested recursion, workflow-detail nested step UI)
+- [x] 38. Cypress e2e (set a variable, branch on it with a conditional step, confirm the right branch's toast fires)
+
+## Workflow triggers
+
+Rules: `button-click` stays the only trigger noetic actually wires up today
+(via a Button's On Click setting) — this section records the other trigger
+types on the Workflow for visibility, but only builds the ones with a real
+firing point. `page-enter` has one: Preview's active-page selection (including
+via a `navigate` step). `form-submit`/`api-success`/`api-error` do NOT —
+noetic pages have no Submit action, and `call-api` is fire-and-forget with
+nowhere to report success/error. Those three stay modeled-but-inert until
+those prerequisites exist; don't invent a submit affordance or a call-api
+result callback just to make them fire.
+
+- [ ] 39. `workflow.schema.ts` — add `trigger: { type: WorkflowTriggerType, pageId: string | null }` to `Workflow` (default `{ type: 'manual', pageId: null }`); `workflowTriggerTypeSchema = z.enum(['manual', 'button-click', 'page-enter', 'form-submit', 'api-success', 'api-error'])`
+- [ ] 40. Workflow settings UI — a Trigger section (type select + page picker shown only when type is `page-enter`)
+- [ ] 41. Preview wiring — when `PagesService.selectPage` fires (including from a `navigate` step), run every workflow whose trigger is `page-enter` targeting that page
+- [ ] 42. Vitest + Cypress coverage (page-enter fires on navigation to its page, not on other pages; manual/button-click workflows are unaffected by the wiring)
+
+## Routing (route tree, guards, redirects)
+
+Rules: flagged low-value until noetic has a live/published runtime — a guard
+(`auth`/`can-deactivate`) has nothing to guard without a real auth system or a
+published app to navigate within. Built for completeness/visibility only;
+redirects and guards are inert configuration in Preview, same as the rest of
+this list's "no live runtime yet" caveat.
+
+- [ ] 43. `route.schema.ts` — `AppRoute { id, name, path, pageId, children: AppRoute[], lazyLoad, guards: RouteGuard[], redirectTo, data }` (recursive — needs `z.lazy()`); `RouteGuard { id, type: 'auth' | 'can-deactivate', redirectTo }`
+- [ ] 44. Add `routes: AppRoute[]` to `AngularApp` / `storedAppsSchema` / `createDefaultApp()`
+- [ ] 45. `RoutesService` — tree-aware mutators (add/update/remove/move within nested `children`, not a flat list like the other resource services)
+- [ ] 46. `src/app/features/routes/` builder UI — a recursive route-tree view + a settings panel per node (path, page picker, lazyLoad checkbox, guards list, redirect field)
+- [ ] 47. Sidebar entry + `/routes` route
+- [ ] 48. Vitest coverage (schema, service tree mutators, list/detail)
+- [ ] 49. Cypress e2e (build a small route tree, add a guard, reorder/nest a child route)
