@@ -112,4 +112,61 @@ describe('Workflows', () => {
 
     cy.contains('Button triggered this').should('be.visible');
   });
+
+  it('runs a call-api step manually and toasts the endpoint name', () => {
+    cy.visit('/apis');
+    cy.get('[data-cy=add-api]').click();
+    selectByContent('New Endpoint');
+    cy.get('#api-name').clear().type('List users');
+    cy.get('#api-method').click();
+    cy.contains('hlm-select-item', 'POST').click();
+    cy.get('#api-url').clear().type('/api/users');
+    cy.contains('button', 'Save').click();
+
+    cy.visit('/workflows');
+    cy.get('[data-cy=add-workflow]').click();
+    selectByContent('New Workflow');
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-type-]').click();
+    cy.contains('hlm-select-item', 'Call api').click();
+    cy.get('[id^=step-endpoint-select-]').click();
+    cy.contains('hlm-select-item', 'List users').click();
+
+    cy.get('[data-cy=run-workflow]').click();
+
+    cy.contains('List users called').should('be.visible');
+  });
+
+  it('runs a navigate step from a Button field in Preview mode, switching the active page', () => {
+    cy.visit('/pages');
+    cy.get('button[aria-label="Create page"]').click();
+    selectByContent('New Page');
+    cy.get('#page-name').clear().type('Target');
+    cy.contains('button', 'Save').click();
+
+    cy.visit('/workflows');
+    cy.get('[data-cy=add-workflow]').click();
+    selectByContent('New Workflow');
+    cy.get('[data-cy=add-step]').click();
+    cy.get('[id^=step-type-]').click();
+    cy.contains('hlm-select-item', 'Navigate').click();
+    cy.get('[id^=step-page-select-]').click();
+    cy.contains('hlm-select-item', 'Target').click();
+    cy.contains('[data-cy^=workflow-item-]', 'New Workflow').should('exist');
+
+    cy.visit('/builder');
+    cy.get('[data-cy=palette-field-button]').scrollIntoView().dragTo('[data-cy=row-dropzone]');
+    cy.wait(VIEW_TRANSITION_SETTLE_MS);
+    cy.get('[data-cy=canvas-field-button]').click();
+    cy.get('[data-cy=setting-onClickWorkflowId]').click();
+    cy.contains('hlm-select-item', 'New Workflow').click();
+
+    cy.get('[aria-label=Preview]').click();
+    cy.get('button[hlmTabsTrigger=pages]').click();
+    cy.contains('li', 'Target').find('button[aria-current]').should('not.exist');
+
+    cy.get('app-form-preview').contains('button', 'Button').click();
+
+    cy.contains('li', 'Target').find('button[aria-current]').should('exist');
+  });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ApiEndpoint, storedApiEndpointSchema } from './api.schema';
 import { AppDialog, storedDialogSchema } from './dialog.schema';
 import { storedToastConfigSchema, ToastConfig } from './notification.schema';
 import { AppPage, storedPageSchema } from './page.schema';
@@ -50,6 +51,7 @@ export interface AngularApp {
   workflows: Workflow[];
   tables: TableConfig[];
   dialogs: AppDialog[];
+  apis: ApiEndpoint[];
 }
 
 /**
@@ -74,6 +76,7 @@ export const storedAppsSchema = z
       workflows: z.array(storedWorkflowSchema).default([]),
       tables: z.array(storedTableConfigSchema).default([]),
       dialogs: z.array(storedDialogSchema).default([]),
+      apis: z.array(storedApiEndpointSchema).default([]),
     }),
   )
   .min(1);

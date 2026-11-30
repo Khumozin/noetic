@@ -34,6 +34,10 @@ export const routes: Routes = [
         path: 'dialogs',
         loadChildren: () => import('./features/dialogs/dialogs.routes'),
       },
+      {
+        path: 'apis',
+        loadChildren: () => import('./features/apis/apis.routes'),
+      },
     ],
   },
 ];

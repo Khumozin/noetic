@@ -4,6 +4,7 @@ import { HlmDialogImports, HlmDialogService } from '@neotic/helm/dialog';
 import { injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { FormPreview } from '../../../features/builder/ui/builder-canvas/ui/form-preview/form-preview';
 import { DialogAction } from '../../models/dialog.schema';
+import { ApisService } from '../../services/apis-service';
 import { DialogsService } from '../../services/dialogs-service';
 import { NotificationsService } from '../../services/notifications-service';
 import { PagesService } from '../../services/pages-service';
@@ -30,7 +31,7 @@ export interface DialogRendererContext {
       @if (contentPage(); as page) {
         <app-form-preview [rows]="page.rows" [embedded]="true" />
       } @else {
-        <p class="text-muted-foreground text-xs">
+        <p class="text-muted-foreground my-2 text-xs">
           This dialog has no page linked.
         </p>
       }
@@ -54,6 +55,7 @@ export class DialogRenderer {
   private readonly _pagesService = inject(PagesService);
   private readonly _workflowsService = inject(WorkflowsService);
   private readonly _notificationsService = inject(NotificationsService);
+  private readonly _apisService = inject(ApisService);
   private readonly _dialogService = inject(HlmDialogService);
   private readonly _context = injectBrnDialogContext<
     DialogRendererContext & { close: (result?: unknown) => void }
@@ -82,8 +84,15 @@ export class DialogRenderer {
       .workflows()
       .find(w => w.id === action.action);
     if (workflow) {
-      runWorkflow(workflow, this._notificationsService.notifications(), id =>
-        this._dialogService.open(DialogRenderer, { context: { dialogId: id } }),
+      runWorkflow(
+        workflow,
+        this._notificationsService.notifications(),
+        id =>
+          this._dialogService.open(DialogRenderer, {
+            context: { dialogId: id },
+          }),
+        this._apisService.apis(),
+        pageId => this._pagesService.selectPage(pageId),
       );
     }
   }

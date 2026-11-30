@@ -76,6 +76,12 @@ describe('Sidebar', () => {
         icon: 'lucideAppWindow',
         items: [],
       },
+      {
+        title: 'APIs',
+        url: '/apis',
+        icon: 'lucidePlug',
+        items: [],
+      },
     ]);
   });
 

@@ -153,9 +153,30 @@ describe('storedAppsSchema', () => {
         id: 'w1',
         name: 'Greeting',
         steps: [
-          { id: 's1', type: 'show-toast', toastId: 'n1', dialogId: null },
-          { id: 's2', type: 'show-toast', toastId: null, dialogId: null },
-          { id: 's3', type: 'show-toast', toastId: 'n2', dialogId: null },
+          {
+            id: 's1',
+            type: 'show-toast',
+            toastId: 'n1',
+            dialogId: null,
+            endpointId: null,
+            pageId: null,
+          },
+          {
+            id: 's2',
+            type: 'show-toast',
+            toastId: null,
+            dialogId: null,
+            endpointId: null,
+            pageId: null,
+          },
+          {
+            id: 's3',
+            type: 'show-toast',
+            toastId: 'n2',
+            dialogId: null,
+            endpointId: null,
+            pageId: null,
+          },
         ],
       },
     ]);
@@ -280,6 +301,47 @@ describe('storedAppsSchema', () => {
           { id: 'a1', label: 'Close', variant: 'ghost', action: 'close' },
           { id: 'a2', label: 'Go', variant: 'default', action: 'w1' },
         ],
+      },
+    ]);
+  });
+
+  it('should default apis for older saves', () => {
+    const result = storedAppsSchema.parse([
+      {
+        id: 'a',
+        homePageId: null,
+        metadata: { name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' },
+      },
+    ]);
+
+    expect(result[0].apis).toEqual([]);
+  });
+
+  it('should keep apis, defaulting missing/invalid method, url, description and header fields', () => {
+    const result = storedAppsSchema.parse([
+      {
+        ...stored({ name: 'A', slug: 'a', prefix: 'app', version: '1.0.0' })[0],
+        apis: [
+          {
+            id: 'e1',
+            name: 'List users',
+            method: 'unknown',
+            headers: [{ id: 'h1', key: 'Authorization', value: 'Bearer x' }],
+            mockResponseJson: '[]',
+          },
+        ],
+      },
+    ]);
+
+    expect(result[0].apis).toEqual([
+      {
+        id: 'e1',
+        name: 'List users',
+        method: 'GET',
+        url: '',
+        description: '',
+        headers: [{ id: 'h1', key: 'Authorization', value: 'Bearer x' }],
+        mockResponseJson: '[]',
       },
     ]);
   });

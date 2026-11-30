@@ -14,6 +14,7 @@ function makeApp(id: string, name = id): AngularApp {
     workflows: [],
     tables: [],
     dialogs: [],
+    apis: [],
     metadata: {
       name,
       slug: name,
