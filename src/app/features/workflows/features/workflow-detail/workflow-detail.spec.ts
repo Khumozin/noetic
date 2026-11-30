@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
+import { ApisService } from '../../../../shared/services/apis-service';
 import { DialogsService } from '../../../../shared/services/dialogs-service';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
+import { PagesService } from '../../../../shared/services/pages-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import WorkflowDetail from './workflow-detail';
 
@@ -12,6 +14,8 @@ describe('WorkflowDetail', () => {
   let service: WorkflowsService;
   let notifications: NotificationsService;
   let dialogs: DialogsService;
+  let apis: ApisService;
+  let pages: PagesService;
   let el: HTMLElement;
 
   beforeEach(async () => {
@@ -37,6 +41,8 @@ describe('WorkflowDetail', () => {
     service = TestBed.inject(WorkflowsService);
     notifications = TestBed.inject(NotificationsService);
     dialogs = TestBed.inject(DialogsService);
+    apis = TestBed.inject(ApisService);
+    pages = TestBed.inject(PagesService);
     fixture = TestBed.createComponent(WorkflowDetail);
     component = fixture.componentInstance;
     el = fixture.nativeElement;
@@ -61,6 +67,10 @@ describe('WorkflowDetail', () => {
     el.querySelector<HTMLButtonElement>(`#step-type-${stepId}`)!;
   const stepDialogSelectTrigger = (stepId: string) =>
     el.querySelector<HTMLButtonElement>(`#step-dialog-select-${stepId}`)!;
+  const stepEndpointSelectTrigger = (stepId: string) =>
+    el.querySelector<HTMLButtonElement>(`#step-endpoint-select-${stepId}`)!;
+  const stepPageSelectTrigger = (stepId: string) =>
+    el.querySelector<HTMLButtonElement>(`#step-page-select-${stepId}`)!;
 
   async function type(id: string, value: string, blur = true) {
     const control = input(id);
@@ -214,6 +224,62 @@ describe('WorkflowDetail', () => {
         await chooseNotification(stepTypeTrigger(stepId), 'Show dialog');
 
         await expect(click(dataCy('run-workflow'))).resolves.not.toThrow();
+      });
+
+      it('should switch the step to call-api and pick an endpoint', async () => {
+        const endpointId = apis.addApi({
+          name: 'List users',
+          method: 'GET',
+          url: '/api/users',
+        });
+        await chooseNotification(stepTypeTrigger(stepId), 'Call api');
+
+        expect(service.workflows()[0].steps[0].type).toBe('call-api');
+        await chooseNotification(
+          stepEndpointSelectTrigger(stepId),
+          'List users',
+        );
+
+        expect(service.workflows()[0].steps[0].endpointId).toBe(endpointId);
+      });
+
+      it('should run a call-api step and toast the endpoint name', async () => {
+        apis.addApi({ name: 'List users', method: 'GET', url: '/api/users' });
+        await chooseNotification(stepTypeTrigger(stepId), 'Call api');
+        await chooseNotification(
+          stepEndpointSelectTrigger(stepId),
+          'List users',
+        );
+        const info = vi.spyOn(toast, 'info');
+
+        await click(dataCy('run-workflow'));
+
+        expect(info).toHaveBeenCalledWith(
+          'List users called',
+          expect.objectContaining({ description: 'GET /api/users' }),
+        );
+      });
+
+      it('should switch the step to navigate and pick a page', async () => {
+        const pageId = pages.addPage({ name: 'Confirmation' });
+        await fixture.whenStable();
+        await chooseNotification(stepTypeTrigger(stepId), 'Navigate');
+
+        expect(service.workflows()[0].steps[0].type).toBe('navigate');
+        await chooseNotification(stepPageSelectTrigger(stepId), 'Confirmation');
+
+        expect(service.workflows()[0].steps[0].pageId).toBe(pageId);
+      });
+
+      it('should run a navigate step and select the target page', async () => {
+        const pageId = pages.addPage({ name: 'Confirmation' });
+        await fixture.whenStable();
+        await chooseNotification(stepTypeTrigger(stepId), 'Navigate');
+        await chooseNotification(stepPageSelectTrigger(stepId), 'Confirmation');
+
+        await click(dataCy('run-workflow'));
+
+        expect(pages.activePage()?.id).toBe(pageId);
       });
     });
 

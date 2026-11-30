@@ -31,8 +31,10 @@ import {
   WorkflowStepType,
   workflowStepTypeSchema,
 } from '../../../../shared/models/workflow.schema';
+import { ApisService } from '../../../../shared/services/apis-service';
 import { DialogsService } from '../../../../shared/services/dialogs-service';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
+import { PagesService } from '../../../../shared/services/pages-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { openDialogById } from '../../../../shared/utils/open-dialog';
 import { runWorkflow } from '../../../../shared/utils/run-workflow';
@@ -225,6 +227,56 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
                       }
                     </hlm-select-content>
                   </hlm-select>
+                } @else if (step.type === 'call-api') {
+                  <hlm-select
+                    [value]="step.endpointId ?? ''"
+                    [itemToString]="endpointLabel"
+                    (valueChange)="
+                      _workflowsService.updateStep(workflow.id, step.id, {
+                        endpointId: $event || null,
+                      })
+                    "
+                    class="min-w-0 flex-1">
+                    <hlm-select-trigger
+                      [buttonId]="'step-endpoint-select-' + step.id"
+                      [attr.data-cy]="'step-endpoint-select-' + step.id"
+                      class="w-full">
+                      <hlm-select-value class="truncate" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-item value="">None</hlm-select-item>
+                      @for (api of _apisService.apis(); track api.id) {
+                        <hlm-select-item [value]="api.id">
+                          {{ api.name }}
+                        </hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
+                } @else if (step.type === 'navigate') {
+                  <hlm-select
+                    [value]="step.pageId ?? ''"
+                    [itemToString]="pageLabel"
+                    (valueChange)="
+                      _workflowsService.updateStep(workflow.id, step.id, {
+                        pageId: $event || null,
+                      })
+                    "
+                    class="min-w-0 flex-1">
+                    <hlm-select-trigger
+                      [buttonId]="'step-page-select-' + step.id"
+                      [attr.data-cy]="'step-page-select-' + step.id"
+                      class="w-full">
+                      <hlm-select-value class="truncate" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-item value="">None</hlm-select-item>
+                      @for (page of _pagesService.pages(); track page.id) {
+                        <hlm-select-item [value]="page.id">
+                          {{ page.name }}
+                        </hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
                 }
 
                 <button
@@ -290,6 +342,8 @@ export default class WorkflowDetail {
   protected readonly _workflowsService = inject(WorkflowsService);
   protected readonly _notificationsService = inject(NotificationsService);
   protected readonly _dialogsService = inject(DialogsService);
+  protected readonly _apisService = inject(ApisService);
+  protected readonly _pagesService = inject(PagesService);
   private readonly _dialogService = inject(HlmDialogService);
 
   protected readonly stepTypes = STEP_TYPES;
@@ -330,6 +384,14 @@ export default class WorkflowDetail {
       this._dialogsService.dialogs().find(d => d.id === id)?.name ?? 'None'
     );
   };
+  protected readonly endpointLabel = (id: string) => {
+    if (!id) return 'None';
+    return this._apisService.apis().find(a => a.id === id)?.name ?? 'None';
+  };
+  protected readonly pageLabel = (id: string) => {
+    if (!id) return 'None';
+    return this._pagesService.pages().find(p => p.id === id)?.name ?? 'None';
+  };
   protected readonly stepTypeLabel = (value: WorkflowStepType) =>
     stepTypeLabel(value);
 
@@ -355,8 +417,12 @@ export default class WorkflowDetail {
       .workflows()
       .find(w => w.id === workflowId);
     if (!workflow) return;
-    runWorkflow(workflow, this._notificationsService.notifications(), id =>
-      openDialogById(this._dialogService, id),
+    runWorkflow(
+      workflow,
+      this._notificationsService.notifications(),
+      id => openDialogById(this._dialogService, id),
+      this._apisService.apis(),
+      pageId => this._pagesService.selectPage(pageId),
     );
   }
 }

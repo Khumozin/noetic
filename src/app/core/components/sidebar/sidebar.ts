@@ -12,6 +12,7 @@ import {
   lucideLayoutGrid,
   lucideLayoutTemplate,
   lucidePencilRuler,
+  lucidePlug,
   lucideTable2,
   lucideWorkflow,
 } from '@ng-icons/lucide';
@@ -76,6 +77,12 @@ const data = {
       icon: 'lucideAppWindow',
       items: [],
     },
+    {
+      title: 'APIs',
+      url: '/apis',
+      icon: 'lucidePlug',
+      items: [],
+    },
   ],
 };
 
@@ -95,6 +102,7 @@ const data = {
       lucidePencilRuler,
       lucideWorkflow,
       lucideAppWindow,
+      lucidePlug,
     }),
   ],
   selector: 'app-sidebar',

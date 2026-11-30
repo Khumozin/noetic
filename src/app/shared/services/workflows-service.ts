@@ -64,6 +64,8 @@ export class WorkflowsService {
       type: 'show-toast',
       toastId: null,
       dialogId: null,
+      endpointId: null,
+      pageId: null,
     };
     this._mapSteps(workflowId, steps => [...steps, step]);
   }

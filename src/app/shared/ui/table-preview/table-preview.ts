@@ -12,7 +12,9 @@ import {
   lucideChevronRight,
 } from '@ng-icons/lucide';
 import { TableColumn, TableConfig } from '../../models/table.schema';
+import { ApisService } from '../../services/apis-service';
 import { NotificationsService } from '../../services/notifications-service';
+import { PagesService } from '../../services/pages-service';
 import { WorkflowsService } from '../../services/workflows-service';
 import { generateFakeRows } from '../../utils/fake-table-data';
 import { openDialogById } from '../../utils/open-dialog';
@@ -148,6 +150,8 @@ interface SortState {
 export class TablePreview {
   private readonly _workflowsService = inject(WorkflowsService);
   private readonly _notificationsService = inject(NotificationsService);
+  private readonly _apisService = inject(ApisService);
+  private readonly _pagesService = inject(PagesService);
   private readonly _dialogService = inject(HlmDialogService);
 
   table = input.required<TableConfig>();
@@ -242,8 +246,12 @@ export class TablePreview {
       .workflows()
       .find(w => w.id === workflowId);
     if (!workflow) return;
-    runWorkflow(workflow, this._notificationsService.notifications(), id =>
-      openDialogById(this._dialogService, id),
+    runWorkflow(
+      workflow,
+      this._notificationsService.notifications(),
+      id => openDialogById(this._dialogService, id),
+      this._apisService.apis(),
+      pageId => this._pagesService.selectPage(pageId),
     );
   }
 }
