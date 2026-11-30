@@ -1,3 +1,9 @@
+# [1.1.0-staging.14](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.13...v1.1.0-staging.14) (2026-11-30)
+
+### Features
+
+- **workflows:** add workflow triggers, with real page-enter wiring ([#21](https://github.com/Khumozin/noetic/issues/21)) ([652218b](https://github.com/Khumozin/noetic/commit/652218b59ef92402a46940c89fa4187437435ce2))
+
 # [1.1.0-staging.13](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.12...v1.1.0-staging.13) (2026-11-30)
 
 ### Features
