@@ -1,11 +1,15 @@
 import { computed, inject, Service, signal } from '@angular/core';
-import { Workflow, WorkflowStep } from '../models/workflow.schema';
+import {
+  Workflow,
+  WorkflowStep,
+  WorkflowStepType,
+} from '../models/workflow.schema';
 import { AppService } from './app-service';
 
-function createStep(): WorkflowStep {
+function createStep(type: WorkflowStepType = 'show-toast'): WorkflowStep {
   return {
     id: crypto.randomUUID(),
-    type: 'show-toast',
+    type,
     toastId: null,
     dialogId: null,
     endpointId: null,
@@ -19,6 +23,27 @@ function createStep(): WorkflowStep {
 }
 
 type Branch = 'thenSteps' | 'elseSteps';
+
+/** Where a step lives: top level (`parentId` null) or inside a conditional. */
+export interface StepLocation {
+  step: WorkflowStep;
+  parentId: string | null;
+  branch: Branch | null;
+}
+
+function findStepLocation(
+  steps: WorkflowStep[],
+  stepId: string,
+): StepLocation | null {
+  for (const step of steps) {
+    if (step.id === stepId) return { step, parentId: null, branch: null };
+    for (const branch of ['thenSteps', 'elseSteps'] as const) {
+      const nested = step[branch].find(s => s.id === stepId);
+      if (nested) return { step: nested, parentId: step.id, branch };
+    }
+  }
+  return null;
+}
 
 @Service()
 export class WorkflowsService {
@@ -39,8 +64,29 @@ export class WorkflowsService {
     return this.workflows().find(w => w.id === id) ?? null;
   });
 
+  private readonly _activeStepId = signal<string | null>(null);
+
+  /**
+   * The step selected on the canvas (top-level or inside a branch). Resolved
+   * against the active workflow, so a stale id (step deleted, workflow
+   * switched) simply yields null.
+   */
+  readonly activeStep = computed<StepLocation | null>(() => {
+    const workflow = this.activeWorkflow();
+    const id = this._activeStepId();
+    if (!workflow || !id) return null;
+    return findStepLocation(workflow.steps, id);
+  });
+
+  readonly activeStepId = computed(() => this.activeStep()?.step.id ?? null);
+
   selectWorkflow(id: string | null): void {
     this._activeWorkflowId.set(id);
+    this._activeStepId.set(null);
+  }
+
+  selectStep(id: string | null): void {
+    this._activeStepId.set(id);
   }
 
   addWorkflow(data?: Partial<Omit<Workflow, 'id'>>): string {
@@ -75,11 +121,35 @@ export class WorkflowsService {
     }));
     if (this._activeWorkflowId() === id) {
       this._activeWorkflowId.set(null);
+      this._activeStepId.set(null);
     }
   }
 
-  addStep(workflowId: string): void {
-    this._mapSteps(workflowId, steps => [...steps, createStep()]);
+  /** Appends a step and returns its id so the caller can select it. */
+  addStep(workflowId: string, type?: WorkflowStepType): string {
+    const step = createStep(type);
+    this._mapSteps(workflowId, steps => [...steps, step]);
+    return step.id;
+  }
+
+  /**
+   * Updates a step wherever it lives (top level or inside a conditional's
+   * branch), for callers like the settings panel that only know the id.
+   */
+  updateStepById(
+    workflowId: string,
+    stepId: string,
+    data: Partial<Omit<WorkflowStep, 'id'>>,
+  ): void {
+    const patch = (steps: WorkflowStep[]) =>
+      steps.map(s => (s.id === stepId ? { ...s, ...data } : s));
+    this._mapSteps(workflowId, steps =>
+      patch(steps).map(s => ({
+        ...s,
+        thenSteps: patch(s.thenSteps),
+        elseSteps: patch(s.elseSteps),
+      })),
+    );
   }
 
   updateStep(
@@ -93,7 +163,24 @@ export class WorkflowsService {
   }
 
   removeStep(workflowId: string, stepId: string): void {
+    this._clearSelectionIfWithin(workflowId, stepId);
     this._mapSteps(workflowId, steps => steps.filter(s => s.id !== stepId));
+  }
+
+  /** Drops the selection when it is the removed step or one of its branch steps. */
+  private _clearSelectionIfWithin(workflowId: string, stepId: string): void {
+    const workflow = this.workflows().find(w => w.id === workflowId);
+    const selected = this._activeStepId();
+    if (!workflow || !selected) return;
+    const removed = workflow.steps.find(s => s.id === stepId);
+    const doomed = removed
+      ? [
+          removed.id,
+          ...removed.thenSteps.map(s => s.id),
+          ...removed.elseSteps.map(s => s.id),
+        ]
+      : [stepId];
+    if (doomed.includes(selected)) this._activeStepId.set(null);
   }
 
   /** Moves a step one position earlier, if it isn't already first. */
@@ -150,11 +237,14 @@ export class WorkflowsService {
     workflowId: string,
     conditionalStepId: string,
     branch: Branch,
-  ): void {
+    type?: WorkflowStepType,
+  ): string {
+    const step = createStep(type);
     this._mapBranch(workflowId, conditionalStepId, branch, steps => [
       ...steps,
-      createStep(),
+      step,
     ]);
+    return step.id;
   }
 
   updateBranchStep(
@@ -175,6 +265,7 @@ export class WorkflowsService {
     branch: Branch,
     stepId: string,
   ): void {
+    if (this._activeStepId() === stepId) this._activeStepId.set(null);
     this._mapBranch(workflowId, conditionalStepId, branch, steps =>
       steps.filter(s => s.id !== stepId),
     );

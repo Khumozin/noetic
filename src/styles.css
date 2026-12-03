@@ -7,6 +7,15 @@
 @import "@angular/cdk/overlay-prebuilt.css";
 /* You can add global styles to this file, and also import other style files */
 
+/* Workflow builder palette: `workflow` marks the trigger/step chrome,
+   `success` the THEN branch (the ELSE branch reuses `destructive`). */
+@theme inline {
+  --color-workflow: var(--workflow);
+  --color-workflow-foreground: var(--workflow-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+}
+
 :root {
   color-scheme: light;
 
@@ -48,6 +57,11 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 
+  --workflow: oklch(0.491 0.27 292.581);
+  --workflow-foreground: oklch(0.985 0 0);
+  --success: oklch(0.527 0.154 150.069);
+  --success-foreground: oklch(0.985 0 0);
+
   --dot-bg: var(--background); /* light mode background */
   --dot-color: var(--border); /* light mode dot */
 }
@@ -87,6 +101,11 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 
+  --workflow: oklch(0.702 0.183 293.541);
+  --workflow-foreground: oklch(0.145 0 0);
+  --success: oklch(0.723 0.219 149.579);
+  --success-foreground: oklch(0.145 0 0);
+
   --dot-bg: var(--background); /* dark mode background */
   --dot-color: color-mix(
     in oklch,
@@ -107,6 +126,31 @@
     background-color: var(--dot-bg);
     background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
     background-size: 16px 16px;
+  }
+
+  @keyframes wf-flow {
+    to {
+      background-position: 0 8px;
+    }
+  }
+}
+
+/* Dashed vertical connector between workflow cards; the dashes flow
+   downward to show execution order. Motion is dropped for users who ask
+   for reduced motion. */
+@utility animate-wf-flow {
+  background-image: repeating-linear-gradient(
+    180deg,
+    var(--muted-foreground) 0,
+    var(--muted-foreground) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+  background-size: 1px 8px;
+  animation: wf-flow 500ms linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 }
 

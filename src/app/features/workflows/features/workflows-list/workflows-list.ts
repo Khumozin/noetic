@@ -1,20 +1,14 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@neotic/helm/button';
 import { HlmItemImports } from '@neotic/helm/item';
 import { HlmTooltipImports } from '@neotic/helm/tooltip';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideTrash2, lucideWorkflow } from '@ng-icons/lucide';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
+import { triggerTypeLabel } from '../../workflow-meta';
 
 @Component({
-  imports: [
-    NgIcon,
-    HlmButtonImports,
-    HlmItemImports,
-    HlmTooltipImports,
-    RouterLink,
-  ],
+  imports: [NgIcon, HlmButtonImports, HlmItemImports, HlmTooltipImports],
   providers: [provideIcons({ lucidePlus, lucideTrash2, lucideWorkflow })],
   selector: 'app-workflows-list',
   styles: ``,
@@ -25,9 +19,6 @@ import { WorkflowsService } from '../../../../shared/services/workflows-service'
         <h2
           class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
           Workflows
-          <span class="text-muted-foreground/70 ms-1 font-normal">
-            {{ _workflowsService.workflows().length }}
-          </span>
         </h2>
         <button
           hlmBtn
@@ -62,20 +53,17 @@ import { WorkflowsService } from '../../../../shared/services/workflows-service'
               <button
                 hlmItemContent
                 type="button"
-                class="focus-visible:ring-ring min-w-0 cursor-pointer rounded-md text-left outline-none focus-visible:ring-2"
+                class="focus-visible:ring-ring min-w-0 flex-1 cursor-pointer rounded-md text-left outline-none focus-visible:ring-2"
                 [attr.aria-current]="isActive(workflow.id) ? 'true' : null"
-                [routerLink]="[
-                  './',
-                  { outlets: { content: ['detail', workflow.id] } },
-                ]"
                 (click)="_workflowsService.selectWorkflow(workflow.id)">
                 <span hlmItemTitle class="truncate">
                   {{ workflow.name }}
                 </span>
-                <span hlmItemDescription class="truncate text-xs">
-                  {{ workflow.steps.length }} step{{
-                    workflow.steps.length === 1 ? '' : 's'
-                  }}
+                <span
+                  hlmItemDescription
+                  class="truncate text-xs"
+                  [attr.data-cy]="'workflow-trigger-' + workflow.id">
+                  {{ triggerLabel(workflow.trigger.type) }}
                 </span>
               </button>
               <div hlmItemActions>
@@ -103,6 +91,8 @@ import { WorkflowsService } from '../../../../shared/services/workflows-service'
 })
 export default class WorkflowsList {
   protected readonly _workflowsService = inject(WorkflowsService);
+
+  protected readonly triggerLabel = triggerTypeLabel;
 
   isActive(id: string): boolean {
     return this._workflowsService.activeWorkflow()?.id === id;

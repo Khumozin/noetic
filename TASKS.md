@@ -105,3 +105,104 @@ this list's "no live runtime yet" caveat.
 - [x] 47. Sidebar entry + `/routes` route
 - [x] 48. Vitest coverage (schema, service tree mutators, list/detail)
 - [x] 49. Cypress e2e (build a small route tree, add a guard, reorder/nest a child route)
+
+---
+
+# Next up (AI deferred)
+
+Source: audit of the sibling `/Users/khumomogorosi/Develop/angular/app-builder-ui/`,
+filtered to what noetic actually needs now. Same mark-done rule as above
+(implemented AND verified: lint + build + relevant tests green). Port the
+idea, not the code — noetic rules still apply (spartan components, not native
+`<select>` or @tanstack; Signal Forms; Zod stored schemas; `data-cy` hooks;
+AXE/WCAG AA).
+
+Out of scope for now: AI builder (will need undo/redo + export/import + a
+validate-references pass first, so those below double as its prerequisites),
+standalone `/run/:slug` runtime shell, Angular code generation, env-var
+headers, command palette, route-guard enforcement.
+
+## Workflow builder: canvas look & feel
+
+Rules: match the sibling's workflow builder — left list panel, centered dotted
+canvas (trigger card → connected step cards → add-step control), right
+"Step Settings" panel. Replaces the current form-style `workflow-detail`
+(settings sidebar with inline step fields). Keep every existing behavior
+(all step types, nested conditional then/else, `page-enter` wiring, manual
+Run) — this is a presentation + selection-model change, not a schema change.
+Step card summaries show resolved names (endpoint/dialog/toast/page), not id
+slices like the sibling does.
+
+- [x] 50. Design tokens in `styles.css` — `--workflow`/`--workflow-foreground` and `--success`/`--success-foreground` (light + dark) with `--color-*` theme mappings; `animate-wf-flow` connector utility; confirm existing `.bg-dotted` works in dark mode
+- [x] 51. Layout — workflows route becomes list panel (left) · canvas (center) · Step Settings (right), replacing the 4/5 + 1/5 split in `workflows.ts`; keep lazy routes
+- [x] 52. Workflows list panel — "Workflows" header + add button; rows with zap icon, name, short trigger tag (`enter` / `click` / `manual`…), active highlight, delete, empty state
+- [x] 53. `WorkflowCanvas` — dotted background, centered column; inline-editable workflow name (zap icon, required-name validation from `workflowMetadataSchema`); "select a workflow" empty state
+- [x] 54. Trigger card — `workflow`-tinted bordered card with TRIGGER label, trigger type select + page select (only for `page-enter`), using spartan select; moved out of the old settings form
+- [x] 55. `WorkflowStepCard` — per-step-type icon, label, resolved-name summary, active ring, hover delete; real `<button>` semantics, keyboard + `aria-pressed`; keep move up/down (card action or settings panel)
+- [x] 56. Connectors between cards (`animate-wf-flow`, `aria-hidden`, respects `prefers-reduced-motion`) and bottom "+ Add step…" control built from spartan select/dropdown; new step becomes the selected one
+- [x] 57. Conditional branches on canvas — indented THEN (success color) / ELSE (destructive color) groups of step cards with "Add Then step" / "Add Else step" ghost buttons. One level only, matching the existing service/UI rule that a branch step cannot itself be a conditional (the engine still recurses)
+- [x] 58. Step selection — `activeStepId` on `WorkflowsService` (cleared on delete and on workflow switch); recursive lookup so nested branch steps are selectable
+- [x] 59. Step Settings panel — header "Step Settings" + step-type subtitle; type-specific fields (reuse `workflow-step-fields`: endpoint/page/dialog/toast pickers, variable name/value, conditional variable/operator/value); "select a step" empty state; edits apply immediately
+- [x] 60. Run Workflow button (manual trigger only) under the canvas; keep `data-cy="run-workflow"`
+- [x] 61. Remove superseded `workflow-detail` form + `workflow-branch-steps` once the above replaces them; keep `data-cy` hooks stable or update specs in the same change
+- [ ] 62. Dark mode + a11y pass (dark mode checked visually in a screenshot; semantics done: real buttons, `aria-pressed`, labelled groups, `aria-hidden` connectors, reduced-motion. **Still open: no AXE tooling in the repo, so AXE is unverified** — add `cypress-axe` or equivalent, then close) — contrast of workflow/success/destructive tints, focus rings, tab order canvas → settings, AXE clean
+- [x] 63. Vitest (list panel, canvas, step card summaries, settings panel, nested add/delete, selection clearing) + update `workflows.cy.ts` (all existing scenarios still pass on the new UI)
+
+## Export / import JSON
+
+Rules: data lives only in `localStorage`, so one cleared cache loses
+everything. Lenient-parse on import (reuse the `stored*Schema` set); never
+trust the file. No secrets in exports.
+
+- [ ] 64. `app-export.service` — serialize the active app to versioned JSON (`{ schemaVersion, app }`), download as file
+- [ ] 65. `app-import.service` — parse with `storedAppsSchema`, per-field error report, id-collision handling (new ids vs overwrite)
+- [ ] 66. Reusable `validateApp(app)` reference check — dangling refs (deleted page/table/endpoint/dialog/workflow) reported on import instead of silently dropped
+- [ ] 67. Export / Import dialogs in the header; Vitest + Cypress (round-trip equals original, malformed file shows errors, dangling refs reported)
+
+## Undo / redo
+
+Rules: whole-app snapshots above the per-feature services, so every feature
+gets it for free. Session-only history, not persisted.
+
+- [ ] 68. `HistoryService` — bounded snapshot stack with structural sharing; `transaction(label, fn)` groups many mutations into one step
+- [ ] 69. Coalescing — rapid edits to the same field merge into one step
+- [ ] 70. Header Undo/Redo buttons + `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z`, disabled states, a11y labels
+- [ ] 71. Vitest + Cypress (undo/redo per resource type, transaction = one step, undo after delete restores cross-refs)
+
+## Theme
+
+- [ ] 72. `ThemeService` (signal; light/dark/system; persisted; class on `<html>`) + `ThemeToggle` in the header
+- [ ] 73. Semantic-token audit — every screen readable in dark mode, AXE contrast AA (workflow canvas covered by 62)
+- [ ] 74. Vitest + Cypress (toggle persists across reload, system preference respected)
+
+## Table parity
+
+Rules: spartan `table` stays the renderer. Today: column types
+`text|number|date|boolean|badge`, data sources `static|fake`, table-level
+`rowActions`.
+
+- [ ] 75. `table.schema.ts` — column type `link`; `linkTemplate`, `width`, `hidden`, `filterable` on `TableColumn`; lenient stored defaults
+- [ ] 76. `TablePreview` + table detail UI — link cells (`{{key}}` row interpolation), hidden/width, per-column filter
+- [ ] 77. Vitest + Cypress (link column, hidden column, per-column filter)
+
+## Dialog actions
+
+- [ ] 78. `DialogAction` semantics — `close` / `workflow` (run a workflow on click); verify action `variant` renders in `DialogRenderer`
+- [ ] 79. Vitest + Cypress (action closes dialog, action runs a workflow)
+
+## Real API calls (make `call-api` do something)
+
+Rules: `call-api` is toast-only today. Keep `mockResponseJson` as an opt-in
+`useMock` mode so builder Preview stays offline-safe. Do not invent a submit
+affordance for `form-submit` (see Workflow triggers rules above); only
+`api-success`/`api-error` get a firing point here.
+
+- [ ] 80. `api.schema.ts` — `authScheme` (`none|bearer|api-key|basic`), `authValue`, `apiKeyHeader`, `requestBodyTemplate`, `useMock`; lenient stored defaults
+- [ ] 81. `RuntimeApiService` — real request (method, url, headers, auth, body), parsed response, surfaced errors; API detail UI gains auth section, body template editor, mock toggle
+- [ ] 82. `call-api` step — `responseMapping` into workflow variables, `${var}` interpolation in url/body/toast text; fire `api-success`/`api-error` triggers (`endpointId` on `WorkflowTrigger`)
+- [ ] 83. Vitest + Cypress (auth header per scheme, mock vs real, response mapping, error branch)
+
+## Docs
+
+- [ ] 84. `docs/field-plugins.md` — `FieldPlugin` token exists in `shared/models/field-plugin.token.ts`, no usage guide
+- [ ] 85. Keep this file as the single plan; no parallel `plan.md` / `ROADMAP.md` (sibling carries ~175KB of untracked plans)

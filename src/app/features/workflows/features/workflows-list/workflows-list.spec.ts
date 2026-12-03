@@ -1,12 +1,8 @@
-import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import WorkflowsList from './workflows-list';
-
-@Component({ template: '' })
-class DetailStub {}
 
 describe('WorkflowsList', () => {
   let component: WorkflowsList;
@@ -21,11 +17,7 @@ describe('WorkflowsList', () => {
     });
     await TestBed.configureTestingModule({
       imports: [WorkflowsList],
-      providers: [
-        provideRouter([
-          { path: 'detail/:id', outlet: 'content', component: DetailStub },
-        ]),
-      ],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     service = TestBed.inject(WorkflowsService);
@@ -56,39 +48,33 @@ describe('WorkflowsList', () => {
   it('should render no workflows initially', () => {
     expect(rows()).toHaveLength(0);
     expect(el.querySelector('h2')?.textContent).toContain('Workflows');
-    expect(el.querySelector('h2')?.textContent).toContain('0');
   });
 
-  it('should show workflow count in header', async () => {
-    service.addWorkflow({ name: 'One' });
-    await fixture.whenStable();
-
-    expect(el.querySelector('h2')?.textContent).toContain('1');
-
-    service.addWorkflow({ name: 'Two' });
-    await fixture.whenStable();
-
-    expect(el.querySelector('h2')?.textContent).toContain('2');
-  });
-
-  it('should render one row per workflow with name and step count', async () => {
-    const id = service.addWorkflow({ name: 'Greeting' });
-    service.addStep(id);
-    service.addStep(id);
+  it('should render one row per workflow with its name', async () => {
+    service.addWorkflow({ name: 'Greeting' });
     await fixture.whenStable();
 
     expect(rows()).toHaveLength(1);
     expect(el.textContent).toContain('Greeting');
-    expect(el.textContent).toContain('2 steps');
   });
 
-  it('should singularize the step count for exactly one step', async () => {
-    const id = service.addWorkflow({ name: 'One Step' });
-    service.addStep(id);
+  it('should show the trigger name under each workflow name', async () => {
+    const manual = service.addWorkflow({ name: 'A' });
+    const enter = service.addWorkflow({
+      name: 'B',
+      trigger: { type: 'page-enter', pageId: null },
+    });
+    const click = service.addWorkflow({
+      name: 'C',
+      trigger: { type: 'button-click', pageId: null },
+    });
     await fixture.whenStable();
 
-    expect(el.textContent).toContain('1 step');
-    expect(el.textContent).not.toContain('1 steps');
+    const trigger = (id: string) =>
+      el.querySelector(`[data-cy=workflow-trigger-${id}]`)!.textContent!.trim();
+    expect(trigger(manual)).toBe('Manual');
+    expect(trigger(enter)).toBe('Page enter');
+    expect(trigger(click)).toBe('Button click');
   });
 
   it('should create a workflow from the header button', async () => {
@@ -141,17 +127,6 @@ describe('WorkflowsList', () => {
     selectButtons()[0].click();
 
     expect(service.activeWorkflow()?.id).toBe(first);
-  });
-
-  it('should navigate to the detail content outlet on select', async () => {
-    const router = TestBed.inject(Router);
-    const id = service.addWorkflow({ name: 'One' });
-    await fixture.whenStable();
-
-    selectButtons()[0].click();
-    await fixture.whenStable();
-
-    expect(router.url).toContain(`(content:detail/${id})`);
   });
 
   it('should hide decorative icons from assistive tech', async () => {
