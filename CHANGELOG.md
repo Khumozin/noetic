@@ -1,3 +1,9 @@
+# [1.1.0-staging.17](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.16...v1.1.0-staging.17) (2026-12-03)
+
+### Features
+
+- **apps:** add undo/redo with coalescing and transactions ([#24](https://github.com/Khumozin/noetic/issues/24)) ([32785f3](https://github.com/Khumozin/noetic/commit/32785f3a393da79d4a47d837af1d3b0bd64943c1))
+
 # [1.1.0-staging.16](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.15...v1.1.0-staging.16) (2026-12-03)
 
 ### Features
