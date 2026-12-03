@@ -164,10 +164,10 @@ trust the file. No secrets in exports.
 Rules: whole-app snapshots above the per-feature services, so every feature
 gets it for free. Session-only history, not persisted.
 
-- [ ] 68. `HistoryService` — bounded snapshot stack with structural sharing; `transaction(label, fn)` groups many mutations into one step
-- [ ] 69. Coalescing — rapid edits to the same field merge into one step
-- [ ] 70. Header Undo/Redo buttons + `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z`, disabled states, a11y labels
-- [ ] 71. Vitest + Cypress (undo/redo per resource type, transaction = one step, undo after delete restores cross-refs)
+- [x] 68. `HistoryService` (`shared/services/history-service.ts`) — bounded (100) snapshot stack; snapshots are the previous immutable app objects, so untouched data is shared, not cloned. `AppService.updateActiveApp` records every change; `transaction(label, fn)` groups many mutations into one step (nested transactions fold in; net no-ops are dropped). History is per active app: selecting/deleting an app clears it, and replacing the active app via import stays undoable
+- [x] 69. Coalescing — `diffApp` (`shared/utils/diff-app.ts`) finds which fields an edit touched (items matched by id, so paths survive reordering); plain value edits to the same field(s) within 1.5s merge into one step, structural changes (add/remove/reorder) and transactions never do
+- [x] 70. Header Undo/Redo icon buttons (disabled states, `aria-label`, `aria-keyshortcuts`, tooltip naming the change) + `Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`, `Ctrl+Y` — ignored while typing in a field or while a dialog is open so native text undo keeps working
+- [x] 71. Vitest + Cypress (undo/redo per resource type, transaction = one step, undo after delete restores cross-refs)
 
 ## Theme
 
