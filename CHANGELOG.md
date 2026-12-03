@@ -1,3 +1,9 @@
+# [1.1.0-staging.16](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.15...v1.1.0-staging.16) (2026-12-03)
+
+### Features
+
+- **apps:** add JSON export and import with reference validation ([#23](https://github.com/Khumozin/noetic/issues/23)) ([6c5f36d](https://github.com/Khumozin/noetic/commit/6c5f36d5eda76d47ba56471792524f54f5c93d4f))
+
 # [1.1.0-staging.15](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.14...v1.1.0-staging.15) (2026-12-03)
 
 ### Features
