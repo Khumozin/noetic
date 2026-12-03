@@ -76,6 +76,7 @@ describe('Tables', () => {
     cy.get('[data-cy=add-workflow]').click();
     selectByContent('New Workflow');
     cy.get('[data-cy=add-step]').click();
+    cy.get('[data-cy=add-step-show-toast]').click();
     cy.get('[id^=step-select-]').click();
     cy.contains('hlm-select-item', 'New Notification').click();
 

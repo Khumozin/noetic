@@ -154,10 +154,10 @@ Rules: data lives only in `localStorage`, so one cleared cache loses
 everything. Lenient-parse on import (reuse the `stored*Schema` set); never
 trust the file. No secrets in exports.
 
-- [ ] 64. `app-export.service` — serialize the active app to versioned JSON (`{ schemaVersion, app }`), download as file
-- [ ] 65. `app-import.service` — parse with `storedAppsSchema`, per-field error report, id-collision handling (new ids vs overwrite)
-- [ ] 66. Reusable `validateApp(app)` reference check — dangling refs (deleted page/table/endpoint/dialog/workflow) reported on import instead of silently dropped
-- [ ] 67. Export / Import dialogs in the header; Vitest + Cypress (round-trip equals original, malformed file shows errors, dangling refs reported)
+- [x] 64. `app-export.service` — serialize the active app to versioned JSON (`{ schemaVersion, app }`), download as file
+- [x] 65. `app-import.service` — parse with `storedAppsSchema`, per-field error report, id-collision handling (new ids vs overwrite)
+- [x] 66. Reusable `validateApp(app)` reference check (`shared/utils/validate-app.ts`) — dangling refs (deleted page/table/endpoint/dialog/workflow/notification, incl. button, dialog-action, row-action, trigger, step and route targets) reported on import, never repaired or silently dropped
+- [x] 67. Header actions styled like the sibling: Export is a one-click download (icon button + toast, notes blanked credential headers); Import opens an "Import App Configuration" dialog — paste JSON or Upload File, JSON textarea, red error alert, green ready-to-import alert, amber dangling-reference alert, Import disabled until valid, Replace/Copy on id collision. Also accepts a bare app object. Vitest + Cypress (round-trip equals original, malformed file shows errors, dangling refs reported)
 
 ## Undo / redo
 

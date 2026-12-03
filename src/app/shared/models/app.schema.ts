@@ -57,29 +57,28 @@ export interface AngularApp {
 }
 
 /**
- * Shape check for apps loaded from storage. Deliberately lenient (plain
- * strings): a value that was once saved must never be discarded because the
- * editing rules got stricter. Fills in fields added since it was saved.
+ * Shape check for one app loaded from storage or an import file. Deliberately
+ * lenient (plain strings): a value that was once saved must never be
+ * discarded because the editing rules got stricter. Fills in fields added
+ * since it was saved.
  */
-export const storedAppsSchema = z
-  .array(
-    z.object({
-      id: z.string(),
-      homePageId: z.string().nullable(),
-      metadata: z.object({
-        name: z.string(),
-        slug: z.string(),
-        description: z.string().default(''),
-        prefix: z.string(),
-        version: z.string(),
-      }),
-      pages: z.array(storedPageSchema).default([]),
-      notifications: z.array(storedToastConfigSchema).default([]),
-      workflows: z.array(storedWorkflowSchema).default([]),
-      tables: z.array(storedTableConfigSchema).default([]),
-      dialogs: z.array(storedDialogSchema).default([]),
-      apis: z.array(storedApiEndpointSchema).default([]),
-      routes: z.array(storedAppRouteSchema).default([]),
-    }),
-  )
-  .min(1);
+export const storedAppSchema = z.object({
+  id: z.string(),
+  homePageId: z.string().nullable(),
+  metadata: z.object({
+    name: z.string(),
+    slug: z.string(),
+    description: z.string().default(''),
+    prefix: z.string(),
+    version: z.string(),
+  }),
+  pages: z.array(storedPageSchema).default([]),
+  notifications: z.array(storedToastConfigSchema).default([]),
+  workflows: z.array(storedWorkflowSchema).default([]),
+  tables: z.array(storedTableConfigSchema).default([]),
+  dialogs: z.array(storedDialogSchema).default([]),
+  apis: z.array(storedApiEndpointSchema).default([]),
+  routes: z.array(storedAppRouteSchema).default([]),
+});
+
+export const storedAppsSchema = z.array(storedAppSchema).min(1);

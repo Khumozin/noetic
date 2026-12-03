@@ -46,7 +46,8 @@
       "@neotic/helm/tabs": ["./libs/ui/tabs/src/index.ts"],
       "@neotic/helm/hover-card": ["./libs/ui/hover-card/src/index.ts"],
       "@neotic/helm/table": ["./libs/ui/table/src/index.ts"],
-      "@neotic/helm/dialog": ["./libs/ui/dialog/src/index.ts"]
+      "@neotic/helm/dialog": ["./libs/ui/dialog/src/index.ts"],
+      "@neotic/helm/alert": ["./libs/ui/alert/src/index.ts"]
     }
   },
   "angularCompilerOptions": {

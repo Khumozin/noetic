@@ -1,0 +1,68 @@
+import { DOCUMENT } from '@angular/common';
+import { inject, Service } from '@angular/core';
+import {
+  APP_EXPORT_SCHEMA_VERSION,
+  AppExportFile,
+} from '../models/app-export.schema';
+import { AngularApp } from '../models/app.schema';
+
+// header names (or fragments) whose values are credentials
+const SENSITIVE_HEADER =
+  /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|apikey)$|token|secret|password|passwd|credential/i;
+
+/**
+ * Blanks the values of credential-looking API headers so an exported file
+ * can be shared or committed without leaking secrets. The header rows stay,
+ * so the importer sees which headers to fill in again.
+ */
+/** How many header values `redactSecrets` would blank. */
+export function countRedactedHeaders(app: AngularApp): number {
+  return app.apis
+    .flatMap(api => api.headers)
+    .filter(h => h.value !== '' && SENSITIVE_HEADER.test(h.key.trim())).length;
+}
+
+export function redactSecrets(app: AngularApp): AngularApp {
+  return {
+    ...app,
+    apis: app.apis.map(api => ({
+      ...api,
+      headers: api.headers.map(header =>
+        SENSITIVE_HEADER.test(header.key.trim())
+          ? { ...header, value: '' }
+          : header,
+      ),
+    })),
+  };
+}
+
+@Service()
+export class AppExportService {
+  private readonly _document = inject(DOCUMENT);
+
+  /** The app as versioned, pretty-printed JSON, secrets redacted. */
+  serialize(app: AngularApp): string {
+    const file: AppExportFile = {
+      schemaVersion: APP_EXPORT_SCHEMA_VERSION,
+      app: redactSecrets(app),
+    };
+    return JSON.stringify(file, null, 2);
+  }
+
+  fileName(app: AngularApp): string {
+    return `${app.metadata.slug || 'app'}.noetic.json`;
+  }
+
+  /** Saves the export through a temporary download link. */
+  download(app: AngularApp): void {
+    const blob = new Blob([this.serialize(app)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = this._document.createElement('a');
+    link.href = url;
+    link.download = this.fileName(app);
+    this._document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+}

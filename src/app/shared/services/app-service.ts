@@ -101,6 +101,22 @@ export class AppService {
     return app.id;
   }
 
+  /**
+   * Adds an app that came from outside (an import file) and selects it.
+   * With `replace`, an existing app with the same id is overwritten in
+   * place; otherwise the caller must already have given it a fresh id.
+   */
+  importApp(app: AngularApp, replace = false): string {
+    const exists = this._apps().some(a => a.id === app.id);
+    if (replace && exists) {
+      this._apps.update(apps => apps.map(a => (a.id === app.id ? app : a)));
+    } else {
+      this._apps.update(apps => [...apps, app]);
+    }
+    this.selectApp(app.id);
+    return app.id;
+  }
+
   selectApp(id: string): void {
     this._activeAppId.set(id);
   }
