@@ -6,6 +6,9 @@ import { vi } from 'vitest';
 import { ApisService } from '../../../shared/services/apis-service';
 import { AppExportService } from '../../../shared/services/app-export-service';
 import { AngularApp, AppService } from '../../../shared/services/app-service';
+import { HistoryService } from '../../../shared/services/history-service';
+import { NotificationsService } from '../../../shared/services/notifications-service';
+import { PagesService } from '../../../shared/services/pages-service';
 import { Breadcrumb } from '../breadcrumb/breadcrumb';
 import { ImportDialog } from '../import-dialog/import-dialog';
 import { Sidebar } from '../sidebar/sidebar';
@@ -15,6 +18,10 @@ describe('MainLayout', () => {
   let fixture: ComponentFixture<MainLayout>;
 
   beforeEach(async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+    });
     await TestBed.configureTestingModule({
       imports: [MainLayout],
       providers: [provideRouter([])],
@@ -23,6 +30,8 @@ describe('MainLayout', () => {
     fixture = TestBed.createComponent(MainLayout);
     fixture.detectChanges();
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('renders the sidebar', () => {
     const sidebar = fixture.debugElement.query(
@@ -143,6 +152,274 @@ describe('MainLayout', () => {
 
       expect(open).toHaveBeenCalledExactlyOnceWith(ImportDialog, {
         contentClass: 'sm:min-w-[600px] sm:max-w-[600px] max-h-[80vh]',
+      });
+    });
+  });
+
+  describe('undo and redo', () => {
+    let app: AppService;
+    let history: HistoryService;
+
+    beforeEach(() => {
+      app = TestBed.inject(AppService);
+      history = TestBed.inject(HistoryService);
+    });
+
+    afterEach(() => {
+      document.body
+        .querySelectorAll('[data-test-extra]')
+        .forEach(n => n.remove());
+    });
+
+    const button = (cy: string): HTMLButtonElement =>
+      fixture.nativeElement.querySelector(`[data-cy="${cy}"]`);
+
+    const edit = async () => {
+      TestBed.inject(NotificationsService).addNotification({ name: 'N' });
+      await fixture.whenStable();
+    };
+
+    const press = (
+      init: KeyboardEventInit,
+      target: EventTarget = document.body,
+    ) => {
+      const event = new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    describe('buttons', () => {
+      it('renders Undo and Redo as labelled icon buttons', () => {
+        expect(button('undo-app').getAttribute('aria-label')).toBe('Undo');
+        expect(button('redo-app').getAttribute('aria-label')).toBe('Redo');
+        expect(button('undo-app').textContent?.trim()).toBe('');
+        expect(
+          button('undo-app')
+            .querySelector('ng-icon')
+            ?.getAttribute('aria-hidden'),
+        ).toBe('true');
+      });
+
+      it('announces the keyboard shortcuts', () => {
+        expect(button('undo-app').getAttribute('aria-keyshortcuts')).toContain(
+          'Control+Z',
+        );
+        expect(button('redo-app').getAttribute('aria-keyshortcuts')).toContain(
+          'Control+Shift+Z',
+        );
+      });
+
+      it('sits before Preview, Export and Import', () => {
+        const labels = Array.from<HTMLButtonElement>(
+          fixture.nativeElement.querySelectorAll('header button'),
+        ).map(b => b.getAttribute('aria-label') ?? b.textContent?.trim());
+
+        expect(labels.slice(-5)).toEqual([
+          'Undo',
+          'Redo',
+          'Preview',
+          'Export app',
+          'Import app',
+        ]);
+      });
+
+      it('starts with both disabled', () => {
+        expect(button('undo-app').disabled).toBe(true);
+        expect(button('redo-app').disabled).toBe(true);
+      });
+
+      it('enables Undo after a change, leaving Redo disabled', async () => {
+        await edit();
+        fixture.detectChanges();
+
+        expect(button('undo-app').disabled).toBe(false);
+        expect(button('redo-app').disabled).toBe(true);
+      });
+
+      it('undoes on click and then enables Redo', async () => {
+        await edit();
+        fixture.detectChanges();
+
+        button('undo-app').click();
+        fixture.detectChanges();
+
+        expect(app.activeApp().notifications).toHaveLength(0);
+        expect(button('undo-app').disabled).toBe(true);
+        expect(button('redo-app').disabled).toBe(false);
+      });
+
+      it('redoes on click', async () => {
+        await edit();
+        button('undo-app').click();
+        fixture.detectChanges();
+
+        button('redo-app').click();
+        fixture.detectChanges();
+
+        expect(app.activeApp().notifications).toHaveLength(1);
+        expect(button('redo-app').disabled).toBe(true);
+      });
+    });
+
+    describe('keyboard shortcuts', () => {
+      beforeEach(edit);
+
+      it('undoes with Ctrl+Z and stops the browser default', () => {
+        const event = press({ key: 'z', ctrlKey: true });
+
+        expect(app.activeApp().notifications).toHaveLength(0);
+        expect(event.defaultPrevented).toBe(true);
+      });
+
+      it('undoes with Cmd+Z', () => {
+        press({ key: 'z', metaKey: true });
+
+        expect(app.activeApp().notifications).toHaveLength(0);
+      });
+
+      it('treats an upper-case Z the same (Caps Lock)', () => {
+        press({ key: 'Z', ctrlKey: true });
+
+        expect(app.activeApp().notifications).toHaveLength(0);
+      });
+
+      it('redoes with Ctrl+Shift+Z', () => {
+        press({ key: 'z', ctrlKey: true });
+
+        press({ key: 'Z', ctrlKey: true, shiftKey: true });
+
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('redoes with Cmd+Shift+Z', () => {
+        press({ key: 'z', metaKey: true });
+
+        press({ key: 'z', metaKey: true, shiftKey: true });
+
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('redoes with Ctrl+Y', () => {
+        press({ key: 'z', ctrlKey: true });
+
+        press({ key: 'y', ctrlKey: true });
+
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('ignores Z without Ctrl or Cmd', () => {
+        press({ key: 'z' });
+
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('ignores Ctrl+Alt+Z', () => {
+        press({ key: 'z', ctrlKey: true, altKey: true });
+
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('ignores Ctrl+Shift+Y', () => {
+        press({ key: 'z', ctrlKey: true });
+
+        press({ key: 'y', ctrlKey: true, shiftKey: true });
+
+        expect(app.activeApp().notifications).toHaveLength(0);
+      });
+
+      it('ignores unrelated shortcuts', () => {
+        const event = press({ key: 's', ctrlKey: true });
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('leaves the browser alone when there is nothing to undo', () => {
+        press({ key: 'z', ctrlKey: true });
+
+        const event = press({ key: 'z', ctrlKey: true });
+
+        expect(event.defaultPrevented).toBe(false);
+      });
+
+      it('leaves the browser alone when there is nothing to redo', () => {
+        const event = press({ key: 'y', ctrlKey: true });
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it.each([
+        ['input', () => document.createElement('input')],
+        ['textarea', () => document.createElement('textarea')],
+        ['select', () => document.createElement('select')],
+        [
+          'contenteditable',
+          () => {
+            const div = document.createElement('div');
+            div.setAttribute('contenteditable', 'true');
+            return div;
+          },
+        ],
+      ])('leaves text undo alone inside a %s', (_name, create) => {
+        const field = create();
+        field.setAttribute('data-test-extra', '');
+        document.body.appendChild(field);
+
+        const event = press({ key: 'z', ctrlKey: true }, field);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('leaves text undo alone inside an element nested in an editable one', () => {
+        const wrapper = document.createElement('div');
+        wrapper.setAttribute('contenteditable', 'true');
+        wrapper.setAttribute('data-test-extra', '');
+        const inner = document.createElement('span');
+        wrapper.appendChild(inner);
+        document.body.appendChild(wrapper);
+
+        press({ key: 'z', ctrlKey: true }, inner);
+
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('does nothing while a dialog is open', () => {
+        const dialog = document.createElement('div');
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('data-test-extra', '');
+        document.body.appendChild(dialog);
+
+        const event = press({ key: 'z', ctrlKey: true });
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('respects a handler that already claimed the key', () => {
+        const claim = (e: Event) => e.preventDefault();
+        window.addEventListener('keydown', claim, { capture: true });
+
+        press({ key: 'z', ctrlKey: true });
+        window.removeEventListener('keydown', claim, { capture: true });
+
+        expect(app.activeApp().notifications).toHaveLength(1);
+      });
+
+      it('works on a different resource too', async () => {
+        TestBed.inject(PagesService).addPage({ name: 'Extra' });
+        await fixture.whenStable();
+
+        press({ key: 'z', ctrlKey: true });
+
+        expect(app.activeApp().pages).toHaveLength(1);
+        expect(app.activeApp().notifications).toHaveLength(1);
+        expect(history.canUndo()).toBe(true);
       });
     });
   });

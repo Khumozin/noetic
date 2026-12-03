@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HlmButtonImports } from '@neotic/helm/button';
 import { HlmDialogService } from '@neotic/helm/dialog';
@@ -10,6 +11,8 @@ import {
   lucideDownload,
   lucideMonitor,
   lucidePlay,
+  lucideRedo2,
+  lucideUndo2,
   lucideUpload,
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -18,6 +21,7 @@ import {
   countRedactedHeaders,
 } from '../../../shared/services/app-export-service';
 import { AppService } from '../../../shared/services/app-service';
+import { HistoryService } from '../../../shared/services/history-service';
 import { Breadcrumb } from '../breadcrumb/breadcrumb';
 import { ImportDialog } from '../import-dialog/import-dialog';
 import { Sidebar } from '../sidebar/sidebar';
@@ -39,11 +43,14 @@ import { Sidebar } from '../sidebar/sidebar';
       lucideMonitor,
       lucidePlay,
       lucideDownload,
+      lucideRedo2,
+      lucideUndo2,
       lucideUpload,
     }),
   ],
   selector: 'app-main-layout',
   styles: ``,
+  host: { '(window:keydown)': 'onKeydown($event)' },
   template: `
     <div hlmSidebarWrapper class="h-svh overflow-hidden">
       <app-sidebar />
@@ -58,6 +65,30 @@ import { Sidebar } from '../sidebar/sidebar';
           </div>
 
           <div class="flex items-center gap-2 px-4">
+            <button
+              hlmBtn
+              variant="outline"
+              size="icon"
+              [hlmTooltip]="undoTooltip()"
+              aria-label="Undo"
+              aria-keyshortcuts="Control+Z Meta+Z"
+              data-cy="undo-app"
+              [disabled]="!_history.canUndo()"
+              (click)="_appService.undo()">
+              <ng-icon name="lucideUndo2" aria-hidden="true" />
+            </button>
+            <button
+              hlmBtn
+              variant="outline"
+              size="icon"
+              [hlmTooltip]="redoTooltip()"
+              aria-label="Redo"
+              aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+              data-cy="redo-app"
+              [disabled]="!_history.canRedo()"
+              (click)="_appService.redo()">
+              <ng-icon name="lucideRedo2" aria-hidden="true" />
+            </button>
             <button hlmBtn variant="outline" size="sm" class="gap-1.5">
               <ng-icon name="lucidePlay" aria-hidden="true" />
               Preview
@@ -96,8 +127,47 @@ import { Sidebar } from '../sidebar/sidebar';
 })
 export default class MainLayout {
   private readonly _dialogService = inject(HlmDialogService);
-  private readonly _appService = inject(AppService);
+  private readonly _document = inject(DOCUMENT);
   private readonly _exportService = inject(AppExportService);
+  protected readonly _appService = inject(AppService);
+  protected readonly _history = inject(HistoryService);
+
+  private readonly _isMac = /Mac|iPhone|iPad/.test(
+    this._document.defaultView?.navigator.platform ?? '',
+  );
+
+  protected readonly undoTooltip = computed(() =>
+    this._tooltip('Undo', this._history.undoLabel(), 'Z'),
+  );
+  protected readonly redoTooltip = computed(() =>
+    this._tooltip('Redo', this._history.redoLabel(), 'Shift+Z'),
+  );
+
+  /**
+   * Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redoes. Left alone while
+   * typing in a field or while a dialog is open, so the browser's own text
+   * undo keeps working there.
+   */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.altKey) return;
+    if (!(event.ctrlKey || event.metaKey)) return;
+
+    const key = event.key.toLowerCase();
+    const redo =
+      (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey);
+    const undo = key === 'z' && !event.shiftKey;
+    if (!undo && !redo) return;
+
+    if (this._isEditing(event.target)) return;
+    if (this._document.querySelector('[role="dialog"]')) return;
+
+    const available = redo ? this._history.canRedo() : this._history.canUndo();
+    if (!available) return;
+
+    event.preventDefault();
+    if (redo) this._appService.redo();
+    else this._appService.undo();
+  }
 
   /** Downloads the active app straight away, like the sibling builder. */
   protected exportApp(): void {
@@ -116,5 +186,22 @@ export default class MainLayout {
     this._dialogService.open(ImportDialog, {
       contentClass: 'sm:min-w-[600px] sm:max-w-[600px] max-h-[80vh]',
     });
+  }
+
+  private _tooltip(action: string, label: string | null, key: string): string {
+    const shortcut = `${this._isMac ? '⌘' : 'Ctrl+'}${key}`;
+    return label
+      ? `${action}: ${label} (${shortcut})`
+      : `${action} (${shortcut})`;
+  }
+
+  private _isEditing(target: EventTarget | null): boolean {
+    return (
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.closest(
+          'input, textarea, select, [contenteditable=""], [contenteditable="true"]',
+        ) !== null)
+    );
   }
 }

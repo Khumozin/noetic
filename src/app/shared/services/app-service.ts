@@ -1,4 +1,4 @@
-import { computed, Service } from '@angular/core';
+import { computed, inject, Service } from '@angular/core';
 import {
   AngularApp,
   ApplicationMetadata,
@@ -6,6 +6,7 @@ import {
 } from '../models/app.schema';
 import { AppPage } from '../models/page.schema';
 import { persistedSignal } from '../utils/persisted-signal';
+import { HistoryService } from './history-service';
 
 export type { AngularApp, ApplicationMetadata };
 
@@ -58,6 +59,8 @@ const ACTIVE_APP_ID_STORAGE_KEY = 'noetic-app-active-id';
 
 @Service()
 export class AppService {
+  private readonly _history = inject(HistoryService);
+
   private readonly _apps = persistedSignal<AngularApp[]>(APPS_STORAGE_KEY, {
     fallback: () => [createDefaultApp()],
     // null (invalid shape) fails isValid, so the default app is used instead
@@ -109,6 +112,12 @@ export class AppService {
   importApp(app: AngularApp, replace = false): string {
     const exists = this._apps().some(a => a.id === app.id);
     if (replace && exists) {
+      // replacing the app being edited is a big, destructive change, so keep
+      // it undoable; replacing another app is not (it gets selected, which
+      // starts a fresh history)
+      if (app.id === this.activeApp().id) {
+        this._history.record(this.activeApp(), app);
+      }
       this._apps.update(apps => apps.map(a => (a.id === app.id ? app : a)));
     } else {
       this._apps.update(apps => [...apps, app]);
@@ -118,6 +127,8 @@ export class AppService {
   }
 
   selectApp(id: string): void {
+    // history belongs to the app being edited
+    if (id !== this._activeAppId()) this._history.clear();
     this._activeAppId.set(id);
   }
 
@@ -139,7 +150,26 @@ export class AppService {
   }
 
   updateActiveApp(fn: (app: AngularApp) => AngularApp): void {
-    const id = this._activeAppId();
-    this._apps.update(apps => apps.map(a => (a.id === id ? fn(a) : a)));
+    const before = this.activeApp();
+    const after = fn(before);
+    this._history.record(before, after);
+    this._apps.update(apps => apps.map(a => (a.id === before.id ? after : a)));
+  }
+
+  /** Reverts the last change to the active app. */
+  undo(): void {
+    const snapshot = this._history.undo(this.activeApp());
+    if (snapshot) this._restore(snapshot);
+  }
+
+  /** Re-applies the change that was last undone. */
+  redo(): void {
+    const snapshot = this._history.redo(this.activeApp());
+    if (snapshot) this._restore(snapshot);
+  }
+
+  /** Puts a snapshot back without recording it as a new change. */
+  private _restore(app: AngularApp): void {
+    this._apps.update(apps => apps.map(a => (a.id === app.id ? app : a)));
   }
 }
