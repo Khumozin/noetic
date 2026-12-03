@@ -199,4 +199,177 @@ describe('WorkflowsService', () => {
       ]);
     });
   });
+
+  describe('step selection', () => {
+    let wfId: string;
+
+    beforeEach(() => {
+      wfId = service.addWorkflow({ name: 'A' });
+      service.selectWorkflow(wfId);
+    });
+
+    it('should have no active step initially', () => {
+      expect(service.activeStep()).toBeNull();
+      expect(service.activeStepId()).toBeNull();
+    });
+
+    it('should select a top-level step', () => {
+      const id = service.addStep(wfId);
+
+      service.selectStep(id);
+
+      expect(service.activeStepId()).toBe(id);
+      expect(service.activeStep()).toMatchObject({
+        parentId: null,
+        branch: null,
+      });
+    });
+
+    it('should select a step inside a conditional branch and report where it lives', () => {
+      const condId = service.addStep(wfId, 'conditional');
+      const thenId = service.addBranchStep(wfId, condId, 'thenSteps');
+      const elseId = service.addBranchStep(wfId, condId, 'elseSteps');
+
+      service.selectStep(thenId);
+      expect(service.activeStep()).toMatchObject({
+        parentId: condId,
+        branch: 'thenSteps',
+      });
+
+      service.selectStep(elseId);
+      expect(service.activeStep()).toMatchObject({
+        parentId: condId,
+        branch: 'elseSteps',
+      });
+    });
+
+    it('should clear the selection when the workflow changes', () => {
+      service.selectStep(service.addStep(wfId));
+      const other = service.addWorkflow({ name: 'B' });
+
+      service.selectWorkflow(other);
+
+      expect(service.activeStep()).toBeNull();
+    });
+
+    it('should clear the selection when the selected workflow is deleted', () => {
+      service.selectStep(service.addStep(wfId));
+
+      service.deleteWorkflow(wfId);
+
+      expect(service.activeStepId()).toBeNull();
+    });
+
+    it('should clear the selection when the selected step is removed', () => {
+      const id = service.addStep(wfId);
+      service.selectStep(id);
+
+      service.removeStep(wfId, id);
+
+      expect(service.activeStepId()).toBeNull();
+    });
+
+    it('should clear the selection when a conditional holding the selected branch step is removed', () => {
+      const condId = service.addStep(wfId, 'conditional');
+      service.selectStep(service.addBranchStep(wfId, condId, 'thenSteps'));
+
+      service.removeStep(wfId, condId);
+
+      expect(service.activeStepId()).toBeNull();
+    });
+
+    it('should keep an unrelated selection when another step is removed', () => {
+      const keep = service.addStep(wfId);
+      const drop = service.addStep(wfId);
+      service.selectStep(keep);
+
+      service.removeStep(wfId, drop);
+
+      expect(service.activeStepId()).toBe(keep);
+    });
+
+    it('should clear the selection when the selected branch step is removed', () => {
+      const condId = service.addStep(wfId, 'conditional');
+      const thenId = service.addBranchStep(wfId, condId, 'thenSteps');
+      service.selectStep(thenId);
+
+      service.removeBranchStep(wfId, condId, 'thenSteps', thenId);
+
+      expect(service.activeStepId()).toBeNull();
+    });
+  });
+
+  describe('typed step creation', () => {
+    let wfId: string;
+
+    beforeEach(() => {
+      wfId = service.addWorkflow({ name: 'A' });
+    });
+
+    it('should default a new step to show-toast', () => {
+      service.addStep(wfId);
+
+      expect(service.workflows()[0].steps[0].type).toBe('show-toast');
+    });
+
+    it('should create a step of the requested type and return its id', () => {
+      const id = service.addStep(wfId, 'set-variable');
+
+      expect(service.workflows()[0].steps[0]).toMatchObject({
+        id,
+        type: 'set-variable',
+      });
+    });
+
+    it('should create a typed branch step and return its id', () => {
+      const condId = service.addStep(wfId, 'conditional');
+
+      const id = service.addBranchStep(wfId, condId, 'elseSteps', 'navigate');
+
+      expect(service.workflows()[0].steps[0].elseSteps[0]).toMatchObject({
+        id,
+        type: 'navigate',
+      });
+    });
+  });
+
+  describe('updateStepById', () => {
+    let wfId: string;
+
+    beforeEach(() => {
+      wfId = service.addWorkflow({ name: 'A' });
+    });
+
+    it('should update a top-level step', () => {
+      const id = service.addStep(wfId);
+
+      service.updateStepById(wfId, id, { type: 'navigate', pageId: 'p1' });
+
+      expect(service.workflows()[0].steps[0]).toMatchObject({
+        type: 'navigate',
+        pageId: 'p1',
+      });
+    });
+
+    it('should update a branch step without touching its siblings', () => {
+      const condId = service.addStep(wfId, 'conditional');
+      const first = service.addBranchStep(wfId, condId, 'thenSteps');
+      const second = service.addBranchStep(wfId, condId, 'thenSteps');
+
+      service.updateStepById(wfId, second, { toastId: 't1' });
+
+      const then = service.workflows()[0].steps[0].thenSteps;
+      expect(then.find(s => s.id === second)?.toastId).toBe('t1');
+      expect(then.find(s => s.id === first)?.toastId).toBeNull();
+    });
+
+    it('should be a no-op for an unknown id', () => {
+      service.addStep(wfId);
+      const before = service.workflows()[0].steps;
+
+      service.updateStepById(wfId, 'missing', { type: 'navigate' });
+
+      expect(service.workflows()[0].steps).toEqual(before);
+    });
+  });
 });
