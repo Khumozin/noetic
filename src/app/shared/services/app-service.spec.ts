@@ -423,4 +423,44 @@ describe('AppService', () => {
       expect(service.apps()[0]).toEqual(first);
     });
   });
+
+  describe('importApp', () => {
+    it('should append a new app and select it', () => {
+      const incoming = makeApp('incoming');
+
+      const id = service.importApp(incoming);
+
+      expect(id).toBe('incoming');
+      expect(service.apps().map(a => a.id)).toContain('incoming');
+      expect(service.apps()).toHaveLength(2);
+      expect(service.activeApp().id).toBe('incoming');
+    });
+
+    it('should overwrite an app with the same id in place when replacing', () => {
+      const first = service.apps()[0];
+      const replacement = makeApp(first.id, 'Replaced');
+      service.createApp('Second');
+
+      service.importApp(replacement, true);
+
+      expect(service.apps()).toHaveLength(2);
+      expect(service.apps()[0].metadata.name).toBe('Replaced');
+      expect(service.activeApp().id).toBe(first.id);
+    });
+
+    it('should append instead when replacing an id that does not exist', () => {
+      service.importApp(makeApp('new-one'), true);
+
+      expect(service.apps()).toHaveLength(2);
+      expect(service.activeApp().id).toBe('new-one');
+    });
+
+    it('should persist the imported app', async () => {
+      service.importApp(makeApp('persisted'));
+      TestBed.tick();
+
+      const stored = JSON.parse(localStorage.getItem(APPS_KEY)!);
+      expect(stored.map((a: AngularApp) => a.id)).toContain('persisted');
+    });
+  });
 });

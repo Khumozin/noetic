@@ -50,8 +50,7 @@ describe('Dialogs', () => {
     cy.visit('/workflows');
     cy.get('[data-cy=add-workflow]').click();
     selectByContent('New Workflow');
-    cy.get('#workflow-name').clear().type('On Confirm');
-    cy.contains('button', 'Save').click();
+    cy.get('#workflow-name').clear().type('On Confirm{enter}');
 
     cy.visit('/dialogs');
     cy.get('[data-cy=add-dialog]').click();
@@ -91,9 +90,9 @@ describe('Dialogs', () => {
     cy.visit('/workflows');
     cy.get('[data-cy=add-workflow]').click();
     selectByContent('New Workflow');
+    // the Add step control is a menu of step types
     cy.get('[data-cy=add-step]').click();
-    cy.get('[id^=step-type-]').click();
-    cy.contains('hlm-select-item', 'Show dialog').click();
+    cy.get('[data-cy=add-step-show-dialog]').click();
     cy.get('[id^=step-dialog-select-]').click();
     cy.contains('hlm-select-item', 'New Dialog').click();
     cy.contains('[data-cy^=workflow-item-]', 'New Workflow').should('exist');

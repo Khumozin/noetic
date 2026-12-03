@@ -1,0 +1,159 @@
+import { AngularApp } from '../models/app.schema';
+import { AppRoute } from '../models/route.schema';
+import { WorkflowStep } from '../models/workflow.schema';
+
+export type AppIssueKind =
+  'page' | 'table' | 'workflow' | 'notification' | 'dialog' | 'api';
+
+export interface AppIssue {
+  kind: AppIssueKind;
+  message: string;
+}
+
+const KIND_LABEL: Record<AppIssueKind, string> = {
+  page: 'page',
+  table: 'table',
+  workflow: 'workflow',
+  notification: 'notification',
+  dialog: 'dialog',
+  api: 'API endpoint',
+};
+
+// dialog actions are either one of these or the id of a workflow to run
+const BUILT_IN_DIALOG_ACTIONS = ['close', 'submit'];
+
+/**
+ * Finds references to resources that don't exist in the app (a deleted page,
+ * table, workflow, notification, dialog or endpoint). An unset reference is
+ * "not configured yet", not dangling, so it is not reported. Pure: it
+ * reports, never repairs.
+ */
+export function validateApp(app: AngularApp): AppIssue[] {
+  const issues: AppIssue[] = [];
+  const known: Record<AppIssueKind, Set<string>> = {
+    page: new Set(app.pages.map(p => p.id)),
+    table: new Set(app.tables.map(t => t.id)),
+    workflow: new Set(app.workflows.map(w => w.id)),
+    notification: new Set(app.notifications.map(n => n.id)),
+    dialog: new Set(app.dialogs.map(d => d.id)),
+    api: new Set(app.apis.map(a => a.id)),
+  };
+
+  const check = (
+    kind: AppIssueKind,
+    id: string | null | undefined,
+    where: string,
+  ) => {
+    if (!id || known[kind].has(id)) return;
+    issues.push({
+      kind,
+      message: `${where} points to a ${KIND_LABEL[kind]} that no longer exists.`,
+    });
+  };
+
+  check('page', app.homePageId, 'The home page');
+
+  for (const page of app.pages) {
+    check('table', page.tableConfigId, `Page "${page.name}"`);
+    for (const row of page.rows) {
+      for (const field of row.fields) {
+        check(
+          'workflow',
+          field.onClickWorkflowId,
+          `Button "${field.label}" on page "${page.name}"`,
+        );
+      }
+    }
+  }
+
+  for (const dialog of app.dialogs) {
+    check('page', dialog.contentPageId, `Dialog "${dialog.name}"`);
+    for (const action of dialog.actions) {
+      if (BUILT_IN_DIALOG_ACTIONS.includes(action.action)) continue;
+      check(
+        'workflow',
+        action.action,
+        `Action "${action.label}" of dialog "${dialog.name}"`,
+      );
+    }
+  }
+
+  for (const table of app.tables) {
+    for (const action of table.rowActions) {
+      check(
+        'workflow',
+        action.workflowId,
+        `Row action "${action.label}" of table "${table.name}"`,
+      );
+    }
+  }
+
+  for (const workflow of app.workflows) {
+    if (workflow.trigger.type === 'page-enter') {
+      check(
+        'page',
+        workflow.trigger.pageId,
+        `The trigger of workflow "${workflow.name}"`,
+      );
+    }
+    checkSteps(workflow.steps, `Workflow "${workflow.name}"`, check);
+  }
+
+  checkRoutes(app.routes, check);
+
+  return issues;
+}
+
+type Check = (
+  kind: AppIssueKind,
+  id: string | null | undefined,
+  where: string,
+) => void;
+
+function checkSteps(
+  steps: WorkflowStep[],
+  workflowLabel: string,
+  check: Check,
+  parentLabel = '',
+): void {
+  steps.forEach((step, index) => {
+    const where = `${workflowLabel}, ${parentLabel}step ${index + 1}`;
+    // only the field the step's type actually uses can be dangling; the
+    // others may hold stale values from an earlier type
+    switch (step.type) {
+      case 'show-toast':
+        check('notification', step.toastId, where);
+        break;
+      case 'show-dialog':
+        check('dialog', step.dialogId, where);
+        break;
+      case 'call-api':
+        check('api', step.endpointId, where);
+        break;
+      case 'navigate':
+        check('page', step.pageId, where);
+        break;
+      case 'conditional':
+        checkSteps(
+          step.thenSteps,
+          workflowLabel,
+          check,
+          `${parentLabel}step ${index + 1} (then), `,
+        );
+        checkSteps(
+          step.elseSteps,
+          workflowLabel,
+          check,
+          `${parentLabel}step ${index + 1} (else), `,
+        );
+        break;
+    }
+  });
+}
+
+function checkRoutes(routes: AppRoute[], check: Check): void {
+  for (const route of routes) {
+    check('page', route.pageId, `Route "${route.name}"`);
+    checkRoutes(route.children, check);
+  }
+}
