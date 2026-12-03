@@ -1,3 +1,9 @@
+# [1.1.0-staging.15](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.14...v1.1.0-staging.15) (2026-12-03)
+
+### Features
+
+- **workflows:** redesign builder as a canvas with step settings panel ([#22](https://github.com/Khumozin/noetic/issues/22)) ([5cb2975](https://github.com/Khumozin/noetic/commit/5cb29751ea3e5521f810e4ca4838001218b8c3b2))
+
 # [1.1.0-staging.14](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.13...v1.1.0-staging.14) (2026-11-30)
 
 ### Features
