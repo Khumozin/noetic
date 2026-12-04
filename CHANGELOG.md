@@ -1,3 +1,9 @@
+# [1.1.0-staging.20](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.19...v1.1.0-staging.20) (2026-12-04)
+
+### Features
+
+- **apis,workflows:** send real API calls with auth, response mapping and api triggers ([#27](https://github.com/Khumozin/noetic/issues/27)) ([96d63ed](https://github.com/Khumozin/noetic/commit/96d63ed6269decda8744f8b49af8bf99dd79776e))
+
 # [1.1.0-staging.19](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.18...v1.1.0-staging.19) (2026-12-04)
 
 ### Features
