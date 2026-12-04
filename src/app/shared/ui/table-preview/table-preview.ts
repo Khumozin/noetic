@@ -19,6 +19,7 @@ import { WorkflowsService } from '../../services/workflows-service';
 import { generateFakeRows } from '../../utils/fake-table-data';
 import { openDialogById } from '../../utils/open-dialog';
 import { runWorkflow } from '../../utils/run-workflow';
+import { cellText, columnWidth, resolveLinkHref } from '../../utils/table-cell';
 
 interface SortState {
   columnId: string;
@@ -47,31 +48,45 @@ interface SortState {
           data-cy="table-search"
           class="max-w-xs"
           [value]="searchTerm()"
-          (input)="searchTerm.set($any($event.target).value)" />
+          (input)="setSearch($any($event.target).value)" />
       }
 
       <div hlmTableContainer class="rounded-md border">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
-              @for (column of table().columns; track column.id) {
-                <th hlmTh>
-                  @if (column.sortable) {
-                    <button
-                      type="button"
-                      class="flex items-center gap-1"
-                      [attr.data-cy]="'table-sort-' + column.id"
-                      (click)="toggleSort(column)">
+              @for (column of visibleColumns(); track column.id) {
+                <th hlmTh [style.width]="width(column)">
+                  <div class="flex flex-col items-start gap-1">
+                    @if (column.sortable) {
+                      <button
+                        type="button"
+                        class="flex items-center gap-1"
+                        [attr.data-cy]="'table-sort-' + column.id"
+                        (click)="toggleSort(column)">
+                        {{ column.header }}
+                        <ng-icon
+                          hlm
+                          [name]="sortIcon(column)"
+                          class="text-muted-foreground"
+                          aria-hidden="true" />
+                      </button>
+                    } @else {
                       {{ column.header }}
-                      <ng-icon
-                        hlm
-                        [name]="sortIcon(column)"
-                        class="text-muted-foreground"
-                        aria-hidden="true" />
-                    </button>
-                  } @else {
-                    {{ column.header }}
-                  }
+                    }
+                    @if (column.filterable) {
+                      <input
+                        hlmInput
+                        placeholder="Filter"
+                        class="h-7 w-full text-xs font-normal"
+                        [attr.aria-label]="'Filter ' + column.header"
+                        [attr.data-cy]="'table-filter-' + column.id"
+                        [value]="filters()[column.id] ?? ''"
+                        (input)="
+                          setFilter(column.id, $any($event.target).value)
+                        " />
+                    }
+                  </div>
                 </th>
               }
               @if (table().rowActions.length > 0) {
@@ -82,8 +97,25 @@ interface SortState {
           <tbody hlmTBody>
             @for (row of pagedRows(); track $index) {
               <tr hlmTr>
-                @for (column of table().columns; track column.id) {
-                  <td hlmTd>{{ cellValue(row, column) }}</td>
+                @for (column of visibleColumns(); track column.id) {
+                  <td hlmTd>
+                    @if (
+                      column.type === 'link' && linkHref(row, column);
+                      as href
+                    ) {
+                      <a
+                        class="text-primary underline underline-offset-4"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-cy="table-link"
+                        [href]="href">
+                        {{ cellValue(row, column) || href }}
+                        <span class="sr-only">(opens in a new tab)</span>
+                      </a>
+                    } @else {
+                      {{ cellValue(row, column) }}
+                    }
+                  </td>
                 }
                 @if (table().rowActions.length > 0) {
                   <td hlmTd>
@@ -107,7 +139,7 @@ interface SortState {
                 <td
                   hlmTd
                   [attr.colspan]="
-                    table().columns.length +
+                    visibleColumns().length +
                     (table().rowActions.length > 0 ? 1 : 0)
                   "
                   class="text-muted-foreground text-center">
@@ -157,6 +189,8 @@ export class TablePreview {
   table = input.required<TableConfig>();
 
   protected readonly searchTerm = signal('');
+  /** Per-column filter text, by column id. */
+  protected readonly filters = signal<Record<string, string>>({});
   protected readonly sort = signal<SortState | null>(null);
   protected readonly page = signal(0);
 
@@ -167,13 +201,34 @@ export class TablePreview {
       : table.staticData;
   });
 
+  /** Hidden columns keep their data but take no part in the table. */
+  protected readonly visibleColumns = computed(() =>
+    this.table().columns.filter(column => !column.hidden),
+  );
+
   private readonly _filteredRows = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
-    if (!term || !this.table().searchable) return this._rows();
-    return this._rows().filter(row =>
-      Object.values(row).some(value =>
-        String(value).toLowerCase().includes(term),
-      ),
+    const searching = term !== '' && this.table().searchable;
+    // only filterable, visible columns filter; a stale filter on a column
+    // that has since been switched off must not keep hiding rows
+    const active = this.visibleColumns()
+      .filter(column => column.filterable)
+      .map(column => ({
+        column,
+        text: (this.filters()[column.id] ?? '').trim().toLowerCase(),
+      }))
+      .filter(f => f.text !== '');
+    if (!searching && active.length === 0) return this._rows();
+
+    return this._rows().filter(
+      row =>
+        (!searching ||
+          this.visibleColumns().some(column =>
+            cellText(row, column).toLowerCase().includes(term),
+          )) &&
+        active.every(f =>
+          cellText(row, f.column).toLowerCase().includes(f.text),
+        ),
     );
   });
 
@@ -216,9 +271,28 @@ export class TablePreview {
     row: Record<string, unknown>,
     column: TableColumn,
   ): string {
-    const value = row[column.key];
-    if (column.type === 'boolean') return value ? 'Yes' : 'No';
-    return value === undefined || value === null ? '' : String(value);
+    return cellText(row, column);
+  }
+
+  protected linkHref(
+    row: Record<string, unknown>,
+    column: TableColumn,
+  ): string | null {
+    return resolveLinkHref(row, column);
+  }
+
+  protected width(column: TableColumn): string | null {
+    return columnWidth(column);
+  }
+
+  protected setSearch(value: string): void {
+    this.searchTerm.set(value);
+    this.page.set(0);
+  }
+
+  protected setFilter(columnId: string, value: string): void {
+    this.filters.update(filters => ({ ...filters, [columnId]: value }));
+    this.page.set(0);
   }
 
   protected toggleSort(column: TableColumn): void {

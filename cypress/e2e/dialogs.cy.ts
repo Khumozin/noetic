@@ -98,7 +98,9 @@ describe('Dialogs', () => {
     cy.contains('[data-cy^=workflow-item-]', 'New Workflow').should('exist');
 
     cy.visit('/builder');
-    cy.get('[data-cy=palette-field-button]').scrollIntoView().dragTo('[data-cy=row-dropzone]');
+    cy.get('[data-cy=palette-field-button]')
+      .scrollIntoView()
+      .dragTo('[data-cy=row-dropzone]');
     cy.wait(VIEW_TRANSITION_SETTLE_MS);
     cy.get('[data-cy=canvas-field-button]').click();
 
@@ -110,5 +112,134 @@ describe('Dialogs', () => {
 
     cy.contains('From workflow').should('be.visible');
     cy.contains('Section title').should('be.visible');
+  });
+
+  describe('action semantics', () => {
+    function createDialogWithContent(title: string) {
+      cy.visit('/dialogs');
+      cy.get('[data-cy=add-dialog]').click();
+      selectByContent('New Dialog');
+      cy.get('#dialog-title').clear().type(title);
+      cy.contains('button', 'Save').click();
+      cy.get('[data-cy=setting-contentPageId]').click();
+      cy.contains('hlm-select-item', 'Home').click();
+    }
+
+    function createWorkflowThatToasts(toastTitle: string) {
+      cy.visit('/notifications');
+      cy.get('[data-cy=add-notification]').click();
+      selectByContent('New Notification');
+      cy.get('#notification-title').clear().type(toastTitle);
+      cy.contains('button', 'Save').click();
+
+      cy.visit('/workflows');
+      cy.get('[data-cy=add-workflow]').click();
+      selectByContent('New Workflow');
+      cy.get('[data-cy=add-step]').click();
+      cy.get('[data-cy=add-step-show-toast]').click();
+      cy.get('[id^=step-select-]').click();
+      cy.contains('hlm-select-item', 'New Notification').click();
+    }
+
+    it('a Close action closes the dialog', () => {
+      createDialogWithContent('Closable');
+      cy.get('[data-cy=add-action]').click();
+      cy.get('[data-cy^=dialog-action-]').should('not.exist'); // not in the preview yet
+
+      cy.get('[data-cy=preview-dialog]').click();
+      cy.contains('Closable').should('be.visible');
+      cy.get('[data-cy^=dialog-action-]').click();
+
+      cy.contains('Closable').should('not.exist');
+    });
+
+    it('a workflow action runs the workflow and leaves the dialog open', () => {
+      createWorkflowThatToasts('Workflow ran from the dialog');
+      createDialogWithContent('Still here');
+      cy.get('[data-cy=add-action]').click();
+      cy.get('[id^=dialog-action-type-]').click();
+      cy.contains('hlm-select-item', 'New Workflow').click();
+
+      cy.get('[data-cy=preview-dialog]').click();
+      cy.get('[data-cy^=dialog-action-]').click();
+
+      cy.contains('Workflow ran from the dialog').should('be.visible');
+      cy.contains('Still here').should('be.visible');
+    });
+
+    it('a workflow action runs again each time it is clicked', () => {
+      createWorkflowThatToasts('Ran again');
+      createDialogWithContent('Repeatable');
+      cy.get('[data-cy=add-action]').click();
+      cy.get('[id^=dialog-action-type-]').click();
+      cy.contains('hlm-select-item', 'New Workflow').click();
+
+      cy.get('[data-cy=preview-dialog]').click();
+      cy.get('[data-cy^=dialog-action-]').click();
+      cy.get('[data-cy^=dialog-action-]').click();
+
+      cy.get('[data-sonner-toast]').should('have.length.at.least', 2);
+    });
+
+    it('renders each action with its chosen style', () => {
+      createDialogWithContent('Styled');
+      cy.get('[data-cy=add-action]').click();
+      cy.get('[data-cy=add-action]').click();
+      cy.get('[id^=dialog-action-variant-]').last().click();
+      cy.contains('hlm-select-item', 'Destructive').click();
+
+      cy.get('[data-cy=preview-dialog]').click();
+
+      cy.get('[data-cy^=dialog-action-]')
+        .first()
+        .should('have.class', 'bg-primary');
+      cy.get('[data-cy^=dialog-action-]')
+        .last()
+        .should('have.class', 'text-destructive')
+        .and('not.have.class', 'bg-primary');
+    });
+
+    it('names the style select for assistive tech', () => {
+      createDialogWithContent('Labelled');
+      cy.get('[data-cy=add-action]').click();
+
+      cy.contains('label', 'Style of action 1').should('exist');
+      cy.contains('label', 'What action 1 does').should('exist');
+      cy.get('label[for^=dialog-action-variant-]').then($label => {
+        // the label points at the real select button
+        cy.get(`#${$label.attr('for')}`).should(
+          'have.prop',
+          'tagName',
+          'BUTTON',
+        );
+      });
+    });
+
+    it('disables an action whose workflow was deleted, and says so in the settings', () => {
+      createWorkflowThatToasts('Never fires');
+      createDialogWithContent('Broken link');
+      cy.get('[data-cy=add-action]').click();
+      cy.get('[id^=dialog-action-type-]').click();
+      cy.contains('hlm-select-item', 'New Workflow').click();
+      cy.get('[id^=dialog-action-type-]').should(
+        'contain.text',
+        'New Workflow',
+      );
+
+      cy.visit('/workflows');
+      cy.get('[data-cy=delete-workflow]').click({ force: true });
+      cy.visit('/dialogs');
+      selectByContent('New Dialog');
+
+      cy.get('[id^=dialog-action-type-]').should(
+        'contain.text',
+        'Missing workflow',
+      );
+
+      cy.get('[data-cy=preview-dialog]').click();
+      cy.get('[data-cy^=dialog-action-]')
+        .should('be.disabled')
+        .and('have.attr', 'title', 'The workflow for this action was deleted');
+    });
   });
 });

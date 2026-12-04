@@ -248,6 +248,11 @@ const EMPTY_DIALOG: DialogMetadata = {
                       label: $any($event.target).value,
                     })
                   " />
+                <label
+                  class="sr-only"
+                  [attr.for]="'dialog-action-variant-' + action.id">
+                  Style of action {{ i + 1 }}
+                </label>
                 <hlm-select
                   [value]="action.variant"
                   [itemToString]="variantLabel"
@@ -257,7 +262,9 @@ const EMPTY_DIALOG: DialogMetadata = {
                     })
                   "
                   class="w-28">
-                  <hlm-select-trigger class="w-full">
+                  <hlm-select-trigger
+                    [buttonId]="'dialog-action-variant-' + action.id"
+                    class="w-full">
                     <hlm-select-value />
                   </hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal>
@@ -268,6 +275,11 @@ const EMPTY_DIALOG: DialogMetadata = {
                     }
                   </hlm-select-content>
                 </hlm-select>
+                <label
+                  class="sr-only"
+                  [attr.for]="'dialog-action-type-' + action.id">
+                  What action {{ i + 1 }} does
+                </label>
                 <hlm-select
                   [value]="action.action"
                   [itemToString]="actionTypeLabel"
@@ -402,9 +414,10 @@ export default class DialogDetail {
   protected readonly actionTypeLabel = (value: string) => {
     const builtIn = BUILT_IN_ACTION_TYPES.find(a => a.value === value);
     if (builtIn) return builtIn.label;
+    // an id with no workflow behind it: the workflow was deleted
     return (
       this._workflowsService.workflows().find(w => w.id === value)?.name ??
-      value
+      'Missing workflow'
     );
   };
 

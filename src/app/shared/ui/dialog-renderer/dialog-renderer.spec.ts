@@ -134,4 +134,227 @@ describe('DialogRenderer', () => {
     expect(info).toHaveBeenCalledOnce();
     expect(close).not.toHaveBeenCalled();
   });
+
+  describe('action semantics', () => {
+    function addAction(
+      label: string,
+      action: string,
+      variant: 'default' | 'outline' | 'destructive' | 'ghost' = 'default',
+    ): string {
+      dialogs.addAction(dialogId);
+      const actions = dialogs.dialogs()[0].actions;
+      const id = actions[actions.length - 1].id;
+      dialogs.updateAction(dialogId, id, { label, action, variant });
+      return id;
+    }
+
+    const button = (id: string) =>
+      el.querySelector<HTMLButtonElement>(`[data-cy="dialog-action-${id}"]`)!;
+
+    function workflowWithToast(name: string): string {
+      const notificationId = notifications.addNotification({
+        name,
+        title: `${name} fired`,
+      });
+      const workflowId = workflows.addWorkflow({ name });
+      const stepId = workflows.addStep(workflowId);
+      workflows.updateStepById(workflowId, stepId, { toastId: notificationId });
+      return workflowId;
+    }
+
+    describe('close', () => {
+      it('should close the dialog', async () => {
+        const id = addAction('Cancel', 'close');
+        createComponent();
+        await fixture.whenStable();
+
+        button(id).click();
+
+        expect(close).toHaveBeenCalledOnce();
+      });
+
+      it('should treat the older submit action the same way', async () => {
+        const id = addAction('Done', 'submit');
+        createComponent();
+        await fixture.whenStable();
+
+        button(id).click();
+
+        expect(close).toHaveBeenCalledOnce();
+      });
+
+      it('should not run any workflow', async () => {
+        workflowWithToast('Never');
+        const info = vi.spyOn(toast, 'info');
+        const id = addAction('Cancel', 'close');
+        createComponent();
+        await fixture.whenStable();
+
+        button(id).click();
+
+        expect(info).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('workflow', () => {
+      it('should run the workflow each time it is clicked', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const id = addAction('Go', workflowWithToast('Go'));
+        createComponent();
+        await fixture.whenStable();
+
+        button(id).click();
+        button(id).click();
+
+        expect(info).toHaveBeenCalledTimes(2);
+      });
+
+      it('should leave the dialog open', async () => {
+        const id = addAction('Go', workflowWithToast('Go'));
+        createComponent();
+        await fixture.whenStable();
+
+        button(id).click();
+
+        expect(close).not.toHaveBeenCalled();
+      });
+
+      it('should run only the clicked action workflow', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const first = workflowWithToast('First');
+        const second = workflowWithToast('Second');
+        addAction('One', first);
+        const secondId = addAction('Two', second);
+        createComponent();
+        await fixture.whenStable();
+
+        button(secondId).click();
+
+        expect(info).toHaveBeenCalledOnce();
+        expect(info).toHaveBeenCalledWith('Second fired', expect.anything());
+      });
+
+      it('should be enabled while its workflow exists', async () => {
+        const id = addAction('Go', workflowWithToast('Go'));
+        createComponent();
+        await fixture.whenStable();
+
+        expect(button(id).disabled).toBe(false);
+        expect(button(id).hasAttribute('title')).toBe(false);
+      });
+    });
+
+    describe('a workflow that was deleted', () => {
+      let brokenId: string;
+      let goodId: string;
+
+      beforeEach(async () => {
+        const gone = workflowWithToast('Gone');
+        brokenId = addAction('Broken', gone);
+        goodId = addAction('Cancel', 'close');
+        workflows.deleteWorkflow(gone);
+        createComponent();
+        await fixture.whenStable();
+      });
+
+      it('should disable the action and say why', () => {
+        expect(button(brokenId).disabled).toBe(true);
+        expect(button(brokenId).getAttribute('title')).toBe(
+          'The workflow for this action was deleted',
+        );
+      });
+
+      it('should do nothing when clicked', () => {
+        const info = vi.spyOn(toast, 'info');
+
+        button(brokenId).click();
+
+        expect(info).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+      });
+
+      it('should leave the other actions working', () => {
+        expect(button(goodId).disabled).toBe(false);
+
+        button(goodId).click();
+
+        expect(close).toHaveBeenCalledOnce();
+      });
+
+      it('should still show the action label', () => {
+        expect(button(brokenId).textContent?.trim()).toBe('Broken');
+      });
+    });
+
+    describe('variants', () => {
+      const VARIANT_CLASS: Record<string, string> = {
+        default: 'bg-primary',
+        outline: 'bg-background',
+        destructive: 'text-destructive',
+        ghost: 'hover:bg-muted',
+      };
+
+      it.each(['default', 'outline', 'destructive', 'ghost'] as const)(
+        'should render a %s action with that style',
+        async variant => {
+          const id = addAction('Styled', 'close', variant);
+          createComponent();
+          await fixture.whenStable();
+
+          expect(button(id).classList.contains(VARIANT_CLASS[variant])).toBe(
+            true,
+          );
+        },
+      );
+
+      it('should give every variant a different look', async () => {
+        const ids = (
+          ['default', 'outline', 'destructive', 'ghost'] as const
+        ).map(v => addAction(v, 'close', v));
+        createComponent();
+        await fixture.whenStable();
+
+        const looks = new Set(ids.map(id => button(id).className));
+        expect(looks.size).toBe(4);
+      });
+
+      it('should not apply another variant look to an action', async () => {
+        const id = addAction('Plain', 'close', 'default');
+        createComponent();
+        await fixture.whenStable();
+
+        expect(button(id).classList.contains('text-destructive')).toBe(false);
+      });
+    });
+
+    describe('rendering', () => {
+      it('should render actions in their saved order with their labels', async () => {
+        addAction('First', 'close');
+        addAction('Second', 'close');
+        addAction('Third', 'close');
+        createComponent();
+        await fixture.whenStable();
+
+        const labels = Array.from(
+          el.querySelectorAll('[data-cy^="dialog-action-"]'),
+        ).map(b => b.textContent?.trim());
+        expect(labels).toEqual(['First', 'Second', 'Third']);
+      });
+
+      it('should render plain buttons that never submit a form', async () => {
+        const id = addAction('Go', 'close');
+        createComponent();
+        await fixture.whenStable();
+
+        expect(button(id).getAttribute('type')).toBe('button');
+      });
+
+      it('should render no buttons for a dialog without actions', async () => {
+        createComponent();
+        await fixture.whenStable();
+
+        expect(el.querySelector('[data-cy^="dialog-action-"]')).toBeNull();
+      });
+    });
+  });
 });

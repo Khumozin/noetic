@@ -175,4 +175,84 @@ describe('DialogDetail', () => {
       expect(service.dialogs()[0].name).toBe('Confirm');
     });
   });
+
+  describe('an action whose workflow was deleted', () => {
+    it('should say the workflow is missing instead of showing its id', async () => {
+      const dialogId = service.addDialog({ name: 'Confirm' });
+      service.selectDialog(dialogId);
+      const workflowId = workflows.addWorkflow({ name: 'Doomed' });
+      service.addAction(dialogId);
+      const actionId = service.dialogs()[0].actions[0].id;
+      service.updateAction(dialogId, actionId, { action: workflowId });
+      workflows.deleteWorkflow(workflowId);
+      await fixture.whenStable();
+
+      const trigger = el.querySelector(`#dialog-action-type-${actionId}`)!;
+
+      expect(trigger.textContent).toContain('Missing workflow');
+      expect(trigger.textContent).not.toContain(workflowId);
+    });
+
+    it('should name an existing workflow normally', async () => {
+      const dialogId = service.addDialog({ name: 'Confirm' });
+      service.selectDialog(dialogId);
+      const workflowId = workflows.addWorkflow({ name: 'Greet' });
+      service.addAction(dialogId);
+      const actionId = service.dialogs()[0].actions[0].id;
+      service.updateAction(dialogId, actionId, { action: workflowId });
+      await fixture.whenStable();
+
+      expect(
+        el.querySelector(`#dialog-action-type-${actionId}`)!.textContent,
+      ).toContain('Greet');
+    });
+  });
+
+  describe('action selects', () => {
+    it('should be labelled for assistive tech, since the rows have no visible label', async () => {
+      const dialogId = service.addDialog({ name: 'Confirm' });
+      service.selectDialog(dialogId);
+      service.addAction(dialogId);
+      service.addAction(dialogId);
+      await fixture.whenStable();
+      const [first, second] = service.dialogs()[0].actions;
+
+      const labelFor = (id: string) =>
+        el.querySelector(`label[for="${id}"]`)?.textContent?.trim();
+
+      expect(labelFor(`dialog-action-type-${first.id}`)).toBe(
+        'What action 1 does',
+      );
+      expect(labelFor(`dialog-action-variant-${first.id}`)).toBe(
+        'Style of action 1',
+      );
+      expect(labelFor(`dialog-action-variant-${second.id}`)).toBe(
+        'Style of action 2',
+      );
+    });
+
+    it('should point each label at a real select button', async () => {
+      const dialogId = service.addDialog({ name: 'Confirm' });
+      service.selectDialog(dialogId);
+      service.addAction(dialogId);
+      await fixture.whenStable();
+
+      for (const label of Array.from(
+        el.querySelectorAll('label[for^="dialog-action-"]'),
+      )) {
+        const target = el.querySelector(`#${label.getAttribute('for')}`);
+        expect(target?.tagName).toBe('BUTTON');
+      }
+    });
+
+    it('should hide the labels visually', async () => {
+      const dialogId = service.addDialog({ name: 'Confirm' });
+      service.selectDialog(dialogId);
+      service.addAction(dialogId);
+      await fixture.whenStable();
+
+      const label = el.querySelector('label[for^="dialog-action-variant-"]')!;
+      expect(label.classList.contains('sr-only')).toBe(true);
+    });
+  });
 });

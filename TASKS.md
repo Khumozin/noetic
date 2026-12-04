@@ -181,14 +181,16 @@ Rules: spartan `table` stays the renderer. Today: column types
 `text|number|date|boolean|badge`, data sources `static|fake`, table-level
 `rowActions`.
 
-- [ ] 75. `table.schema.ts` — column type `link`; `linkTemplate`, `width`, `hidden`, `filterable` on `TableColumn`; lenient stored defaults
-- [ ] 76. `TablePreview` + table detail UI — link cells (`{{key}}` row interpolation), hidden/width, per-column filter
-- [ ] 77. Vitest + Cypress (link column, hidden column, per-column filter)
+- [x] 75. `table.schema.ts` — column type `link`; `linkTemplate`, `width`, `hidden`, `filterable` on `TableColumn` (required on the strict schema, defaulted by `storedTableColumnSchema` so older saves and imports keep loading); new columns start visible, unfiltered, auto-width, no template
+- [x] 76. `TablePreview` + table detail UI — `link` cells (`{{key}}` interpolation, values URL-encoded, only http(s)/mailto/tel/`/`/`#` URLs become links, opens in a new tab with `rel="noopener noreferrer"`, empty template uses the cell value as the URL), hidden columns (not rendered, not searched), safe CSS-length widths (bare number = px), per-column filter boxes (case-insensitive contains, ANDed with each other and the search, reset to page 1). Settings: Width, Filterable, Hidden, and a Link template field (with syntax hint) only for link columns. Helpers in `shared/utils/table-cell.ts`
+- [x] 77. Vitest + Cypress (link column, hidden column, per-column filter, width; schema defaults, link-safety, pagination reset, settings panel)
+- [ ] 90. Badge columns render as plain text — `TableColumn.badgeMap` exists in the schema but nothing renders it as a badge or lets you edit it. Render the cell as a spartan badge coloured from `badgeMap`, and add a small key→style editor to the column settings (generate spartan `badge` first)
 
 ## Dialog actions
 
-- [ ] 78. `DialogAction` semantics — `close` / `workflow` (run a workflow on click); verify action `variant` renders in `DialogRenderer`
-- [ ] 79. Vitest + Cypress (action closes dialog, action runs a workflow)
+- [x] 78. `DialogAction` semantics — made explicit without changing stored data: `close` and the older `submit` close the dialog, any other value is a workflow id (`dialogActionKind` in `dialog.schema.ts`). A workflow action whose workflow was deleted is now disabled in `DialogRenderer` with an explanatory title (it used to do nothing silently) and shows "Missing workflow" in the settings instead of a raw id. Action variants verified to render distinct styles. The action type and style selects now have visually-hidden labels
+- [x] 79. Vitest + Cypress (action closes dialog, action runs a workflow and leaves the dialog open, repeat clicks, variants, deleted-workflow action disabled)
+- [ ] 91. A dialog workflow action can never close its dialog — it runs the workflow and leaves the dialog open, and workflows have no close-dialog step, so a "Confirm" button cannot both do its work and dismiss. Decide between a per-action "close after running" option and a `close-dialog` workflow step
 
 ## Real API calls (make `call-api` do something)
 

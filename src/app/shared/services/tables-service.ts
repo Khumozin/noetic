@@ -75,6 +75,10 @@ export class TablesService {
       header: 'New Column',
       type: 'text',
       sortable: false,
+      filterable: false,
+      hidden: false,
+      width: '',
+      linkTemplate: '',
     };
     this._mapTable(tableId, table => ({
       ...table,
