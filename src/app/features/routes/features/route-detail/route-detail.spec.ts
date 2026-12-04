@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
+import { ROUTE_ICONS } from '../../../../shared/models/route-icons';
 import { PagesService } from '../../../../shared/services/pages-service';
 import { RoutesService } from '../../../../shared/services/routes-service';
 import RouteDetail from './route-detail';
@@ -128,6 +129,38 @@ describe('RouteDetail', () => {
       await choose(input('route-page'), 'Users page');
 
       expect(service.routes()[0].pageId).toBe(pageId);
+    });
+
+    it('should pick an icon for the running app’s sidebar immediately', async () => {
+      await choose(input('route-icon'), 'Wallet');
+
+      expect(service.routes()[0].icon).toBe('lucideWallet');
+    });
+
+    it('should show the chosen icon’s name', async () => {
+      service.updateRoute(id, { icon: 'lucideBell' });
+      await fixture.whenStable();
+
+      expect(input('route-icon').textContent).toContain('Notifications');
+    });
+
+    it('should clear the icon with None', async () => {
+      service.updateRoute(id, { icon: 'lucideBell' });
+      await fixture.whenStable();
+
+      await choose(input('route-icon'), 'None');
+
+      expect(service.routes()[0].icon).toBe('');
+    });
+
+    it('should offer every icon the runtime can draw', async () => {
+      input('route-icon').click();
+      await fixture.whenStable();
+
+      const labels = Array.from(
+        document.querySelectorAll('hlm-select-item'),
+      ).map(i => i.textContent?.trim());
+      expect(labels).toEqual(['None', ...ROUTE_ICONS.map(i => i.label)]);
     });
 
     it('should set a redirect immediately, no Save needed', async () => {

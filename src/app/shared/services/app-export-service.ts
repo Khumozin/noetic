@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, Service } from '@angular/core';
+import { runtimeConfigExample } from '../../runtime/runtime-config';
 import {
   APP_EXPORT_SCHEMA_VERSION,
   AppExportFile,
@@ -71,11 +72,29 @@ export class AppExportService {
 
   /** Saves the export through a temporary download link. */
   download(app: AngularApp): void {
-    const blob = new Blob([this.serialize(app)], { type: 'application/json' });
+    this._save(this.serialize(app), this.fileName(app));
+  }
+
+  /** What `config.json` should contain for this app: its values, and blanks for its secrets. */
+  runtimeConfigText(app: AngularApp): string {
+    return JSON.stringify(runtimeConfigExample(app), null, 2);
+  }
+
+  /**
+   * Saves the two files a standalone runtime needs: the app as
+   * `app.noetic.json` (secrets blanked) and a `config.json` to fill in.
+   */
+  downloadForRuntime(app: AngularApp): void {
+    this._save(this.serialize(app), 'app.noetic.json');
+    this._save(this.runtimeConfigText(app), 'config.json');
+  }
+
+  private _save(text: string, fileName: string): void {
+    const blob = new Blob([text], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = this._document.createElement('a');
     link.href = url;
-    link.download = this.fileName(app);
+    link.download = fileName;
     this._document.body.appendChild(link);
     link.click();
     link.remove();

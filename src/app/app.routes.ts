@@ -2,6 +2,18 @@ import { Routes } from '@angular/router';
 
 export const routes: Routes = [
   {
+    // a saved app, run full screen and read-only; any path below the slug is
+    // matched against the app's own routes by the run shell
+    path: 'run/:slug',
+    loadComponent: () => import('./runtime/run-loader').then(m => m.RunLoader),
+    children: [
+      {
+        path: '**',
+        loadComponent: () => import('./runtime/run-stub').then(m => m.RunStub),
+      },
+    ],
+  },
+  {
     path: '',
     loadComponent: () => import('./core/components/main-layout/main-layout'),
     children: [

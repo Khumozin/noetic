@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { HlmButtonImports } from '@neotic/helm/button';
 import { HlmDialogService } from '@neotic/helm/dialog';
 import { HlmSidebarImports } from '@neotic/helm/sidebar';
@@ -10,12 +10,14 @@ import {
   lucideChevronDown,
   lucideDownload,
   lucideMonitor,
+  lucidePackage,
   lucidePlay,
   lucideRedo2,
   lucideUndo2,
   lucideUpload,
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
+import { runtimeConfigExample } from '../../../runtime/runtime-config';
 import {
   AppExportService,
   countRedactedSecrets,
@@ -43,6 +45,7 @@ import { ThemeToggle } from '../theme-toggle/theme-toggle';
     provideIcons({
       lucideChevronDown,
       lucideMonitor,
+      lucidePackage,
       lucidePlay,
       lucideDownload,
       lucideRedo2,
@@ -94,9 +97,16 @@ import { ThemeToggle } from '../theme-toggle/theme-toggle';
               (click)="_appService.redo()">
               <ng-icon name="lucideRedo2" aria-hidden="true" />
             </button>
-            <button hlmBtn variant="outline" size="sm" class="gap-1.5">
+            <button
+              hlmBtn
+              variant="outline"
+              size="sm"
+              class="gap-1.5"
+              data-cy="run-app"
+              hlmTooltip="Run the app in a new tab"
+              (click)="runApp()">
               <ng-icon name="lucidePlay" aria-hidden="true" />
-              Preview
+              Run
             </button>
             <button
               hlmBtn
@@ -107,6 +117,16 @@ import { ThemeToggle } from '../theme-toggle/theme-toggle';
               data-cy="export-app"
               (click)="exportApp()">
               <ng-icon name="lucideDownload" aria-hidden="true" />
+            </button>
+            <button
+              hlmBtn
+              variant="outline"
+              size="icon"
+              hlmTooltip="Export for runtime"
+              aria-label="Export for runtime"
+              data-cy="export-runtime"
+              (click)="exportForRuntime()">
+              <ng-icon name="lucidePackage" aria-hidden="true" />
             </button>
             <button
               hlmBtn
@@ -135,6 +155,7 @@ export default class MainLayout {
   private readonly _dialogService = inject(HlmDialogService);
   private readonly _document = inject(DOCUMENT);
   private readonly _exportService = inject(AppExportService);
+  private readonly _router = inject(Router);
   protected readonly _appService = inject(AppService);
   protected readonly _history = inject(HistoryService);
   private readonly _breadcrumbs = inject(BreadcrumbService);
@@ -191,6 +212,31 @@ export default class MainLayout {
       description: redacted
         ? `${redacted} credential${redacted === 1 ? '' : 's'} left blank.`
         : undefined,
+    });
+  }
+
+  /** Opens the app, running, in a new tab. */
+  protected runApp(): void {
+    const slug = this._appService.activeApp().metadata.slug;
+    const url = this._router.serializeUrl(
+      this._router.createUrlTree(['/run', slug]),
+    );
+    this._document.defaultView?.open(url, '_blank', 'noopener');
+  }
+
+  /** Downloads app.noetic.json and a config.json for a standalone runtime. */
+  protected exportForRuntime(): void {
+    const app = this._appService.activeApp();
+    this._exportService.downloadForRuntime(app);
+
+    const config = runtimeConfigExample(app);
+    const needed =
+      Object.keys(config.credentials).length +
+      Object.keys(config.headers).length;
+    toast.success('Exported for the runtime', {
+      description: needed
+        ? `Fill in ${needed} credential${needed === 1 ? '' : 's'} in config.json.`
+        : 'Put app.noetic.json and config.json beside the runtime build.',
     });
   }
 

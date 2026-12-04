@@ -471,6 +471,7 @@ describe('storedAppsSchema', () => {
         pageId: 'p1',
         lazyLoad: false,
         redirectTo: null,
+        icon: '',
         guards: [{ id: 'g1', type: 'auth', redirectTo: '/login' }],
         children: [
           {
@@ -480,6 +481,7 @@ describe('storedAppsSchema', () => {
             pageId: 'p2',
             lazyLoad: false,
             redirectTo: null,
+            icon: '',
             guards: [],
             children: [],
           },

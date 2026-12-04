@@ -211,6 +211,61 @@ describe('AppExportService', () => {
     });
   });
 
+  describe('for the runtime', () => {
+    it('should write a config.json with the app’s environment values and blanks for its secrets', () => {
+      TestBed.inject(EnvironmentsService).addEnvironment('Dev', [
+        { key: 'base', value: 'http://dev' },
+        { key: 'api_token', value: 'sekret' },
+      ]);
+      apis.addApi({ name: 'Secure', authScheme: 'bearer', authValue: 'tok-1' });
+
+      const config = JSON.parse(service.runtimeConfigText(apps.activeApp()));
+
+      expect(config.environment).toEqual({ base: 'http://dev', api_token: '' });
+      expect(Object.values(config.credentials)).toEqual(['']);
+      expect(JSON.stringify(config)).not.toContain('sekret');
+      expect(JSON.stringify(config)).not.toContain('tok-1');
+    });
+
+    describe('downloadForRuntime', () => {
+      let clicked: HTMLAnchorElement[];
+
+      beforeEach(() => {
+        vi.stubGlobal('URL', {
+          createObjectURL: () => 'blob:fake',
+          revokeObjectURL: () => undefined,
+        });
+        clicked = [];
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+          function (this: HTMLAnchorElement) {
+            clicked.push(this);
+          },
+        );
+      });
+
+      it('should save app.noetic.json and config.json', () => {
+        service.downloadForRuntime(apps.activeApp());
+
+        expect(clicked.map(a => a.download)).toEqual([
+          'app.noetic.json',
+          'config.json',
+        ]);
+      });
+
+      it('should write the app without its secrets', () => {
+        const texts: string[] = [];
+        vi.spyOn(service, 'serialize').mockImplementation(app => {
+          texts.push('serialized');
+          return JSON.stringify(app);
+        });
+
+        service.downloadForRuntime(apps.activeApp());
+
+        expect(texts).toEqual(['serialized']);
+      });
+    });
+  });
+
   describe('fileName', () => {
     it('should be named after the app slug', () => {
       apps.updateActiveAppMetadata({ slug: 'crm-tool' });

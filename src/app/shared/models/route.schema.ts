@@ -25,6 +25,8 @@ export interface AppRoute {
   lazyLoad: boolean;
   guards: RouteGuard[];
   redirectTo: string | null;
+  /** A lucide icon name (see `ROUTE_ICONS`) shown beside the route in a running app's sidebar; empty = none. */
+  icon: string;
 }
 
 export const appRouteSchema: z.ZodType<AppRoute> = z.lazy(() =>
@@ -37,6 +39,7 @@ export const appRouteSchema: z.ZodType<AppRoute> = z.lazy(() =>
     lazyLoad: z.boolean(),
     guards: z.array(routeGuardSchema),
     redirectTo: z.string().nullable(),
+    icon: z.string(),
   }),
 );
 
@@ -71,5 +74,6 @@ export const storedAppRouteSchema: z.ZodType<AppRoute> = z.lazy(() =>
     lazyLoad: z.boolean().default(false),
     guards: z.array(storedRouteGuardSchema).default([]),
     redirectTo: z.string().nullable().catch(null),
+    icon: z.string().catch(''),
   }),
 );

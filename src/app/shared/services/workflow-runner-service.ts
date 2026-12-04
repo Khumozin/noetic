@@ -1,5 +1,6 @@
 import { effect, inject, Service, untracked } from '@angular/core';
 import { HlmDialogService } from '@neotic/helm/dialog';
+import { RuntimeService } from '../../runtime/runtime-service';
 import { ApiEndpoint } from '../models/api.schema';
 import { Workflow } from '../models/workflow.schema';
 import { ApiCallResult, Variables } from '../utils/api-call';
@@ -52,6 +53,7 @@ export class WorkflowRunner {
   private readonly _environments = inject(EnvironmentsService);
   private readonly _forms = inject(FormStateService);
   private readonly _appService = inject(AppService);
+  private readonly _runtime = inject(RuntimeService);
 
   private readonly _runs = new Set<ActiveRun>();
 
@@ -167,7 +169,8 @@ export class WorkflowRunner {
         id => openDialogById(this._dialogs, id),
         this._apis.apis(),
         pageId => {
-          this._pages.selectPage(pageId);
+          // in a running app a page is a URL; in the builder it is the selected page
+          if (!this._runtime.goToPage(pageId)) this._pages.selectPage(pageId);
           // the run chose to go there, so it stays alive
           run.pageId = pageId;
         },

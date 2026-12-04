@@ -253,6 +253,47 @@ values, then what the starter seeds (a clicked row, an API outcome).
 - [ ] 108. Form values stay after a successful submit. Add a `reset-form` step (or a Button "clear after submit" option) so a form can be filled in again
 - [ ] 109. A DOM-level spec for the select field binding (text, textarea, checkbox, switch, radio, date and OTP are covered; the select needs its overlay driven), and e2e coverage beyond text inputs
 
+## Runtime app + banking-system-ui parity
+
+Goal: build something very close to `Khumozin/banking-system-ui` (sidebar shell,
+accounts and transactions tables with filters/column menu/pagination, add and
+detail dialogs, deposit/transfer forms, status badges, ZAR formatting, toasts,
+light/dark) with Noetic, and run it **outside the builder** as a deployed app
+against the real banking-services API. Rules: the runtime shares the engine code (models, services, field components,
+table, dialogs, workflows) with the builder so what Preview shows is what runs;
+it is read-only and never reads secrets from the app file. The sibling
+`app-builder-ui` does this as an in-app `/run/:slug` + `/preview` shell that
+reads the same browser storage (no config, no separate build, no deployment);
+Noetic does that first (110) and then adds a standalone build (113) for a real
+deployment against the banking-services API. Phase 1 (110–115) gets any app
+running outside the builder; phase 2 (116–128) closes the gaps with the
+reference UI.
+
+**Phase 1: the runtime**
+
+- [x] 110. Run route (the sibling's model) — `/run/:slug` inside this app: a full-screen shell with no builder chrome that loads the app by slug from this browser's storage and renders pages, tables, dialogs and workflows with the same engine as Preview. The route tree's paths are matched by the shell itself (pure `resolveRunPath`), so deep links, reload and the back button work, with no `resetConfig`. The builder header's "Preview" button became **Run** (opens `/run/<slug>` in a new tab). Read-only: `AppService.runWith(app)` shows the app in place of the stored one, ignores edits/undo, and saves nothing. A `navigate` step changes the address in a running app and selects the page in the builder
+- [x] 111. Runtime shell — sidebar from the route tree (names, a route icon picked in Route settings from a fixed set, groups that open/close and start open when they hold the current page; with no routes it lists the pages, home first), breadcrumb from the route trail, theme toggle, app name and version, page title in the tab (`<page> · <app>`), "Page not found" with a way home, a forbidden state. One shared `RunShell` for both the run route and the standalone build. Page renderers load on demand (`@defer`)
+- [x] 112. Runtime config — `config.json` (`environment`, `credentials`, `headers`, `signedIn`) applied by pure `applyRuntimeConfig`: values go over the active environment (one is created if the app has none), credentials/headers by endpoint id or name; every secret in the app file is discarded first, so credentials only come from the config. Missing file = fine; present but wrong = the app stops with a message (the run route also treats a dev server's HTML answer as missing). Unmatched entries are logged. Documented in `docs/runtime.md`
+- [x] 113. Standalone runtime build — `projects/runtime` (`npm run build:runtime` / `start:runtime`, output `dist/runtime/browser`, initial ~1.2 MB / 249 kB transferred, mostly zod) boots from `app.noetic.json` + `config.json` beside the page, a read-only in-memory `AppService` (`APP_PERSISTENCE` off, so nothing is written to the host's storage). Builder header **Export for runtime** downloads `app.noetic.json` (secrets blanked) and a `config.json` listing every environment value and a blank for every credential/credential header. nginx/Docker notes in `docs/runtime.md`; a demo pair of files ships in `projects/runtime/public`
+- [x] 114. Routes at runtime — `redirectTo` is followed (chains up to 6 hops, loops end as not found, the address is replaced), `auth` guards (also on a parent) send a signed-out visitor to the guard's redirect or show a forbidden page when it has none; "signed in" comes from `config.json` since there is no sign-in screen yet; `can-deactivate` guards are not enforced. A page entered by address runs its `page-enter` workflows and loads its data sources
+- [x] 115. Vitest + Cypress for the runtime (`run-route.cy.ts`: 24 tests; `runtime-standalone.cy.ts`: 11 tests, which needs the runtime served: `ng serve runtime --port 4300` then `cypress run --expose RUNTIME_URL=http://localhost:4300 --spec cypress/e2e/runtime-standalone.cy.ts`, skipped otherwise)
+
+**Phase 2: parity with the reference UI**
+
+- [ ] 116. Table toolbar — column visibility menu, page-size selector (10/20/50/All), first/last page buttons, "N of M rows" and a "No data" state like the reference
+- [ ] 117. Table actions — toolbar buttons ("Add New") that run a workflow, and row actions as an icon dropdown (View, Copy ID…) as an alternative to the button row
+- [ ] 118. Cell formats — currency (ISO code + locale, e.g. ZAR `en-ZA`), number, date/time patterns; badge columns with colour and icon by value (merges 90); copy-to-clipboard cell and a `copy-to-clipboard` workflow step
+- [ ] 119. Faceted filters — status/type multi-select filters above a table (with icons), client-side by default or, optionally, sent as query parameters so the server filters; "Reset filters"
+- [ ] 120. Mixed pages (106) — a page can hold a table block, display blocks and buttons together, so a list and its toolbar/"Add New" share a page
+- [ ] 121. Context for dialogs and pages (107) — a dialog or page opens with variables seeded from a row (`${row.accountId}`), readable in its text, its data sources' URLs and its action workflows; `show-dialog` gets an optional "pass the clicked row"
+- [ ] 122. Dialog actions that submit (91) — an action can validate the dialog's form, run a workflow, and close only on success (stays open with the errors/toast on failure); also a plain "close after running"
+- [ ] 123. Options from an API — select/radio options loaded from an endpoint (`labelPath`, `valuePath`, e.g. owner name shown, account id stored), with loading/error states
+- [ ] 124. API error messages — `${apiMessage}` (the server's `message` / `error` field) alongside `${apiStatus}`/`${apiError}`, and the failure toast shows it instead of only the status text
+- [ ] 125. Auto-refresh — an api-backed table or page can refetch when the window regains focus and/or on an interval (minimum interval, stops on leave), so statuses update by themselves
+- [ ] 126. Display blocks — key/value (description list), card, empty state (icon, title, text, action), badge, separator, icon; enough to rebuild the account detail and "No notifications" screens
+- [ ] 127. Form reset and set-variable (107/108) — `reset-form` step (or "clear after submit"), and `set-variable` fills `${...}` in its value
+- [ ] 128. Banking system app — `docs/examples/banking-system.noetic.json` rebuilt to match the reference UI (accounts, transactions, notifications; add/detail/deposit/transfer dialogs; status and type filters; ZAR; theme), served by the runtime against the real banking-services (docker-compose) with a deploy README; Cypress against stubbed routes; a manual side-by-side checklist against banking-system-ui
+
 ## Accessibility follow-ups (found while doing 73)
 
 Rules: found by the AXE pass and the audit but deliberately not fixed there, because each is a feature or a decision rather than a defect in the change.
