@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { HlmInputOtpImports } from '@neotic/helm/input-otp';
 import { FormField } from '../../models/field';
+import { fieldValue } from '../../utils/field-value';
 
 @Component({
   imports: [HlmInputOtpImports],
@@ -13,7 +14,8 @@ import { FormField } from '../../models/field';
     <hlm-input-otp
       [length]="otpLength()"
       [inputMode]="inputMode()"
-      [inputId]="field().id">
+      [inputId]="field().id"
+      (valueChange)="state.set($event)">
       @for (group of slotGroups(); track $index; let isLast = $last) {
         <div hlmInputOtpGroup>
           @for (slotIndex of group; track slotIndex) {
@@ -29,6 +31,8 @@ import { FormField } from '../../models/field';
 })
 export class OtpField {
   field = input.required<FormField>();
+
+  protected readonly state = fieldValue(this.field);
 
   otpLength = computed(() => this.field().otpLength ?? 6);
   inputMode = computed(() => this.field().otpInputMode ?? 'numeric');

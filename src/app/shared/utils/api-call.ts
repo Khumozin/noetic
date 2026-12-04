@@ -27,6 +27,37 @@ export function failedResult(
 }
 
 const PLACEHOLDER = /\$\{([^{}]+)\}/g;
+// `${amount:number}`: a type hint, used only when a whole JSON string value is
+// one placeholder (see interpolateJson); everywhere else it reads as `${amount}`
+const TYPE_HINT = /^(.*?)\s*:\s*(number|boolean|json)$/;
+
+/** Looks a placeholder name up; undefined when there is no such value. */
+export type Lookup = (name: string) => string | undefined;
+
+/** Reads a plain variable map, own properties only. */
+export function lookupIn(variables: Variables): Lookup {
+  return name => (Object.hasOwn(variables, name) ? variables[name] : undefined);
+}
+
+function bareName(rawName: string): string {
+  const name = rawName.trim();
+  return TYPE_HINT.exec(name)?.[1].trim() ?? name;
+}
+
+/**
+ * Fills `${name}` placeholders using `lookup`; an unknown name becomes empty.
+ * With `encode`, values are URL-encoded (for URLs).
+ */
+export function interpolateWith(
+  text: string,
+  lookup: Lookup,
+  encode = false,
+): string {
+  return text.replace(PLACEHOLDER, (_, rawName: string) => {
+    const value = lookup(bareName(rawName)) ?? '';
+    return encode ? encodeURIComponent(value) : value;
+  });
+}
 
 /**
  * Fills `${name}` placeholders from workflow variables; an unknown name
@@ -37,16 +68,44 @@ export function interpolate(
   variables: Variables,
   encode = false,
 ): string {
-  return text.replace(PLACEHOLDER, (_, rawName: string) => {
-    const name = rawName.trim();
-    // own properties only: a name like "constructor" must not read the prototype
-    const value = Object.hasOwn(variables, name) ? variables[name] : '';
-    return encode ? encodeURIComponent(value) : value;
-  });
+  return interpolateWith(text, lookupIn(variables), encode);
+}
+
+class BodyError extends Error {}
+
+const WHOLE_TYPED = /^\$\{\s*([^{}:]+?)\s*:\s*(number|boolean|json)\s*\}$/;
+
+/** `"${n:number}"` becomes the number, `${b:boolean}` a boolean, `${j:json}` parsed JSON. */
+function typedValue(text: string, variables: Variables): unknown | undefined {
+  const match = WHOLE_TYPED.exec(text.trim());
+  if (!match) return undefined;
+  const [, name, type] = match;
+  const raw = (Object.hasOwn(variables, name) ? variables[name] : '').trim();
+  if (type === 'number') {
+    const n = Number(raw);
+    if (raw === '' || !Number.isFinite(n)) {
+      throw new BodyError(`"${name}" is not a number (got "${raw}").`);
+    }
+    return n;
+  }
+  if (type === 'boolean') {
+    if (raw !== 'true' && raw !== 'false') {
+      throw new BodyError(`"${name}" is not true or false (got "${raw}").`);
+    }
+    return raw === 'true';
+  }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new BodyError(`"${name}" is not valid JSON.`);
+  }
 }
 
 function interpolateJson(value: unknown, variables: Variables): unknown {
-  if (typeof value === 'string') return interpolate(value, variables);
+  if (typeof value === 'string') {
+    const typed = typedValue(value, variables);
+    return typed === undefined ? interpolate(value, variables) : typed;
+  }
   if (Array.isArray(value)) {
     return value.map(v => interpolateJson(v, variables));
   }
@@ -83,7 +142,7 @@ export function getByPath(data: unknown, path: string): unknown {
   return current;
 }
 
-function valueToString(value: unknown): string {
+export function valueToString(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (typeof value === 'string') return value;
   if (typeof value === 'object') return JSON.stringify(value);
@@ -129,6 +188,20 @@ export function mockApiResult(api: ApiEndpoint): ApiCallResult {
   };
 }
 
+const LEADING_PLACEHOLDER = /^\$\{([^{}]+)\}/;
+
+/**
+ * Fills placeholders in a URL, URL-encoding their values, except a placeholder
+ * the URL starts with: that is the service's base address (an environment
+ * value like `http://localhost:5001`), which must stay as written.
+ */
+function interpolateUrl(url: string, variables: Variables): string {
+  const lead = LEADING_PLACEHOLDER.exec(url);
+  if (!lead) return interpolate(url, variables, true);
+  const base = interpolate(lead[0], variables);
+  return base + interpolate(url.slice(lead[0].length), variables, true);
+}
+
 export type BuiltRequest =
   { ok: true; url: string; init: RequestInit } | { ok: false; error: string };
 
@@ -168,7 +241,7 @@ export function buildApiRequest(
 ): BuiltRequest {
   let url: URL;
   try {
-    url = new URL(interpolate(api.url.trim(), variables, true));
+    url = new URL(interpolateUrl(api.url.trim(), variables));
   } catch {
     return {
       ok: false,
@@ -181,6 +254,12 @@ export function buildApiRequest(
       ok: false,
       error: 'Only http:// and https:// URLs can be called.',
     };
+  }
+
+  for (const param of api.queryParams) {
+    const key = interpolate(param.key, variables).trim();
+    const value = interpolate(param.value, variables);
+    if (key && value !== '') url.searchParams.append(key, value);
   }
 
   const headers: Record<string, string> = {};
@@ -227,7 +306,14 @@ export function buildApiRequest(
     } catch {
       return { ok: false, error: 'The request body is not valid JSON.' };
     }
-    body = JSON.stringify(interpolateJson(parsed, variables));
+    try {
+      body = JSON.stringify(interpolateJson(parsed, variables));
+    } catch (error) {
+      if (error instanceof BodyError) {
+        return { ok: false, error: error.message };
+      }
+      throw error;
+    }
     if (!hasHeader(headers, 'Content-Type')) {
       headers['Content-Type'] = 'application/json';
     }

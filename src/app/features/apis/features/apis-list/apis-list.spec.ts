@@ -1,8 +1,10 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { HlmDialogService } from '@neotic/helm/dialog';
 import { vi } from 'vitest';
 import { ApisService } from '../../../../shared/services/apis-service';
+import { ApiImportDialog } from '../../ui/api-import-dialog/api-import-dialog';
 import ApisList from './apis-list';
 
 @Component({ template: '' })
@@ -122,5 +124,29 @@ describe('ApisList', () => {
     await fixture.whenStable();
 
     expect(router.url).toContain(`(content:detail/${id})`);
+  });
+
+  describe('importing endpoints', () => {
+    it('should offer an Import endpoints button', () => {
+      expect(
+        el.querySelector('button[aria-label="Import endpoints"]'),
+      ).not.toBeNull();
+    });
+
+    it('should open the import dialog', async () => {
+      const dialogs = TestBed.inject(HlmDialogService);
+      const open = vi
+        .spyOn(dialogs, 'open')
+        .mockReturnValue(undefined as never);
+
+      el.querySelector<HTMLButtonElement>('[data-cy=import-apis]')!.click();
+      await fixture.whenStable();
+
+      expect(open).toHaveBeenCalledWith(ApiImportDialog, expect.anything());
+    });
+
+    it('should include the environment editor', () => {
+      expect(el.querySelector('app-environment-editor')).not.toBeNull();
+    });
   });
 });

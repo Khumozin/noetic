@@ -10,24 +10,36 @@ import { AngularApp } from '../models/app.schema';
 const SENSITIVE_HEADER =
   /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|apikey)$|token|secret|password|passwd|credential/i;
 
-/**
- * Blanks the secrets in an app so an exported file can be shared or
- * committed without leaking them: the value of every credential-looking API
- * header, and every endpoint's auth token/key/password. The rows and the
- * chosen auth scheme stay, so the importer sees what to fill in again.
- */
-/** How many secrets (header values and API credentials) `redactSecrets` would blank. */
+/** How many secrets (header values, API credentials, secret-looking environment values) `redactSecrets` would blank. */
 export function countRedactedSecrets(app: AngularApp): number {
   const headers = app.apis
     .flatMap(api => api.headers)
     .filter(h => h.value !== '' && SENSITIVE_HEADER.test(h.key.trim())).length;
   const credentials = app.apis.filter(api => api.authValue !== '').length;
-  return headers + credentials;
+  const environments = app.environments
+    .flatMap(e => e.variables)
+    .filter(v => v.value !== '' && SENSITIVE_HEADER.test(v.key.trim())).length;
+  return headers + credentials + environments;
 }
 
+/**
+ * Blanks the secrets in an app so an exported file can be shared or
+ * committed without leaking them: the value of every credential-looking API
+ * header, every endpoint's auth token/key/password and every
+ * credential-named environment value. The rows and the chosen auth scheme
+ * stay, so the importer sees what to fill in again.
+ */
 export function redactSecrets(app: AngularApp): AngularApp {
   return {
     ...app,
+    environments: app.environments.map(environment => ({
+      ...environment,
+      variables: environment.variables.map(variable =>
+        SENSITIVE_HEADER.test(variable.key.trim())
+          ? { ...variable, value: '' }
+          : variable,
+      ),
+    })),
     apis: app.apis.map(api => ({
       ...api,
       authValue: '',

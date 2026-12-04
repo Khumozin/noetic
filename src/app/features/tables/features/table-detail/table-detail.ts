@@ -33,18 +33,25 @@ import {
   TableMetadata,
   tableMetadataSchema,
 } from '../../../../shared/models/table.schema';
+import { ApiDataService } from '../../../../shared/services/api-data-service';
+import { ApisService } from '../../../../shared/services/apis-service';
 import { TablesService } from '../../../../shared/services/tables-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { TablePreview } from '../../../../shared/ui/table-preview/table-preview';
+import { getByPath } from '../../../../shared/utils/api-call';
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+function dataSourceName(value: TableDataSourceType): string {
+  return value === 'api' ? 'API' : capitalize(value);
+}
+
 const DATA_SOURCES: { value: TableDataSourceType; label: string }[] =
   tableDataSourceTypeSchema.options.map(value => ({
     value,
-    label: capitalize(value),
+    label: dataSourceName(value),
   }));
 
 const COLUMN_TYPES: { value: TableColumnType; label: string }[] =
@@ -150,6 +157,61 @@ const EMPTY_TABLE: TableMetadata = { name: '' };
                 </hlm-select-content>
               </hlm-select>
             </div>
+
+            @if (table.dataSourceType === 'api') {
+              <div hlmField>
+                <label hlmFieldLabel for="table-endpoint">Endpoint</label>
+                <hlm-select
+                  [value]="table.endpointId ?? ''"
+                  [itemToString]="endpointLabel"
+                  (valueChange)="
+                    _tablesService.updateTable(table.id, {
+                      endpointId: $event || null,
+                    })
+                  ">
+                  <hlm-select-trigger
+                    buttonId="table-endpoint"
+                    data-cy="setting-table-endpoint"
+                    class="w-full">
+                    <hlm-select-value placeholder="None" />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    <hlm-select-item value="">None</hlm-select-item>
+                    @for (api of _apisService.apis(); track api.id) {
+                      <hlm-select-item [value]="api.id">
+                        {{ api.name }}
+                      </hlm-select-item>
+                    }
+                  </hlm-select-content>
+                </hlm-select>
+              </div>
+              <div hlmField>
+                <label hlmFieldLabel for="table-rows-path">Rows path</label>
+                <input
+                  hlmInput
+                  id="table-rows-path"
+                  data-cy="setting-rowsPath"
+                  autocomplete="off"
+                  placeholder="e.g. data.items (empty: the response itself)"
+                  [value]="table.rowsPath"
+                  (input)="
+                    _tablesService.updateTable(table.id, {
+                      rowsPath: $any($event.target).value,
+                    })
+                  " />
+              </div>
+              <button
+                hlmBtn
+                type="button"
+                size="sm"
+                variant="outline"
+                class="self-start"
+                data-cy="generate-columns"
+                [disabled]="!table.endpointId"
+                (click)="generateColumns(table.id)">
+                Generate columns from the response
+              </button>
+            }
 
             <div class="flex items-center gap-3">
               <hlm-checkbox
@@ -488,6 +550,8 @@ const EMPTY_TABLE: TableMetadata = { name: '' };
 export default class TableDetail {
   protected readonly _tablesService = inject(TablesService);
   protected readonly _workflowsService = inject(WorkflowsService);
+  protected readonly _apisService = inject(ApisService);
+  private readonly _data = inject(ApiDataService);
 
   protected readonly dataSources = DATA_SOURCES;
   protected readonly columnTypes = COLUMN_TYPES;
@@ -513,8 +577,11 @@ export default class TableDetail {
     validateStandardSchema(path, tableMetadataSchema);
   });
 
-  protected readonly dataSourceLabel = (value: TableDataSourceType) =>
-    capitalize(value);
+  protected readonly dataSourceLabel = dataSourceName;
+  protected readonly endpointLabel = (id: string) =>
+    id
+      ? (this._apisService.apis().find(a => a.id === id)?.name ?? 'None')
+      : 'None';
   protected readonly columnTypeLabel = (value: TableColumnType) =>
     capitalize(value);
   protected readonly workflowLabel = (id: string) => {
@@ -534,6 +601,54 @@ export default class TableDetail {
       toast.success('Table saved');
       return undefined;
     });
+  }
+
+  /** Adds a column for each field of the first row the endpoint returns. */
+  protected async generateColumns(tableId: string): Promise<void> {
+    const table = this._tablesService.tables().find(t => t.id === tableId);
+    if (!table?.endpointId) return;
+
+    await this._data.load(table.endpointId);
+    const entry = this._data.entry(table.endpointId);
+    const rows = getByPath(entry?.data, table.rowsPath);
+    const first: unknown = Array.isArray(rows) ? rows[0] : undefined;
+
+    if (entry?.status === 'error') {
+      toast.error('Could not load the response', {
+        description: entry.error ?? '',
+      });
+      return;
+    }
+    if (first === null || typeof first !== 'object' || Array.isArray(first)) {
+      toast.error('No rows found', {
+        description: 'Check the rows path, or add a mock response with a list.',
+      });
+      return;
+    }
+
+    const added = this._tablesService.addColumns(
+      tableId,
+      Object.entries(first)
+        .filter(([, value]) => value === null || typeof value !== 'object')
+        .map(([key, value]) => ({
+          key,
+          header: key
+            .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/[_-]+/g, ' ')
+            .replace(/^./, c => c.toUpperCase()),
+          type:
+            typeof value === 'number'
+              ? ('number' as const)
+              : typeof value === 'boolean'
+                ? ('boolean' as const)
+                : ('text' as const),
+        })),
+    );
+    toast.success(
+      added === 0
+        ? 'Every field already has a column'
+        : `Added ${added} column${added === 1 ? '' : 's'}`,
+    );
   }
 
   protected reset(): void {

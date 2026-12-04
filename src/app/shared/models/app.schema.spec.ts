@@ -168,6 +168,8 @@ describe('storedAppsSchema', () => {
             variableName: null,
             variableValue: null,
             responseMapping: [],
+            delayMs: null,
+            maxAttempts: null,
           },
           {
             id: 's2',
@@ -182,6 +184,8 @@ describe('storedAppsSchema', () => {
             variableName: null,
             variableValue: null,
             responseMapping: [],
+            delayMs: null,
+            maxAttempts: null,
           },
           {
             id: 's3',
@@ -196,6 +200,8 @@ describe('storedAppsSchema', () => {
             variableName: null,
             variableValue: null,
             responseMapping: [],
+            delayMs: null,
+            maxAttempts: null,
           },
         ],
       },
@@ -287,6 +293,8 @@ describe('storedAppsSchema', () => {
         name: 'Users',
         dataSourceType: 'fake',
         staticData: [],
+        endpointId: null,
+        rowsPath: '',
         columns: [
           {
             id: 'c1',
@@ -421,6 +429,7 @@ describe('storedAppsSchema', () => {
         authValue: '',
         apiKeyHeader: 'X-API-Key',
         requestBodyTemplate: '',
+        queryParams: [],
       },
     ]);
   });
@@ -546,6 +555,7 @@ describe('storedAppsSchema', () => {
         title: '',
         rows: [],
         tableConfigId: null,
+        dataSources: [],
       },
       {
         id: 'p2',
@@ -555,6 +565,7 @@ describe('storedAppsSchema', () => {
         title: 'T',
         rows: [],
         tableConfigId: null,
+        dataSources: [],
       },
     ]);
   });
@@ -612,6 +623,7 @@ describe('appPageSchema', () => {
     title: '',
     rows: [],
     tableConfigId: null,
+    dataSources: [],
   };
 
   it('should require a title (use storedPageSchema to default a missing one)', () => {

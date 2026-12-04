@@ -22,6 +22,8 @@ function makeStep(patch: Partial<WorkflowStep> = {}): WorkflowStep {
     variableName: null,
     variableValue: null,
     responseMapping: [],
+    delayMs: null,
+    maxAttempts: null,
     ...patch,
   };
 }
@@ -199,6 +201,64 @@ describe('WorkflowStepCard', () => {
       await setStep({ type: 'conditional' });
 
       expect(summary()).toBe('No condition set');
+    });
+  });
+
+  describe('delay, refresh-data and repeat-until steps', () => {
+    it('should name each type', async () => {
+      await setStep({ type: 'delay' });
+      expect(el.textContent).toContain('Delay');
+      await setStep({ type: 'refresh-data' });
+      expect(el.textContent).toContain('Refresh data');
+      await setStep({ type: 'repeat-until' });
+      expect(el.textContent).toContain('Repeat until');
+    });
+
+    it('should summarise a delay', async () => {
+      await setStep({ type: 'delay', delayMs: 2500 });
+
+      expect(summary()).toBe('Wait 2.5 s');
+    });
+
+    it('should show a short delay in milliseconds', async () => {
+      await setStep({ type: 'delay', delayMs: 300 });
+
+      expect(summary()).toBe('Wait 300 ms');
+    });
+
+    it('should show the default wait when none is set', async () => {
+      await setStep({ type: 'delay', delayMs: null });
+
+      expect(summary()).toBe('Wait 1 s');
+    });
+
+    it('should name the endpoint a refresh-data step reloads', async () => {
+      const id = TestBed.inject(ApisService).addApi({ name: 'Accounts' });
+      await setStep({ type: 'refresh-data', endpointId: id });
+
+      expect(summary()).toBe('Accounts');
+    });
+
+    it('should say when a refresh-data step has no endpoint', async () => {
+      await setStep({ type: 'refresh-data', endpointId: null });
+
+      expect(summary()).toBe('No endpoint selected');
+    });
+
+    it('should summarise the condition and the cap of a repeat-until', async () => {
+      await setStep({
+        type: 'repeat-until',
+        condition: { variable: 'status', operator: 'eq', value: 'DONE' },
+        maxAttempts: 6,
+      });
+
+      expect(summary()).toBe('status == DONE · up to 6 tries');
+    });
+
+    it('should show the default number of tries', async () => {
+      await setStep({ type: 'repeat-until', maxAttempts: null });
+
+      expect(summary()).toContain('up to 10 tries');
     });
   });
 });

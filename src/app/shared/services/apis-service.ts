@@ -43,6 +43,7 @@ export class ApisService {
       authValue: '',
       apiKeyHeader: DEFAULT_API_KEY_HEADER,
       requestBodyTemplate: '',
+      queryParams: [],
       ...data,
       id,
     };
@@ -88,6 +89,47 @@ export class ApisService {
 
   removeHeader(apiId: string, headerId: string): void {
     this._mapHeaders(apiId, headers => headers.filter(h => h.id !== headerId));
+  }
+
+  addQueryParam(apiId: string): void {
+    const param: ApiHeader = { id: crypto.randomUUID(), key: '', value: '' };
+    this._mapParams(apiId, params => [...params, param]);
+  }
+
+  updateQueryParam(
+    apiId: string,
+    paramId: string,
+    data: Partial<Omit<ApiHeader, 'id'>>,
+  ): void {
+    this._mapParams(apiId, params =>
+      params.map(p => (p.id === paramId ? { ...p, ...data } : p)),
+    );
+  }
+
+  removeQueryParam(apiId: string, paramId: string): void {
+    this._mapParams(apiId, params => params.filter(p => p.id !== paramId));
+  }
+
+  private _mapParams(
+    apiId: string,
+    fn: (params: ApiHeader[]) => ApiHeader[],
+  ): void {
+    this._appService.updateActiveApp(app => ({
+      ...app,
+      apis: app.apis.map(a =>
+        a.id === apiId ? { ...a, queryParams: fn(a.queryParams) } : a,
+      ),
+    }));
+  }
+
+  /** Adds several endpoints at once as one undoable change; returns their ids. */
+  addMany(endpoints: Omit<ApiEndpoint, 'id'>[]): string[] {
+    const added = endpoints.map(e => ({ ...e, id: crypto.randomUUID() }));
+    this._appService.updateActiveApp(app => ({
+      ...app,
+      apis: [...app.apis, ...added],
+    }));
+    return added.map(a => a.id);
   }
 
   private _mapHeaders(

@@ -35,6 +35,8 @@ export class TablesService {
       name: 'New Table',
       dataSourceType: 'static',
       staticData: [],
+      endpointId: null,
+      rowsPath: '',
       columns: [],
       rowActions: [],
       paginated: true,
@@ -84,6 +86,30 @@ export class TablesService {
       ...table,
       columns: [...table.columns, column],
     }));
+  }
+
+  /** Adds a column for each key the table doesn't already show; returns how many were added. */
+  addColumns(
+    tableId: string,
+    columns: Pick<TableColumn, 'key' | 'header' | 'type'>[],
+  ): number {
+    const table = this.tables().find(t => t.id === tableId);
+    if (!table) return 0;
+    const existing = new Set(table.columns.map(c => c.key));
+    const fresh = columns
+      .filter(c => !existing.has(c.key))
+      .map<TableColumn>(c => ({
+        ...c,
+        id: crypto.randomUUID(),
+        sortable: false,
+        filterable: false,
+        hidden: false,
+        width: '',
+        linkTemplate: '',
+      }));
+    if (fresh.length === 0) return 0;
+    this._mapTable(tableId, t => ({ ...t, columns: [...t.columns, ...fresh] }));
+    return fresh.length;
   }
 
   updateColumn(

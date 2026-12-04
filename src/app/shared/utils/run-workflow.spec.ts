@@ -2,7 +2,14 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
 import { ApiEndpoint } from '../models/api.schema';
 import { ToastConfig } from '../models/notification.schema';
-import { Workflow, WorkflowStep } from '../models/workflow.schema';
+import {
+  DEFAULT_DELAY_MS,
+  DEFAULT_MAX_ATTEMPTS,
+  MAX_ATTEMPTS,
+  MAX_DELAY_MS,
+  Workflow,
+  WorkflowStep,
+} from '../models/workflow.schema';
 import { ApiCallResult } from './api-call';
 import { runWorkflow } from './run-workflow';
 
@@ -20,6 +27,8 @@ function makeStep(
     variableName: null,
     variableValue: null,
     responseMapping: [],
+    delayMs: null,
+    maxAttempts: null,
     ...overrides,
   };
 }
@@ -172,6 +181,7 @@ describe('runWorkflow', () => {
       authValue: '',
       apiKeyHeader: 'X-API-Key',
       requestBodyTemplate: '',
+      queryParams: [],
     };
 
     it('fires a toast naming the configured endpoint', () => {
@@ -458,6 +468,7 @@ describe('runWorkflow', () => {
       authValue: '',
       apiKeyHeader: 'X-API-Key',
       requestBodyTemplate: '',
+      queryParams: [],
       ...overrides,
     });
 
@@ -1035,6 +1046,516 @@ describe('runWorkflow', () => {
         expect(info).toHaveBeenCalledWith(
           'Plain',
           expect.objectContaining({ description: 'Text' }),
+        );
+      });
+    });
+  });
+
+  describe('delay, refresh-data and repeat-until', () => {
+    const step = (id: string, type: WorkflowStep['type'], o = {}) =>
+      makeStep({ id, type, ...o });
+    const toastN = (id: string): ToastConfig =>
+      ({
+        id,
+        name: id,
+        title: id,
+        description: '',
+        variant: 'info',
+        duration: 4000,
+        closeButton: false,
+        dismissible: true,
+        invert: false,
+        important: false,
+        position: 'default',
+      }) as ToastConfig;
+    const show = (id: string) => step(`s-${id}`, 'show-toast', { toastId: id });
+    const inc = (name = 'n') =>
+      // counts how many times it ran, through a variable
+      step(`inc-${Math.random()}`, 'set-variable', {
+        variableName: name,
+        variableValue: '1',
+      });
+
+    const noWait = () => vi.fn(async () => true);
+
+    describe('base variables', () => {
+      it('should sit under the workflow variables and over nothing else', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          variables: { a: 'own' },
+          steps: [show('t')],
+        });
+        const config = {
+          ...toastN('t'),
+          title: '${a}-${b}-${c}',
+        };
+
+        runWorkflow(workflow, [config], undefined, [], undefined, {
+          base: { a: 'base', b: 'base' },
+          seed: { c: 'seed' },
+        });
+
+        expect(info).toHaveBeenCalledWith('own-base-seed', expect.anything());
+      });
+    });
+
+    describe('delay', () => {
+      it('should wait the given time, then carry on', async () => {
+        const sleep = noWait();
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('d', 'delay', { delayMs: 2500 }), show('t')],
+        });
+
+        const result = runWorkflow(
+          workflow,
+          [toastN('t')],
+          undefined,
+          [],
+          undefined,
+          { sleep },
+        );
+
+        expect(result).toBeInstanceOf(Promise);
+        expect(info).not.toHaveBeenCalled();
+        await result;
+        expect(sleep).toHaveBeenCalledWith(2500, undefined);
+        expect(info).toHaveBeenCalledOnce();
+      });
+
+      it('should cap a long wait', async () => {
+        const sleep = noWait();
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('d', 'delay', { delayMs: 9_999_999 })],
+        });
+
+        await runWorkflow(workflow, [], undefined, [], undefined, { sleep });
+
+        expect(sleep).toHaveBeenCalledWith(MAX_DELAY_MS, undefined);
+      });
+
+      it('should not wait a negative time', async () => {
+        const sleep = noWait();
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('d', 'delay', { delayMs: -5 })],
+        });
+
+        await runWorkflow(workflow, [], undefined, [], undefined, { sleep });
+
+        expect(sleep).toHaveBeenCalledWith(0, undefined);
+      });
+
+      it('should use the default when no time is set', async () => {
+        const sleep = noWait();
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('d', 'delay')],
+        });
+
+        await runWorkflow(workflow, [], undefined, [], undefined, { sleep });
+
+        expect(sleep).toHaveBeenCalledWith(DEFAULT_DELAY_MS, undefined);
+      });
+
+      it('should stop the workflow when the run is aborted during the wait', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const controller = new AbortController();
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('d', 'delay', { delayMs: 60_000 }), show('t')],
+        });
+
+        const result = runWorkflow(
+          workflow,
+          [toastN('t')],
+          undefined,
+          [],
+          undefined,
+          {
+            signal: controller.signal,
+          },
+        );
+        controller.abort();
+        await result;
+
+        expect(info).not.toHaveBeenCalled();
+      });
+
+      it('should not start a step when already aborted', () => {
+        const info = vi.spyOn(toast, 'info');
+        const controller = new AbortController();
+        controller.abort();
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [show('t')],
+        });
+
+        runWorkflow(workflow, [toastN('t')], undefined, [], undefined, {
+          signal: controller.signal,
+        });
+
+        expect(info).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('refresh-data', () => {
+      it('should ask for the endpoint to be loaded again and wait for it', async () => {
+        const order: string[] = [];
+        const refreshData = vi.fn(async () => {
+          order.push('refresh');
+        });
+        vi.spyOn(toast, 'info').mockImplementation(() => {
+          order.push('toast');
+          return 1;
+        });
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('r', 'refresh-data', { endpointId: 'e1' }), show('t')],
+        });
+
+        await runWorkflow(workflow, [toastN('t')], undefined, [], undefined, {
+          refreshData,
+        });
+
+        expect(refreshData).toHaveBeenCalledWith('e1', {});
+        expect(order).toEqual(['refresh', 'toast']);
+      });
+
+      it('should do nothing without an endpoint', () => {
+        const refreshData = vi.fn();
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('r', 'refresh-data')],
+        });
+
+        runWorkflow(workflow, [], undefined, [], undefined, { refreshData });
+
+        expect(refreshData).not.toHaveBeenCalled();
+      });
+
+      it('should do nothing when the caller cannot refresh', () => {
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('r', 'refresh-data', { endpointId: 'e1' })],
+        });
+
+        expect(
+          runWorkflow(workflow, [], undefined, [], undefined),
+        ).toBeUndefined();
+      });
+
+      it('should carry on when the refresh fails', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [step('r', 'refresh-data', { endpointId: 'e1' }), show('t')],
+        });
+
+        await runWorkflow(workflow, [toastN('t')], undefined, [], undefined, {
+          refreshData: () => Promise.reject(new Error('boom')),
+        });
+
+        expect(info).toHaveBeenCalledOnce();
+      });
+    });
+
+    describe('repeat-until', () => {
+      /** Each run of the body sets `status` to the next value in the list. */
+      const polling = (statuses: string[], maxAttempts: number | null = 5) => {
+        let call = 0;
+        const callApi = vi.fn(async () => ({
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          data: { status: statuses[Math.min(call++, statuses.length - 1)] },
+          error: null,
+          mock: false,
+        }));
+        const api = {
+          id: 'e1',
+          name: 'Poll',
+          method: 'GET' as const,
+          url: 'https://x.test/',
+          description: '',
+          headers: [],
+          mockResponseJson: '',
+          useMock: false,
+          authScheme: 'none' as const,
+          authValue: '',
+          apiKeyHeader: 'X-API-Key',
+          requestBodyTemplate: '',
+          queryParams: [],
+        };
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [
+            step('rep', 'repeat-until', {
+              maxAttempts,
+              delayMs: 500,
+              condition: { variable: 'status', operator: 'eq', value: 'DONE' },
+              thenSteps: [
+                step('c', 'call-api', {
+                  endpointId: 'e1',
+                  responseMapping: [
+                    { id: 'm', variable: 'status', path: 'status' },
+                  ],
+                }),
+              ],
+            }),
+            show('t'),
+          ],
+        });
+        return { workflow, api, callApi };
+      };
+
+      it('should run once and carry on when the condition already holds', async () => {
+        const { workflow, api, callApi } = polling(['DONE']);
+        const sleep = noWait();
+        const info = vi.spyOn(toast, 'info');
+
+        await runWorkflow(
+          workflow,
+          [toastN('t')],
+          undefined,
+          [api],
+          undefined,
+          { callApi, sleep },
+        );
+
+        expect(callApi).toHaveBeenCalledTimes(1);
+        expect(sleep).not.toHaveBeenCalled();
+        expect(info).toHaveBeenLastCalledWith('t', expect.anything());
+      });
+
+      it('should repeat, waiting between tries, until the condition holds', async () => {
+        const { workflow, api, callApi } = polling([
+          'PENDING',
+          'PENDING',
+          'DONE',
+        ]);
+        const sleep = noWait();
+
+        await runWorkflow(
+          workflow,
+          [toastN('t')],
+          undefined,
+          [api],
+          undefined,
+          { callApi, sleep },
+        );
+
+        expect(callApi).toHaveBeenCalledTimes(3);
+        expect(sleep).toHaveBeenCalledTimes(2);
+        expect(sleep).toHaveBeenCalledWith(500, undefined);
+      });
+
+      it('should give up after the most tries and stop the workflow', async () => {
+        const { workflow, api, callApi } = polling(['PENDING'], 3);
+        const error = vi.spyOn(toast, 'error');
+        const info = vi.spyOn(toast, 'info');
+
+        await runWorkflow(
+          workflow,
+          [toastN('t')],
+          undefined,
+          [api],
+          undefined,
+          {
+            callApi,
+            sleep: noWait(),
+          },
+        );
+
+        expect(callApi).toHaveBeenCalledTimes(3);
+        expect(error).toHaveBeenCalledWith(
+          'Gave up waiting',
+          expect.objectContaining({
+            description: 'The condition was still not met after 3 tries.',
+          }),
+        );
+        expect(info).not.toHaveBeenCalledWith('t', expect.anything());
+      });
+
+      it('should say "1 try" in the singular', async () => {
+        const { workflow, api, callApi } = polling(['PENDING'], 1);
+        const error = vi.spyOn(toast, 'error');
+
+        await runWorkflow(workflow, [], undefined, [api], undefined, {
+          callApi,
+          sleep: noWait(),
+        });
+
+        expect(error).toHaveBeenCalledWith(
+          'Gave up waiting',
+          expect.objectContaining({
+            description: 'The condition was still not met after 1 try.',
+          }),
+        );
+      });
+
+      it('should never exceed the hard limit, however many tries are asked for', async () => {
+        const { workflow, api, callApi } = polling(['PENDING'], 1_000_000);
+
+        await runWorkflow(workflow, [], undefined, [api], undefined, {
+          callApi,
+          sleep: noWait(),
+        });
+
+        expect(callApi).toHaveBeenCalledTimes(MAX_ATTEMPTS);
+      });
+
+      it('should try once at least, even when asked for none', async () => {
+        const { workflow, api, callApi } = polling(['PENDING'], 0);
+
+        await runWorkflow(workflow, [], undefined, [api], undefined, {
+          callApi,
+          sleep: noWait(),
+        });
+
+        expect(callApi).toHaveBeenCalledTimes(1);
+      });
+
+      it('should use the default number of tries when none is set', async () => {
+        const { workflow, api, callApi } = polling(['PENDING'], null);
+
+        await runWorkflow(workflow, [], undefined, [api], undefined, {
+          callApi,
+          sleep: noWait(),
+        });
+
+        expect(callApi).toHaveBeenCalledTimes(DEFAULT_MAX_ATTEMPTS);
+      });
+
+      it('should stop at once when a step inside fails', async () => {
+        const { workflow, api } = polling(['PENDING']);
+        const callApi = vi.fn(async () => ({
+          ok: false,
+          status: 500,
+          statusText: '',
+          data: null,
+          error: '500',
+          mock: false,
+        }));
+
+        await runWorkflow(
+          workflow,
+          [toastN('t')],
+          undefined,
+          [api],
+          undefined,
+          {
+            callApi,
+            sleep: noWait(),
+          },
+        );
+
+        expect(callApi).toHaveBeenCalledTimes(1);
+      });
+
+      it('should run its steps once, then continue, when it has no condition', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [
+            step('rep', 'repeat-until', { thenSteps: [show('t')] }),
+            show('t'),
+          ],
+        });
+
+        await runWorkflow(workflow, [toastN('t')], undefined, [], undefined, {
+          sleep: noWait(),
+        });
+
+        expect(info).toHaveBeenCalledTimes(2);
+      });
+
+      it('should stop waiting when the run is aborted', async () => {
+        const { workflow, api, callApi } = polling(['PENDING'], 10);
+        const controller = new AbortController();
+        const sleep = vi.fn(async () => {
+          controller.abort();
+          return false;
+        });
+
+        await runWorkflow(
+          workflow,
+          [toastN('t')],
+          undefined,
+          [api],
+          undefined,
+          {
+            callApi,
+            sleep,
+            signal: controller.signal,
+          },
+        );
+
+        expect(callApi).toHaveBeenCalledTimes(1);
+      });
+
+      it('should drop a response that arrives after the run was cancelled', async () => {
+        const controller = new AbortController();
+        const info = vi.spyOn(toast, 'info');
+        const { workflow, api } = polling(['PENDING']);
+        const callApi = vi.fn(async () => {
+          controller.abort();
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            data: {},
+            error: null,
+            mock: false,
+          };
+        });
+
+        await runWorkflow(
+          workflow,
+          [toastN('t')],
+          undefined,
+          [api],
+          undefined,
+          {
+            callApi,
+            signal: controller.signal,
+          },
+        );
+
+        expect(info).not.toHaveBeenCalled();
+      });
+
+      it('should always return a promise, since it may have to wait', () => {
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          variables: { done: 'yes' },
+          steps: [
+            step('rep', 'repeat-until', {
+              condition: { variable: 'done', operator: 'truthy', value: '' },
+              thenSteps: [inc()],
+            }),
+          ],
+        });
+
+        expect(runWorkflow(workflow, [], undefined, [])).toBeInstanceOf(
+          Promise,
         );
       });
     });

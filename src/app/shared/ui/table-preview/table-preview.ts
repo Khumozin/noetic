@@ -1,4 +1,12 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { HlmButtonImports } from '@neotic/helm/button';
 import { HlmInputImports } from '@neotic/helm/input';
 import { HlmTableImports } from '@neotic/helm/table';
@@ -9,11 +17,20 @@ import {
   lucideArrowUpDown,
   lucideChevronLeft,
   lucideChevronRight,
+  lucideRefreshCw,
 } from '@ng-icons/lucide';
 import { TableColumn, TableConfig } from '../../models/table.schema';
+import { ApiDataService } from '../../services/api-data-service';
 import { WorkflowRunner } from '../../services/workflow-runner-service';
+import { getByPath } from '../../utils/api-call';
 import { generateFakeRows } from '../../utils/fake-table-data';
-import { cellText, columnWidth, resolveLinkHref } from '../../utils/table-cell';
+import {
+  cellText,
+  columnWidth,
+  resolveLinkHref,
+  rowValue,
+  rowVariables,
+} from '../../utils/table-cell';
 
 interface SortState {
   columnId: string;
@@ -29,6 +46,7 @@ interface SortState {
       lucideArrowUpDown,
       lucideChevronLeft,
       lucideChevronRight,
+      lucideRefreshCw,
     }),
   ],
   selector: 'app-table-preview',
@@ -43,6 +61,37 @@ interface SortState {
           class="max-w-xs"
           [value]="searchTerm()"
           (input)="setSearch($any($event.target).value)" />
+      }
+
+      @if (table().dataSourceType === 'api') {
+        <div class="flex items-center gap-2">
+          <button
+            hlmBtn
+            size="sm"
+            variant="outline"
+            data-cy="table-refresh"
+            [disabled]="apiState() === 'loading'"
+            (click)="refresh()">
+            <ng-icon hlm name="lucideRefreshCw" aria-hidden="true" />
+            Refresh
+          </button>
+          @if (apiState() === 'loading') {
+            <span
+              role="status"
+              class="text-muted-foreground text-xs"
+              data-cy="table-loading">
+              Loading…
+            </span>
+          }
+        </div>
+        @if (apiProblem(); as problem) {
+          <div
+            role="alert"
+            class="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-2 text-xs"
+            data-cy="table-error">
+            {{ problem }}
+          </div>
+        }
       }
 
       <div hlmTableContainer class="rounded-md border">
@@ -120,7 +169,7 @@ interface SortState {
                           size="sm"
                           variant="outline"
                           [attr.data-cy]="'row-action-' + action.id"
-                          (click)="runRowAction(action.workflowId)">
+                          (click)="runRowAction(action.workflowId, row)">
                           {{ action.label }}
                         </button>
                       }
@@ -184,12 +233,67 @@ export class TablePreview {
   protected readonly sort = signal<SortState | null>(null);
   protected readonly page = signal(0);
 
+  private readonly _data = inject(ApiDataService);
+
+  private readonly _apiEntry = computed(() =>
+    this.table().dataSourceType === 'api'
+      ? this._data.entry(this.table().endpointId)
+      : undefined,
+  );
+
+  protected readonly apiState = computed(() => this._apiEntry()?.status);
+
+  /** The rows found in the response, at the table's rows path. */
+  private readonly _apiRows = computed<Record<string, unknown>[] | null>(() => {
+    const entry = this._apiEntry();
+    if (!entry || entry.data === null || entry.data === undefined) return null;
+    const found = getByPath(entry.data, this.table().rowsPath);
+    return Array.isArray(found)
+      ? found.filter(
+          (row): row is Record<string, unknown> =>
+            row !== null && typeof row === 'object' && !Array.isArray(row),
+        )
+      : null;
+  });
+
+  /** Why an API table has nothing to show, in words; null when it is fine. */
+  protected readonly apiProblem = computed<string | null>(() => {
+    const table = this.table();
+    if (table.dataSourceType !== 'api') return null;
+    if (!table.endpointId) return 'Pick an endpoint for this table.';
+    const entry = this._apiEntry();
+    if (entry?.status === 'error') return `Could not load rows: ${entry.error}`;
+    if (entry?.status === 'ready' && this._apiRows() === null) {
+      return table.rowsPath.trim()
+        ? `The response has no list at "${table.rowsPath.trim()}".`
+        : 'The response is not a list of rows. Set the rows path.';
+    }
+    return null;
+  });
+
   private readonly _rows = computed<Record<string, unknown>[]>(() => {
     const table = this.table();
+    if (table.dataSourceType === 'api') return this._apiRows() ?? [];
     return table.dataSourceType === 'fake'
       ? generateFakeRows(table.columns)
       : table.staticData;
   });
+
+  constructor() {
+    effect(() => {
+      const table = this.table();
+      this._data.epoch(); // load again after the data was cleared
+      if (table.dataSourceType === 'api' && table.endpointId) {
+        const id = table.endpointId;
+        untracked(() => this._data.load(id));
+      }
+    });
+  }
+
+  protected refresh(): void {
+    const id = this.table().endpointId;
+    if (id) this._data.load(id, true);
+  }
 
   /** Hidden columns keep their data but take no part in the table. */
   protected readonly visibleColumns = computed(() =>
@@ -229,8 +333,8 @@ export class TablePreview {
 
     const rows = [...this._filteredRows()];
     rows.sort((a, b) => {
-      const aValue = a[column.key];
-      const bValue = b[column.key];
+      const aValue = rowValue(a, column.key);
+      const bValue = rowValue(b, column.key);
       if (aValue === bValue) return 0;
       return (aValue ?? '') < (bValue ?? '') ? -1 : 1;
     });
@@ -304,7 +408,10 @@ export class TablePreview {
     return sort.direction === 'asc' ? 'lucideArrowUp' : 'lucideArrowDown';
   }
 
-  protected runRowAction(workflowId: string | null): void {
-    if (workflowId) this._runner.runById(workflowId);
+  protected runRowAction(
+    workflowId: string | null,
+    row: Record<string, unknown>,
+  ): void {
+    if (workflowId) this._runner.runById(workflowId, rowVariables(row));
   }
 }

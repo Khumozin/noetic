@@ -25,6 +25,8 @@ function makeApp(overrides: Partial<AngularApp> = {}): AngularApp {
     dialogs: [],
     apis: [],
     routes: [],
+    environments: [],
+    activeEnvironmentId: null,
     ...overrides,
   };
 }

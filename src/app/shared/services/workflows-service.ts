@@ -20,6 +20,8 @@ function createStep(type: WorkflowStepType = 'show-toast'): WorkflowStep {
     variableName: null,
     variableValue: null,
     responseMapping: [],
+    delayMs: null,
+    maxAttempts: null,
   };
 }
 

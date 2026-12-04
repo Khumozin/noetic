@@ -77,6 +77,8 @@ describe('TablesService', () => {
         name: 'New Table',
         dataSourceType: 'static',
         staticData: [],
+        endpointId: null,
+        rowsPath: '',
         columns: [],
         rowActions: [],
         paginated: true,
@@ -273,6 +275,72 @@ describe('TablesService', () => {
         width: '120px',
         linkTemplate: '/u/{{id}}',
       });
+    });
+  });
+
+  describe('addColumns', () => {
+    let id: string;
+    beforeEach(() => {
+      id = service.addTable({ name: 'T' });
+    });
+    const columns = () => service.tables()[0].columns;
+    const col = (
+      key: string,
+      type: 'text' | 'number' | 'boolean' = 'text',
+    ) => ({
+      key,
+      header: key.toUpperCase(),
+      type,
+    });
+
+    it('should add a column for each key', () => {
+      const added = service.addColumns(id, [col('a'), col('b', 'number')]);
+
+      expect(added).toBe(2);
+      expect(columns().map(c => [c.key, c.header, c.type])).toEqual([
+        ['a', 'A', 'text'],
+        ['b', 'B', 'number'],
+      ]);
+    });
+
+    it('should give the new columns the usual defaults', () => {
+      service.addColumns(id, [col('a')]);
+
+      expect(columns()[0]).toMatchObject({
+        sortable: false,
+        filterable: false,
+        hidden: false,
+        width: '',
+        linkTemplate: '',
+      });
+    });
+
+    it('should skip keys that already have a column', () => {
+      service.addColumns(id, [col('a')]);
+
+      const added = service.addColumns(id, [col('a'), col('b')]);
+
+      expect(added).toBe(1);
+      expect(columns().map(c => c.key)).toEqual(['a', 'b']);
+    });
+
+    it('should return 0 and change nothing when every key exists', () => {
+      service.addColumns(id, [col('a')]);
+
+      expect(service.addColumns(id, [col('a')])).toBe(0);
+      expect(columns()).toHaveLength(1);
+    });
+
+    it('should return 0 for a table that does not exist', () => {
+      expect(service.addColumns('gone', [col('a')])).toBe(0);
+    });
+
+    it('should be one undo step', () => {
+      service.addColumns(id, [col('a'), col('b')]);
+
+      TestBed.inject(AppService).undo();
+
+      expect(columns()).toEqual([]);
     });
   });
 });

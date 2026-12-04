@@ -188,6 +188,8 @@ export interface FormField {
   content?: string;
   variant?: Variant;
   onClickWorkflowId?: string;
+  /** Checks the page's required fields, then starts its `form-submit` workflows. */
+  submitsForm?: boolean;
 
   /** Typography */
   typographyVariant?: TypographyVariant;

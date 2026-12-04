@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmSelectImports } from '@neotic/helm/select';
 import { FormField } from '../../models/field';
+import { fieldValue } from '../../utils/field-value';
 import {
   getLabelAlignmentClass,
   getValueForViewport,
@@ -24,7 +25,10 @@ import {
           {{ field().label }}
         </label>
       }
-      <hlm-select class="inline-block w-full">
+      <hlm-select
+        class="inline-block w-full"
+        [value]="state.value()"
+        (valueChange)="state.set('' + ($event ?? ''))">
         <hlm-select-trigger buttonId="{{ field().id }}" class="w-full">
           <hlm-select-value [placeholder]="field().placeholder || ''" />
         </hlm-select-trigger>
@@ -43,6 +47,8 @@ import {
 })
 export class SelectField {
   field = input.required<FormField>();
+
+  protected readonly state = fieldValue(this.field);
 
   shouldShowLabel = computed(() =>
     getValueForViewport(this.field().showLabel, 'lg', true),

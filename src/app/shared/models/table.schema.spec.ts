@@ -3,6 +3,7 @@ import {
   storedTableConfigSchema,
   tableColumnSchema,
   tableColumnTypeSchema,
+  tableDataSourceTypeSchema,
 } from './table.schema';
 
 const OLD_COLUMN = { id: 'c1', key: 'name', header: 'Name', type: 'text' };
@@ -117,5 +118,48 @@ describe('table column schema', () => {
         });
       }
     });
+  });
+});
+
+describe('API-backed tables', () => {
+  const base = { id: 't', name: 'T' };
+
+  it('should accept api as a data source', () => {
+    expect(tableDataSourceTypeSchema.parse('api')).toBe('api');
+  });
+
+  it('should default an older stored table to no endpoint and an empty rows path', () => {
+    expect(storedTableConfigSchema.parse(base)).toMatchObject({
+      endpointId: null,
+      rowsPath: '',
+    });
+  });
+
+  it('should keep an api table as stored', () => {
+    expect(
+      storedTableConfigSchema.parse({
+        ...base,
+        dataSourceType: 'api',
+        endpointId: 'e1',
+        rowsPath: 'data.items',
+      }),
+    ).toMatchObject({
+      dataSourceType: 'api',
+      endpointId: 'e1',
+      rowsPath: 'data.items',
+    });
+  });
+
+  it('should fall back to no endpoint when it is not text', () => {
+    expect(
+      storedTableConfigSchema.parse({ ...base, endpointId: 5 }).endpointId,
+    ).toBeNull();
+  });
+
+  it('should still fall back to static for an unknown data source', () => {
+    expect(
+      storedTableConfigSchema.parse({ ...base, dataSourceType: 'graphql' })
+        .dataSourceType,
+    ).toBe('static');
   });
 });

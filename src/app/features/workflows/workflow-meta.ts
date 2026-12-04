@@ -18,7 +18,7 @@ export interface StepTypeOption {
 }
 
 export function stepTypeLabel(value: WorkflowStepType): string {
-  return capitalize(value.replace('-', ' '));
+  return capitalize(value.replaceAll('-', ' '));
 }
 
 // derived from the schema so a new step type only needs adding there
@@ -28,7 +28,7 @@ export const STEP_TYPES: StepTypeOption[] = workflowStepTypeSchema.options.map(
 
 // a conditional step's branches can't themselves branch
 export const BRANCH_STEP_TYPES: StepTypeOption[] = STEP_TYPES.filter(
-  t => t.value !== 'conditional',
+  t => t.value !== 'conditional' && t.value !== 'repeat-until',
 );
 
 export const STEP_ICONS: Record<WorkflowStepType, string> = {
@@ -38,6 +38,9 @@ export const STEP_ICONS: Record<WorkflowStepType, string> = {
   'show-toast': 'lucideBell',
   conditional: 'lucideGitBranch',
   'set-variable': 'lucidePencil',
+  delay: 'lucideTimer',
+  'refresh-data': 'lucideRefreshCw',
+  'repeat-until': 'lucideRepeat',
 };
 
 export function operatorLabel(value: ConditionOperator): string {
@@ -98,4 +101,9 @@ export function conditionSummary(condition: WorkflowCondition | null): string {
     return `${condition.variable} ${operator}`;
   }
   return `${condition.variable} ${operator} ${condition.value}`;
+}
+
+/** A delay as people say it: `500 ms`, `2 s`, `1.5 s`. */
+export function formatDuration(ms: number): string {
+  return ms < 1000 ? `${ms} ms` : `${Math.round(ms / 100) / 10} s`;
 }

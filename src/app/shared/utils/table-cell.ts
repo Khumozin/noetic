@@ -1,10 +1,16 @@
 import { TableColumn } from '../models/table.schema';
+import { getByPath } from './api-call';
 
 type Row = Record<string, unknown>;
 
+/** A row's value for a key; `a.b` reads into nested data (from an API) unless the row has a key spelled exactly that. */
+export function rowValue(row: Row, key: string): unknown {
+  return Object.hasOwn(row, key) ? row[key] : getByPath(row, key);
+}
+
 /** The text a cell shows (booleans read as Yes/No; missing values are blank). */
 export function cellText(row: Row, column: TableColumn): string {
-  const value = row[column.key];
+  const value = rowValue(row, column.key);
   if (column.type === 'boolean') return value ? 'Yes' : 'No';
   return value === undefined || value === null ? '' : String(value);
 }
@@ -37,7 +43,7 @@ export function resolveLinkHref(row: Row, column: TableColumn): string | null {
   const template = column.linkTemplate.trim();
   const href = template
     ? template.replace(/\{\{\s*([^{}\s]+)\s*\}\}/g, (_, key: string) => {
-        const value = row[key];
+        const value = rowValue(row, key);
         return value === undefined || value === null
           ? ''
           : encodeURIComponent(String(value));
@@ -45,4 +51,34 @@ export function resolveLinkHref(row: Row, column: TableColumn): string | null {
     : cellText(row, column).trim();
 
   return href && SAFE_URL.test(href) ? href : null;
+}
+
+const MAX_ROW_DEPTH = 3;
+
+/**
+ * A row as workflow variables: each value as `row.<key>` (`row.id`,
+ * `row.owner.name`), so a row action's workflow can use `${row.id}`. Values
+ * are text; lists become JSON.
+ */
+export function rowVariables(row: Row): Record<string, string> {
+  const variables: Record<string, string> = {};
+  const add = (prefix: string, value: unknown, depth: number): void => {
+    if (value === undefined || value === null) {
+      variables[prefix] = '';
+    } else if (Array.isArray(value)) {
+      variables[prefix] = JSON.stringify(value);
+    } else if (typeof value === 'object') {
+      if (depth >= MAX_ROW_DEPTH) {
+        variables[prefix] = JSON.stringify(value);
+        return;
+      }
+      for (const [key, inner] of Object.entries(value)) {
+        add(`${prefix}.${key}`, inner, depth + 1);
+      }
+    } else {
+      variables[prefix] = String(value);
+    }
+  };
+  for (const [key, value] of Object.entries(row)) add(`row.${key}`, value, 1);
+  return variables;
 }

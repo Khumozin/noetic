@@ -1,11 +1,19 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmDialogService } from '@neotic/helm/dialog';
 import { HlmItemImports } from '@neotic/helm/item';
 import { HlmTooltipImports } from '@neotic/helm/tooltip';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePlug, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import {
+  lucidePlug,
+  lucidePlus,
+  lucideTrash2,
+  lucideUpload,
+} from '@ng-icons/lucide';
 import { ApisService } from '../../../../shared/services/apis-service';
+import { ApiImportDialog } from '../../ui/api-import-dialog/api-import-dialog';
+import { EnvironmentEditor } from '../../ui/environment-editor/environment-editor';
 
 @Component({
   imports: [
@@ -14,8 +22,11 @@ import { ApisService } from '../../../../shared/services/apis-service';
     HlmItemImports,
     HlmTooltipImports,
     RouterLink,
+    EnvironmentEditor,
   ],
-  providers: [provideIcons({ lucidePlug, lucidePlus, lucideTrash2 })],
+  providers: [
+    provideIcons({ lucidePlug, lucidePlus, lucideTrash2, lucideUpload }),
+  ],
   selector: 'app-apis-list',
   styles: ``,
   template: `
@@ -29,17 +40,38 @@ import { ApisService } from '../../../../shared/services/apis-service';
             {{ _apisService.apis().length }}
           </span>
         </h2>
-        <button
-          hlmBtn
-          size="icon"
-          variant="ghost"
-          class="size-7"
-          hlmTooltip="Create endpoint"
-          aria-label="Create endpoint"
-          data-cy="add-api"
-          (click)="add()">
-          <ng-icon hlm name="lucidePlus" aria-hidden="true" class="text-base" />
-        </button>
+        <div class="flex items-center">
+          <button
+            hlmBtn
+            size="icon"
+            variant="ghost"
+            class="size-7"
+            hlmTooltip="Import endpoints"
+            aria-label="Import endpoints"
+            data-cy="import-apis"
+            (click)="openImport()">
+            <ng-icon
+              hlm
+              name="lucideUpload"
+              aria-hidden="true"
+              class="text-base" />
+          </button>
+          <button
+            hlmBtn
+            size="icon"
+            variant="ghost"
+            class="size-7"
+            hlmTooltip="Create endpoint"
+            aria-label="Create endpoint"
+            data-cy="add-api"
+            (click)="add()">
+            <ng-icon
+              hlm
+              name="lucidePlus"
+              aria-hidden="true"
+              class="text-base" />
+          </button>
+        </div>
       </div>
 
       <div class="flex-1 overflow-y-auto p-3">
@@ -96,14 +128,23 @@ import { ApisService } from '../../../../shared/services/apis-service';
           }
         </ul>
       </div>
+
+      <app-environment-editor />
     </div>
   `,
 })
 export default class ApisList {
   protected readonly _apisService = inject(ApisService);
+  private readonly _dialogService = inject(HlmDialogService);
 
   isActive(id: string): boolean {
     return this._apisService.activeApi()?.id === id;
+  }
+
+  openImport(): void {
+    this._dialogService.open(ApiImportDialog, {
+      contentClass: 'sm:min-w-[600px] sm:max-w-[600px] max-h-[80vh]',
+    });
   }
 
   add(): void {

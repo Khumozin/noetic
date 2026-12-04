@@ -28,6 +28,16 @@ export class ButtonField {
   protected onClick(): void {
     if (this._pagesService.activeTab() !== 'preview') return;
 
+    if (this.field().submitsForm) {
+      // the page this button is on: its required fields are checked first
+      const page = this._pagesService
+        .pages()
+        .find(p =>
+          p.rows.some(r => r.fields.some(f => f.id === this.field().id)),
+        );
+      if (page && !this._runner.submitForm(page.id)) return;
+    }
+
     const workflowId = this.field().onClickWorkflowId;
     if (!workflowId) return;
 

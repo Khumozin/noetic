@@ -1,5 +1,11 @@
 import { TableColumn } from '../models/table.schema';
-import { cellText, columnWidth, resolveLinkHref } from './table-cell';
+import {
+  cellText,
+  columnWidth,
+  resolveLinkHref,
+  rowValue,
+  rowVariables,
+} from './table-cell';
 
 function col(overrides: Partial<TableColumn> = {}): TableColumn {
   return {
@@ -201,5 +207,86 @@ describe('resolveLinkHref', () => {
     ])('should refuse %j', value => {
       expect(link(value)).toBeNull();
     });
+  });
+});
+
+describe('rowValue and nested keys', () => {
+  it('should read a plain key', () => {
+    expect(rowValue({ a: 1 }, 'a')).toBe(1);
+  });
+
+  it('should read into nested data with a dotted key', () => {
+    expect(rowValue({ owner: { name: 'Ada' } }, 'owner.name')).toBe('Ada');
+  });
+
+  it('should prefer a key spelled exactly with the dot', () => {
+    expect(rowValue({ 'a.b': 1, a: { b: 2 } }, 'a.b')).toBe(1);
+  });
+
+  it('should be undefined for a missing path', () => {
+    expect(rowValue({ a: 1 }, 'a.b.c')).toBeUndefined();
+  });
+
+  it('should not follow prototype keys', () => {
+    expect(rowValue({}, 'constructor.name')).toBeUndefined();
+    expect(rowValue({}, '__proto__')).toBeUndefined();
+  });
+
+  it('should show nested values in a cell', () => {
+    expect(
+      cellText(
+        { owner: { name: 'Ada' } },
+        col({ key: 'owner.name', type: 'text' }),
+      ),
+    ).toBe('Ada');
+  });
+
+  it('should fill a link template from nested data', () => {
+    expect(
+      resolveLinkHref(
+        { owner: { id: 'a b' } },
+        col({ linkTemplate: 'https://x.test/{{owner.id}}' }),
+      ),
+    ).toBe('https://x.test/a%20b');
+  });
+});
+
+describe('rowVariables', () => {
+  it('should prefix each value with row.', () => {
+    expect(rowVariables({ id: 7, name: 'Ada' })).toEqual({
+      'row.id': '7',
+      'row.name': 'Ada',
+    });
+  });
+
+  it('should write booleans and nothing as text', () => {
+    expect(rowVariables({ ok: true, none: null, gone: undefined })).toEqual({
+      'row.ok': 'true',
+      'row.none': '',
+      'row.gone': '',
+    });
+  });
+
+  it('should flatten nested objects with dots', () => {
+    expect(rowVariables({ owner: { name: 'Ada', tag: { id: 1 } } })).toEqual({
+      'row.owner.name': 'Ada',
+      'row.owner.tag.id': '1',
+    });
+  });
+
+  it('should write a list as JSON', () => {
+    expect(rowVariables({ tags: ['a', 'b'] })).toEqual({
+      'row.tags': '["a","b"]',
+    });
+  });
+
+  it('should stop flattening at a sensible depth', () => {
+    const deep = rowVariables({ a: { b: { c: { d: 1 } } } });
+
+    expect(deep['row.a.b.c']).toBe('{"d":1}');
+  });
+
+  it('should be empty for an empty row', () => {
+    expect(rowVariables({})).toEqual({});
   });
 });

@@ -2,6 +2,10 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { ApiEndpoint } from '../models/api.schema';
 import { ToastConfig } from '../models/notification.schema';
 import {
+  DEFAULT_DELAY_MS,
+  DEFAULT_MAX_ATTEMPTS,
+  MAX_ATTEMPTS,
+  MAX_DELAY_MS,
   Workflow,
   WorkflowCondition,
   WorkflowStep,
@@ -13,6 +17,7 @@ import {
   Variables,
 } from './api-call';
 import { fireToast } from './fire-toast';
+import { sleep } from './sleep';
 
 /** Optional capabilities a caller can give a run. */
 export interface RunDeps {
@@ -25,6 +30,14 @@ export interface RunDeps {
   onApiResult?: (api: ApiEndpoint, result: ApiCallResult) => void;
   /** Variables the run starts with, on top of the workflow's own. */
   seed?: Variables;
+  /** Values the workflow's own variables override (the environment's). */
+  base?: Variables;
+  /** Aborting it stops the run at its next step, and cuts a wait short. */
+  signal?: AbortSignal;
+  /** Fetches an endpoint again for a `refresh-data` step. */
+  refreshData?: (endpointId: string, variables: Variables) => Promise<void>;
+  /** Waits for a `delay` or between `repeat-until` tries; replaceable in tests. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<boolean>;
 }
 
 interface RunContext {
@@ -58,7 +71,7 @@ export function runWorkflow(
 ): void | Promise<void> {
   const context: RunContext = {
     // copied so a run never mutates the workflow's saved variables
-    variables: { ...workflow.variables, ...deps.seed },
+    variables: { ...deps.base, ...workflow.variables, ...deps.seed },
     notifications,
     openDialog,
     apis,
@@ -76,6 +89,7 @@ function runSteps(
   from = 0,
 ): Outcome | Promise<Outcome> {
   for (let i = from; i < steps.length; i++) {
+    if (context.deps.signal?.aborted) return 'stop';
     const outcome = runStep(steps[i], context);
 
     if (outcome instanceof Promise) {
@@ -121,7 +135,65 @@ function runStep(
         : step.elseSteps;
       return runSteps(branch, context);
     }
+    case 'delay':
+      return wait(clampDelay(step.delayMs), context).then(toOutcome);
+    case 'refresh-data': {
+      const { refreshData } = context.deps;
+      if (!step.endpointId || !refreshData) return 'continue';
+      return refreshData(step.endpointId, variables).then(
+        () => 'continue' as const,
+        () => 'continue' as const, // refreshing is best effort; the data shows its own error
+      );
+    }
+    case 'repeat-until':
+      return runRepeat(step, context);
   }
+}
+
+const toOutcome = (completed: boolean): Outcome =>
+  completed ? 'continue' : 'stop';
+
+function clampDelay(ms: number | null): number {
+  if (ms === null || !Number.isFinite(ms)) return DEFAULT_DELAY_MS;
+  return Math.min(Math.max(0, ms), MAX_DELAY_MS);
+}
+
+function wait(ms: number, context: RunContext): Promise<boolean> {
+  return (context.deps.sleep ?? sleep)(ms, context.deps.signal);
+}
+
+/**
+ * Runs the step's steps, then checks its condition; repeats (waiting between
+ * tries) until it holds. Always capped: after `maxAttempts` tries it gives up
+ * and stops the workflow rather than running forever.
+ */
+async function runRepeat(
+  step: WorkflowStep,
+  context: RunContext,
+): Promise<Outcome> {
+  const max = Math.min(
+    Math.max(1, Math.floor(step.maxAttempts ?? DEFAULT_MAX_ATTEMPTS)),
+    MAX_ATTEMPTS,
+  );
+  const pause = clampDelay(step.delayMs);
+
+  for (let attempt = 1; attempt <= max; attempt++) {
+    const outcome = await runSteps(step.thenSteps, context);
+    if (outcome === 'stop' || context.deps.signal?.aborted) return 'stop';
+    if (
+      !step.condition ||
+      evaluateCondition(step.condition, context.variables)
+    ) {
+      return 'continue';
+    }
+    if (attempt === max) break;
+    if (!(await wait(pause, context))) return 'stop';
+  }
+
+  toast.error('Gave up waiting', {
+    description: `The condition was still not met after ${max} ${max === 1 ? 'try' : 'tries'}.`,
+  });
+  return 'stop';
 }
 
 function runCallApi(
@@ -137,7 +209,10 @@ function runCallApi(
   }
 
   return callApi(api, context.variables).then(result =>
-    finishCall(api, step, result, context),
+    // the run was cancelled while the request was out: drop what came back
+    context.deps.signal?.aborted
+      ? 'stop'
+      : finishCall(api, step, result, context),
   );
 }
 

@@ -27,7 +27,10 @@ export interface DialogRendererContext {
       </div>
 
       @if (contentPage(); as page) {
-        <app-form-preview [rows]="page.rows" [embedded]="true" />
+        <app-form-preview
+          [rows]="page.rows"
+          [embedded]="true"
+          [pageId]="page.id" />
       } @else {
         <p class="text-muted-foreground my-2 text-xs">
           This dialog has no page linked.

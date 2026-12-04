@@ -417,6 +417,11 @@ export const BUTTON_SETTINGS: FieldGroupSettingsDefinition[] = [
         label: 'On Click',
       },
       {
+        type: 'toggle',
+        key: 'submitsForm',
+        label: 'Submit the form (check required fields first)',
+      },
+      {
         type: 'select',
         key: 'type',
         label: 'Type',

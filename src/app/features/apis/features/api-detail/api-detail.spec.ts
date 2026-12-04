@@ -311,5 +311,55 @@ describe('ApiDetail', () => {
         expect(textarea('api-mock-response')).not.toBeNull();
       });
     });
+    describe('query parameters', () => {
+      const keyInput = () =>
+        el.querySelector<HTMLInputElement>('[data-cy^=query-param-key-]')!;
+      const valueInput = () =>
+        el.querySelector<HTMLInputElement>('[data-cy^=query-param-value-]')!;
+
+      it('should start with none and no hint', () => {
+        expect(keyInput()).toBeNull();
+        expect(el.textContent).not.toContain('left out');
+      });
+
+      it('should add, edit and remove a parameter immediately', async () => {
+        await click(dataCy('add-query-param'));
+        expect(service.apis()[0].queryParams).toHaveLength(1);
+
+        await type(keyInput(), 'status');
+        await type(valueInput(), '${status}');
+        expect(service.apis()[0].queryParams[0]).toMatchObject({
+          key: 'status',
+          value: '${status}',
+        });
+
+        const paramId = service.apis()[0].queryParams[0].id;
+        await click(dataCy(`remove-query-param-${paramId}`));
+        expect(service.apis()[0].queryParams).toEqual([]);
+      });
+
+      it('should explain variables and empty values once there is a parameter', async () => {
+        await click(dataCy('add-query-param'));
+
+        expect(el.textContent).toContain('left out');
+      });
+
+      it('should label the inputs for assistive technology', async () => {
+        await click(dataCy('add-query-param'));
+
+        expect(
+          el.querySelector('[aria-label="Parameter name"]'),
+        ).not.toBeNull();
+        expect(
+          el.querySelector('[aria-label="Parameter value"]'),
+        ).not.toBeNull();
+      });
+
+      it('should not mix up with headers', async () => {
+        await click(dataCy('add-query-param'));
+
+        expect(service.apis()[0].headers).toEqual([]);
+      });
+    });
   });
 });

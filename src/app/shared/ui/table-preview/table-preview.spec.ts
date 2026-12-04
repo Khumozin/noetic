@@ -12,6 +12,8 @@ function makeTable(overrides: Partial<TableConfig> = {}): TableConfig {
     name: 'Users',
     dataSourceType: 'static',
     staticData: [],
+    endpointId: null,
+    rowsPath: '',
     columns: [],
     rowActions: [],
     paginated: false,

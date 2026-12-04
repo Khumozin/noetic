@@ -305,4 +305,110 @@ describe('validateApp', () => {
 
     expect(JSON.stringify(apps.activeApp())).toBe(before);
   });
+
+  describe('data-driven references', () => {
+    it('should report an api table whose endpoint was deleted', () => {
+      const endpoint = apis.addApi({ name: 'List' });
+      tables.addTable({
+        name: 'Accounts',
+        dataSourceType: 'api',
+        endpointId: endpoint,
+      });
+      apis.deleteApi(endpoint);
+
+      expect(messages()).toEqual([
+        'Table "Accounts" points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should accept an api table on an existing endpoint', () => {
+      const endpoint = apis.addApi({ name: 'List' });
+      tables.addTable({
+        name: 'Accounts',
+        dataSourceType: 'api',
+        endpointId: endpoint,
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should not treat an api table with no endpoint as dangling', () => {
+      tables.addTable({ name: 'Accounts', dataSourceType: 'api' });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should ignore a stale endpoint on a table that is not api-backed', () => {
+      tables.addTable({
+        name: 'T',
+        dataSourceType: 'static',
+        endpointId: 'stale',
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should report a page data source whose endpoint was deleted', () => {
+      const page = pages.addPage({ name: 'Account' });
+      const endpoint = apis.addApi({ name: 'Get' });
+      const source = pages.addDataSource(page);
+      pages.updateDataSource(page, source, {
+        name: 'acct',
+        endpointId: endpoint,
+      });
+      apis.deleteApi(endpoint);
+
+      expect(messages()).toEqual([
+        'Data "acct" of page "Account" points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should report a form-submit trigger on a deleted page', () => {
+      const wf = workflows.addWorkflow({ name: 'Flow' });
+      const page = pages.addPage({ name: 'P' });
+      workflows.updateWorkflow(wf, {
+        trigger: { type: 'form-submit', pageId: page, endpointId: null },
+      });
+      pages.deletePage(page);
+
+      expect(messages()).toEqual([
+        'The trigger of workflow "Flow" points to a page that no longer exists.',
+      ]);
+    });
+
+    it('should report a refresh-data step on a deleted endpoint', () => {
+      const wf = workflows.addWorkflow({ name: 'Flow' });
+      workflows.updateStepById(wf, workflows.addStep(wf, 'refresh-data'), {
+        endpointId: 'gone',
+      });
+
+      expect(messages()).toEqual([
+        'Workflow "Flow", step 1 points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should report a missing target inside a repeat-until', () => {
+      const wf = workflows.addWorkflow({ name: 'Flow' });
+      const repeat = workflows.addStep(wf, 'repeat-until');
+      const inner = workflows.addBranchStep(
+        wf,
+        repeat,
+        'thenSteps',
+        'call-api',
+      );
+      workflows.updateStepById(wf, inner, { endpointId: 'gone' });
+
+      expect(messages()).toEqual([
+        'Workflow "Flow", step 1 (repeat), step 1 points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should not treat unset refresh-data or delay steps as dangling', () => {
+      const wf = workflows.addWorkflow({ name: 'Flow' });
+      workflows.addStep(wf, 'refresh-data');
+      workflows.addStep(wf, 'delay');
+
+      expect(issues()).toEqual([]);
+    });
+  });
 });

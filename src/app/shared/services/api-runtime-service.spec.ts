@@ -21,6 +21,7 @@ function endpoint(overrides: Partial<ApiEndpoint> = {}): ApiEndpoint {
     authValue: '',
     apiKeyHeader: 'X-API-Key',
     requestBodyTemplate: '',
+    queryParams: [],
     ...overrides,
   };
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const tableDataSourceTypeSchema = z.enum(['static', 'fake']);
+export const tableDataSourceTypeSchema = z.enum(['static', 'fake', 'api']);
 
 export type TableDataSourceType = z.infer<typeof tableDataSourceTypeSchema>;
 
@@ -51,6 +51,10 @@ export const tableConfigSchema = z.object({
   name: z.string(),
   dataSourceType: tableDataSourceTypeSchema,
   staticData: z.array(z.record(z.string(), z.unknown())),
+  /** For `api` tables: the endpoint whose response supplies the rows. */
+  endpointId: z.string().nullable(),
+  /** For `api` tables: where the list of rows is in the response (`data.items`); empty = the response itself. */
+  rowsPath: z.string(),
   columns: z.array(tableColumnSchema),
   rowActions: z.array(tableRowActionSchema),
   paginated: z.boolean(),
@@ -92,6 +96,8 @@ export const storedTableRowActionSchema = tableRowActionSchema.extend({
 export const storedTableConfigSchema = tableConfigSchema.extend({
   dataSourceType: tableDataSourceTypeSchema.catch('static'),
   staticData: z.array(z.record(z.string(), z.unknown())).default([]),
+  endpointId: z.string().nullable().catch(null),
+  rowsPath: z.string().default(''),
   columns: z.array(storedTableColumnSchema).default([]),
   rowActions: z.array(storedTableRowActionSchema).default([]),
   paginated: z.boolean().default(true),

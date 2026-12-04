@@ -7,6 +7,9 @@ export const workflowStepTypeSchema = z.enum([
   'navigate',
   'conditional',
   'set-variable',
+  'delay',
+  'refresh-data',
+  'repeat-until',
 ]);
 
 export type WorkflowStepType = z.infer<typeof workflowStepTypeSchema>;
@@ -84,7 +87,18 @@ export interface WorkflowStep {
   variableValue: string | null;
   /** For `call-api`: response values to save into variables. */
   responseMapping: ResponseMapping[];
+  /** For `delay`: how long to wait; for `repeat-until`: the wait between tries (ms). */
+  delayMs: number | null;
+  /** For `repeat-until`: the most times its steps run before giving up. */
+  maxAttempts: number | null;
 }
+
+/** The longest a `delay` step, or one wait of `repeat-until`, may last. */
+export const MAX_DELAY_MS = 30_000;
+/** The most tries a `repeat-until` step may make. */
+export const MAX_ATTEMPTS = 50;
+export const DEFAULT_DELAY_MS = 1_000;
+export const DEFAULT_MAX_ATTEMPTS = 10;
 
 export const workflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
   z.object({
@@ -100,6 +114,8 @@ export const workflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
     variableName: z.string().nullable(),
     variableValue: z.string().nullable(),
     responseMapping: z.array(responseMappingSchema),
+    delayMs: z.number().nullable(),
+    maxAttempts: z.number().nullable(),
   }),
 );
 
@@ -145,6 +161,8 @@ export const storedWorkflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
     variableName: z.string().nullable().catch(null),
     variableValue: z.string().nullable().catch(null),
     responseMapping: z.array(responseMappingSchema).default([]),
+    delayMs: z.number().nullable().catch(null),
+    maxAttempts: z.number().nullable().catch(null),
   }),
 );
 

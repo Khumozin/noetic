@@ -8,6 +8,7 @@ import {
   redactSecrets,
 } from './app-export-service';
 import { AppService } from './app-service';
+import { EnvironmentsService } from './environments-service';
 
 describe('AppExportService', () => {
   let service: AppExportService;
@@ -265,6 +266,62 @@ describe('AppExportService', () => {
 
       expect(document.body.contains(clicked[0])).toBe(false);
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:fake');
+    });
+  });
+
+  describe('environment secrets', () => {
+    const withEnv = (variables: { key: string; value: string }[]) => {
+      TestBed.inject(EnvironmentsService).addEnvironment('Dev', variables);
+      return apps.activeApp();
+    };
+
+    it('should blank a credential-looking environment value and keep the name', () => {
+      const app = redactSecrets(
+        withEnv([
+          { key: 'api_token', value: 'sekret' },
+          { key: 'region', value: 'eu' },
+        ]),
+      );
+
+      const [token, region] = app.environments[0].variables;
+      expect(token).toMatchObject({ key: 'api_token', value: '' });
+      expect(region.value).toBe('eu');
+    });
+
+    it('should keep service addresses', () => {
+      const app = redactSecrets(
+        withEnv([
+          { key: 'account_service_url', value: 'http://localhost:5001' },
+        ]),
+      );
+
+      expect(app.environments[0].variables[0].value).toBe(
+        'http://localhost:5001',
+      );
+    });
+
+    it('should count them with the other secrets', () => {
+      const app = withEnv([
+        { key: 'password', value: 'x' },
+        { key: 'secretKey', value: '' },
+        { key: 'region', value: 'eu' },
+      ]);
+
+      expect(countRedactedSecrets(app)).toBe(1);
+    });
+
+    it('should leave the secret out of the serialized text', () => {
+      expect(
+        service.serialize(
+          withEnv([{ key: 'client_secret', value: 'top-secret-9' }]),
+        ),
+      ).not.toContain('top-secret-9');
+    });
+
+    it('should keep the active environment', () => {
+      const app = redactSecrets(withEnv([]));
+
+      expect(app.activeEnvironmentId).toBe(app.environments[0].id);
     });
   });
 });

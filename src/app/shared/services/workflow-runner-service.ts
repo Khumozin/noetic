@@ -1,12 +1,17 @@
-import { inject, Service } from '@angular/core';
+import { effect, inject, Service, untracked } from '@angular/core';
 import { HlmDialogService } from '@neotic/helm/dialog';
 import { ApiEndpoint } from '../models/api.schema';
 import { Workflow } from '../models/workflow.schema';
 import { ApiCallResult, Variables } from '../utils/api-call';
 import { openDialogById } from '../utils/open-dialog';
-import { runWorkflow } from '../utils/run-workflow';
+import { RunDeps, runWorkflow } from '../utils/run-workflow';
+import { validateFields } from '../utils/validate-form';
+import { ApiDataService } from './api-data-service';
 import { ApiRuntimeService } from './api-runtime-service';
 import { ApisService } from './apis-service';
+import { AppService } from './app-service';
+import { EnvironmentsService } from './environments-service';
+import { FormStateService } from './form-state-service';
 import { NotificationsService } from './notifications-service';
 import { PagesService } from './pages-service';
 import { WorkflowsService } from './workflows-service';
@@ -17,6 +22,24 @@ import { WorkflowsService } from './workflows-service';
  * button, an API outcome) goes through here, so they all get the same
  * toasts, dialogs, navigation and real API calls.
  */
+interface ActiveRun {
+  controller: AbortController;
+  /** The page the run belongs to; leaving it cancels the run. */
+  pageId: string | null;
+  appId: string;
+}
+
+/**
+ * The one place a workflow is run from. Everything that starts a workflow (a
+ * Button, a table row action, a dialog action, entering a page, submitting a
+ * form, the Run button, an API outcome) goes through here, so they all get the
+ * same toasts, dialogs, navigation and real API calls.
+ *
+ * A run sees, lowest to highest: the environment's values, the workflow's own
+ * variables, the values in the app's forms, then whatever the starter seeds
+ * (a clicked row, an API outcome). A run still waiting (a delay, a poll, a
+ * request) is cancelled when the user leaves its page or switches app.
+ */
 @Service()
 export class WorkflowRunner {
   private readonly _workflows = inject(WorkflowsService);
@@ -25,6 +48,25 @@ export class WorkflowRunner {
   private readonly _pages = inject(PagesService);
   private readonly _dialogs = inject(HlmDialogService);
   private readonly _apiRuntime = inject(ApiRuntimeService);
+  private readonly _apiData = inject(ApiDataService);
+  private readonly _environments = inject(EnvironmentsService);
+  private readonly _forms = inject(FormStateService);
+  private readonly _appService = inject(AppService);
+
+  private readonly _runs = new Set<ActiveRun>();
+
+  constructor() {
+    effect(() => {
+      const pageId = this._pages.activePage()?.id ?? null;
+      const appId = this._appService.activeApp().id;
+      untracked(() => {
+        for (const run of this._runs) {
+          if (run.pageId !== pageId || run.appId !== appId)
+            run.controller.abort();
+        }
+      });
+    });
+  }
 
   /** Runs a workflow; the promise (if any) settles when it has finished. */
   run(workflow: Workflow, seed?: Variables): void | Promise<void> {
@@ -36,9 +78,9 @@ export class WorkflowRunner {
   }
 
   /** Runs a workflow by id; does nothing if it no longer exists. */
-  runById(workflowId: string): void | Promise<void> {
+  runById(workflowId: string, seed?: Variables): void | Promise<void> {
     const workflow = this._workflows.workflows().find(w => w.id === workflowId);
-    if (workflow) return this.run(workflow);
+    if (workflow) return this.run(workflow, seed);
   }
 
   /** Runs every workflow set to start when `pageId` is entered. */
@@ -51,6 +93,33 @@ export class WorkflowRunner {
         this.run(workflow);
       }
     }
+  }
+
+  /**
+   * Submits the form of `pageId`: checks every field's rules against what was
+   * entered, shows the problems under the fields, and only when there are none
+   * starts the page's `form-submit` workflows. Returns whether it was valid.
+   */
+  submitForm(pageId: string): boolean {
+    const page = this._pages.pages().find(p => p.id === pageId);
+    if (!page) return false;
+
+    const errors = validateFields(
+      page.rows.flatMap(row => row.fields),
+      this._forms.values(),
+    );
+    this._forms.setErrors(errors);
+    if (Object.keys(errors).length > 0) return false;
+
+    for (const workflow of this._workflows.workflows()) {
+      if (
+        workflow.trigger.type === 'form-submit' &&
+        workflow.trigger.pageId === pageId
+      ) {
+        this.run(workflow);
+      }
+    }
+    return true;
   }
 
   /**
@@ -80,15 +149,43 @@ export class WorkflowRunner {
 
   private _run(
     workflow: Workflow,
-    deps: Parameters<typeof runWorkflow>[5],
+    deps: Pick<RunDeps, 'callApi' | 'onApiResult' | 'seed'>,
   ): void | Promise<void> {
-    return runWorkflow(
-      workflow,
-      this._notifications.notifications(),
-      id => openDialogById(this._dialogs, id),
-      this._apis.apis(),
-      pageId => this._pages.selectPage(pageId),
-      deps,
-    );
+    const run: ActiveRun = {
+      controller: new AbortController(),
+      pageId: this._pages.activePage()?.id ?? null,
+      appId: this._appService.activeApp().id,
+    };
+    this._runs.add(run);
+    const finish = () => this._runs.delete(run);
+
+    let result: void | Promise<void>;
+    try {
+      result = runWorkflow(
+        workflow,
+        this._notifications.notifications(),
+        id => openDialogById(this._dialogs, id),
+        this._apis.apis(),
+        pageId => {
+          this._pages.selectPage(pageId);
+          // the run chose to go there, so it stays alive
+          run.pageId = pageId;
+        },
+        {
+          ...deps,
+          base: this._environments.variables(),
+          seed: { ...this._forms.values(), ...deps.seed },
+          signal: run.controller.signal,
+          refreshData: endpointId => this._apiData.load(endpointId, true),
+        },
+      );
+    } catch (error) {
+      finish();
+      throw error;
+    }
+
+    if (result instanceof Promise) return result.finally(finish);
+    finish();
+    return result;
   }
 }

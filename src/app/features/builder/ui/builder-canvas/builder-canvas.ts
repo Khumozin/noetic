@@ -42,7 +42,9 @@ import { FormPreview } from './ui/form-preview/form-preview';
               [rows]="activePage()!.rows"
               (fieldDrop)="onFieldDrop($event.rowId, $event.event)" />
           } @else {
-            <app-form-preview [rows]="activePage()!.rows" />
+            <app-form-preview
+              [rows]="activePage()!.rows"
+              [pageId]="activePage()!.id" />
           }
         }
       </div>

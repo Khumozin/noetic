@@ -164,4 +164,45 @@ describe('WorkflowTriggerCard', () => {
       expect(endpointTrigger()).toBeNull();
     });
   });
+
+  describe('form-submit trigger', () => {
+    it('should offer it and show the page picker', async () => {
+      await choose(typeTrigger(), 'Form submit');
+
+      expect(service.workflows()[0].trigger.type).toBe('form-submit');
+      expect(pageTrigger()).not.toBeNull();
+    });
+
+    it('should store the picked page', async () => {
+      const pageId = TestBed.inject(PagesService).addPage({ name: 'Signup' });
+      await choose(typeTrigger(), 'Form submit');
+
+      await choose(pageTrigger()!, 'Signup');
+
+      expect(service.workflows()[0].trigger).toEqual({
+        type: 'form-submit',
+        pageId,
+        endpointId: null,
+      });
+    });
+
+    it('should explain when it starts and what the workflow can read', async () => {
+      await choose(typeTrigger(), 'Form submit');
+
+      expect(el.textContent).toContain('Submit the form');
+      expect(el.textContent).toContain('${fieldName}');
+    });
+
+    it('should not show that explanation for page-enter', async () => {
+      await choose(typeTrigger(), 'Page enter');
+
+      expect(el.textContent).not.toContain('Submit the form');
+    });
+
+    it('should not show an endpoint picker', async () => {
+      await choose(typeTrigger(), 'Form submit');
+
+      expect(el.querySelector('#workflow-trigger-endpoint')).toBeNull();
+    });
+  });
 });

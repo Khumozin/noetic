@@ -9,7 +9,10 @@ import {
   lucideGitBranch,
   lucidePencil,
   lucidePlus,
+  lucideRefreshCw,
+  lucideRepeat,
   lucideServer,
+  lucideTimer,
 } from '@ng-icons/lucide';
 import { WorkflowStepType } from '../../../../../../shared/models/workflow.schema';
 import { STEP_ICONS, StepTypeOption } from '../../../../workflow-meta';
@@ -28,6 +31,9 @@ import { STEP_ICONS, StepTypeOption } from '../../../../workflow-meta';
       lucideBell,
       lucideGitBranch,
       lucidePencil,
+      lucideRefreshCw,
+      lucideRepeat,
+      lucideTimer,
       lucidePlus,
       lucideServer,
     }),

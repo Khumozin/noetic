@@ -15,6 +15,8 @@ import { HlmButtonImports } from '@neotic/helm/button';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
 import { HlmSelectImports } from '@neotic/helm/select';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import {
   PageMetadata,
@@ -22,6 +24,7 @@ import {
   PageType,
   pageTypeSchema,
 } from '../../../../shared/models/page.schema';
+import { ApisService } from '../../../../shared/services/apis-service';
 import { PagesService } from '../../../../shared/services/pages-service';
 import { TablesService } from '../../../../shared/services/tables-service';
 
@@ -47,7 +50,9 @@ const EMPTY_PAGE: PageMetadata = {
     HlmFieldImports,
     HlmInputImports,
     HlmSelectImports,
+    NgIcon,
   ],
+  providers: [provideIcons({ lucidePlus, lucideTrash2 })],
   selector: 'app-page-detail',
   styles: ``,
   template: `
@@ -179,6 +184,85 @@ const EMPTY_PAGE: PageMetadata = {
               </hlm-select-content>
             </hlm-select>
           </div>
+        } @else {
+          <div
+            class="border-border flex flex-col gap-2 border-t p-3"
+            data-cy="page-data-sources">
+            <div class="flex items-center justify-between">
+              <span
+                class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                Data
+              </span>
+              <button
+                hlmBtn
+                type="button"
+                size="sm"
+                variant="outline"
+                data-cy="add-data-source"
+                (click)="_pagesService.addDataSource(page.id)">
+                <ng-icon hlm name="lucidePlus" aria-hidden="true" />
+                Add data
+              </button>
+            </div>
+            @for (source of page.dataSources; track source.id) {
+              <div class="bg-card flex flex-col gap-2 rounded-md border p-2">
+                <div class="flex items-center gap-2">
+                  <input
+                    hlmInput
+                    placeholder="Name, e.g. account"
+                    aria-label="Data name"
+                    class="min-w-0 flex-1 text-xs"
+                    [attr.data-cy]="'data-source-name-' + source.id"
+                    [value]="source.name"
+                    (input)="
+                      _pagesService.updateDataSource(page.id, source.id, {
+                        name: $any($event.target).value,
+                      })
+                    " />
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="icon"
+                    class="text-muted-foreground hover:text-destructive size-7 shrink-0"
+                    [attr.aria-label]="'Remove data ' + source.name"
+                    [attr.data-cy]="'remove-data-source-' + source.id"
+                    (click)="
+                      _pagesService.removeDataSource(page.id, source.id)
+                    ">
+                    <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
+                  </button>
+                </div>
+                <hlm-select
+                  [value]="source.endpointId ?? ''"
+                  [itemToString]="endpointLabel"
+                  (valueChange)="
+                    _pagesService.updateDataSource(page.id, source.id, {
+                      endpointId: $event || null,
+                    })
+                  ">
+                  <hlm-select-trigger
+                    [attr.data-cy]="'data-source-endpoint-' + source.id"
+                    aria-label="Data endpoint"
+                    class="w-full">
+                    <hlm-select-value placeholder="Pick an endpoint" />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    <hlm-select-item value="">None</hlm-select-item>
+                    @for (api of _apisService.apis(); track api.id) {
+                      <hlm-select-item [value]="api.id">
+                        {{ api.name }}
+                      </hlm-select-item>
+                    }
+                  </hlm-select-content>
+                </hlm-select>
+              </div>
+            } @empty {
+              <p class="text-muted-foreground text-xs">
+                Load an endpoint when this page opens, then show its values in
+                text as {{ '\${name.field}' }}.
+              </p>
+            }
+          </div>
         }
       } @else {
         <div
@@ -192,6 +276,12 @@ const EMPTY_PAGE: PageMetadata = {
 export default class PageDetail {
   protected readonly _pagesService = inject(PagesService);
   protected readonly _tablesService = inject(TablesService);
+  protected readonly _apisService = inject(ApisService);
+
+  protected readonly endpointLabel = (id: string) =>
+    id
+      ? (this._apisService.apis().find(a => a.id === id)?.name ?? 'None')
+      : 'None';
 
   protected readonly pageTypes = PAGE_TYPES;
 

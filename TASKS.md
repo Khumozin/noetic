@@ -81,7 +81,7 @@ visibility, but only the ones with a real firing point are wired up.
 active-page selection, including via a `navigate` step) fire, and
 `api-success`/`api-error` fire when a `call-api` step finishes (see Real API
 calls). `form-submit` does NOT — noetic pages have no Submit action — and stays
-modeled-but-inert; don't invent a submit affordance just to make it fire.
+modeled-but-inert until the Submit affordance in Data-driven apps (task 100) exists; don't invent one just to make it fire.
 
 - [x] 39. `workflow.schema.ts` — add `trigger: { type: WorkflowTriggerType, pageId: string | null }` to `Workflow` (default `{ type: 'manual', pageId: null }`); `workflowTriggerTypeSchema = z.enum(['manual', 'button-click', 'page-enter', 'form-submit', 'api-success', 'api-error'])`
 - [x] 40. Workflow settings UI — a Trigger section (type select + page picker shown only when type is `page-enter`)
@@ -202,6 +202,56 @@ affordance for `form-submit` (see Workflow triggers rules above); only
 - [x] 81. `ApiRuntimeService` (+ pure `buildApiRequest` in `utils/api-call.ts`) — real request (method, url, headers, auth, body), parsed response, surfaced errors; API detail UI gains auth section, body template editor, mock toggle
 - [x] 82. `call-api` step — `responseMapping` into workflow variables, `${var}` interpolation in url/body/toast text; fire `api-success`/`api-error` triggers (`endpointId` on `WorkflowTrigger`). Triggered runs seed `${apiStatus}`/`${apiError}`, never start further triggers (no loops); all runs go through `WorkflowRunner`; a failed call stops the workflow
 - [x] 83. Vitest + Cypress (`api-calls.cy.ts`) (auth header per scheme, mock vs real, response mapping, error branch)
+
+## Data-driven apps (build apps over real backends)
+
+Goal: noetic can build a working app over a multi-service backend such as the
+sibling `banking-services` repo (account service `:5001`, transaction service
+`:3001`, Kafka-driven so results arrive asynchronously). Before this section
+responses only reached workflows and toasts; pages could neither show live data
+nor collect input.
+Rules: stay dependency-free; no unbounded loops (every repeat has a cap); data
+fetched for pages is runtime-only (never persisted or exported); secrets stay
+out of exports (see Real API calls); `form-submit` is real here, with a
+Submit affordance (a Button's "Submit the form" setting). Environment values
+are lowest priority in a run, then the workflow's variables, the forms'
+values, then what the starter seeds (a clicked row, an API outcome).
+
+**Endpoint setup**
+
+- [x] 92. Import endpoints from a Postman collection (v2.x) or OpenAPI 3 file via an "Import endpoints" button on the APIs page (its own dialog, in the style of the app Import dialog; paste or upload; checked as you type; one undo step): method, url, headers, JSON body (as `requestBodyTemplate`); `{{var}}` becomes `${var}`; folders become a name prefix; mock mode on until the user turns real calls on; skips auth values and reports what was skipped. Pure parser in `shared/utils/import-endpoints.ts`, no new library. Collection variables (or an OpenAPI `servers` URL as `baseUrl`) become a new, active environment; auth secrets and credential header values are never imported (the headers stay as blank rows and the dialog lists what was skipped); "Send real requests" turns mocking off for the batch. OpenAPI bodies become templates with one `${property}` per field
+- [x] 93. Query parameters on endpoints — an editable key/value list (`queryParams`, lenient stored default `[]`), `${var}` interpolated and URL-encoded, merged with any `?...` already in the URL; shown in the API detail UI. A parameter whose value comes out empty is left out, so an unset optional filter is not sent as `?status=`
+- [x] 94. App environment variables — app-level `baseUrl`-style values (e.g. `account_service_url`) usable as `${name}` in endpoint URLs/headers; named environments (dev/staging) with a switcher, so one app targets several services and stages (an Environment panel on the APIs page). A URL's leading `${base}` is kept as written (it is the service address); every other placeholder in a URL is URL-encoded. Credential-looking names (`token`, `secret`, `password`, …) are blanked on export and counted in the export toast. Also added `${n:number}` / `${b:boolean}` / `${j:json}` in JSON bodies, so a typed value can be sent as a real number/boolean/JSON (a quoted `"${amount}"` is always text); an invalid value stops the call with a clear message
+- [x] 95. Vitest + Cypress (Postman/OpenAPI import incl. malformed files, query params encoding and merge, environment switch changes the request URL)
+
+**Showing live data**
+
+- [x] 96. Runtime data store — keep the latest response of each endpoint in a signal store (`ApiDataService`, not persisted, cleared on app switch); `table` pages gain `dataSourceType: 'api'` with `endpointId` + `rowsPath` (e.g. `data.items`), fetched on page enter, with loading, empty and error states and a Refresh button; columns can be generated from the first row's keys ("Generate columns from the response"). Cell keys may be dotted (`owner.name`); links, sorting and filters read them too. Fetching for display is quiet (no toasts, no `api-success` triggers); a failed refresh keeps the old rows and shows the error
+- [x] 97. Page data sources — a page declares endpoints to fetch on enter (`as` name); `heading`/`paragraph`/button text and field labels, hints and placeholders interpolate `${name.path}` in Preview and dialogs (the editor shows the template as written; field default values are not interpolated) (e.g. an account balance), with the same loading/error handling; mocked endpoints work offline for Preview
+- [x] 98. Vitest + Cypress (api-backed table renders, paginates and filters server data; loading/error/empty states; interpolated text updates after a refresh; mock mode)
+
+**Collecting input and acting on it**
+
+- [x] 99. Form field values as page variables — each input field gets a variable name (default from its label); a run reads them as `${fieldName}`, so a workflow (and its API body/URL) can use what the user typed. Text, textarea, select, checkbox, switch, radio, date (`yyyy-mm-dd`) and OTP fields write into an app-wide form state (runtime only, never saved or exported); a field's variable is its Field Name, else its label in camelCase. Values live until another app is opened (they are not cleared after a submit — see 108)
+- [x] 100. `form-submit` trigger made real — a Button gains an "On submit" mode that validates required fields first (shows errors, does not run on invalid), then fires `form-submit` workflows for that page with the field values as variables; errors show under the fields and clear as the field is edited; the trigger card gets a page picker for it
+- [x] 101. Row actions pass the row — a table row action runs its workflow with the row's values seeded as `${row.<column key>}` (e.g. `${row.id}` for "Complete transaction"), also for api-backed tables (nested values as `${row.owner.name}`)
+- [x] 102. Vitest + Cypress (field values in a request body, invalid form blocks submit, submit fires the trigger, row action uses the clicked row's id)
+
+**Workflow control for asynchronous backends**
+
+- [x] 103. New steps: `delay` (capped, e.g. max 30s), `refresh-data` (re-fetch one endpoint into the data store, so every table and page using it updates), and `repeat-until` (re-run its steps until a condition holds, with a required max attempts and a delay between tries — e.g. poll a transaction until `status` is `COMPLETED`). Workflow runs become cancellable (leaving the page or opening another app stops them, also mid-request; a run that navigates by itself stays alive). Hard limits: 30 s per wait, 50 tries; giving up shows a toast and stops the workflow. `repeat-until` keeps its steps in `thenSteps` and cannot nest
+- [x] 104. Vitest + Cypress (delay and repeat respect their caps, repeat stops when the condition holds, cancel on navigation, refresh updates a table)
+
+**Acceptance**
+
+- [x] 105. Sample "Banking console" app (`docs/examples/banking-console.noetic.json`, importable) built only with noetic features: accounts table (api-backed), create-account form, deposit/transfer forms, transactions table with Complete/Fail row actions, balance text, poll-until-completed after a transfer, failure toast on insufficient funds. Cypress e2e against `cy.intercept` stubs of the real routes (no backend needed). This is the bar for "noetic can build complex apps"; anything it can't express becomes a new task here (see 106–109). Run by `cypress/e2e/banking-console.cy.ts` (21 tests); request URLs must be absolute, so the test points the environment at `http://localhost:4200/...` stubs
+
+**Found while building 105**
+
+- [ ] 106. A page is a form or a table, never both, so the sample splits "create" and "list" across pages. Let a form page hold a table block (and a dialog-opening button on a table page) so a list and its create form can share a page
+- [ ] 107. `set-variable` does not fill `${...}` in its value, and variables end with the run, so a clicked row's id cannot be carried into a dialog's form. Interpolate `set-variable` values, and add a way for a run to write a form value (e.g. a `set-field` step)
+- [ ] 108. Form values stay after a successful submit. Add a `reset-form` step (or a Button "clear after submit" option) so a form can be filled in again
+- [ ] 109. A DOM-level spec for the select field binding (text, textarea, checkbox, switch, radio, date and OTP are covered; the select needs its overlay driven), and e2e coverage beyond text inputs
 
 ## Accessibility follow-ups (found while doing 73)
 

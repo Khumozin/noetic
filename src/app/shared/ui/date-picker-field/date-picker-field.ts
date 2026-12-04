@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { HlmDatePickerImports } from '@neotic/helm/date-picker';
 import { HlmLabelImports } from '@neotic/helm/label';
 import { FormField } from '../../models/field';
+import { fieldValue } from '../../utils/field-value';
 import {
   getLabelAlignmentClass,
   getValueForViewport,
@@ -29,7 +30,10 @@ import {
         </label>
       }
 
-      <hlm-date-picker [id]="field().id" class="w-full">
+      <hlm-date-picker
+        [id]="field().id"
+        class="w-full"
+        (dateChange)="onDate($any($event))">
         <hlm-date-picker-trigger class="w-full" [buttonId]="field().id">
           {{ field().placeholder }}
         </hlm-date-picker-trigger>
@@ -39,6 +43,20 @@ import {
 })
 export class DatePickerField {
   field = input.required<FormField>();
+
+  protected readonly state = fieldValue(this.field);
+
+  /** Stores the pick as `yyyy-mm-dd` (local date), or empty when cleared. */
+  protected onDate(date: Date | null): void {
+    if (!date) {
+      this.state.set('');
+      return;
+    }
+    const pad = (n: number) => String(n).padStart(2, '0');
+    this.state.set(
+      `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    );
+  }
 
   shouldShowLabel = computed(() =>
     getValueForViewport(this.field().showLabel, 'lg', true),
