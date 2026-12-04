@@ -17,7 +17,7 @@ export interface FieldTypeDefinition {
 }
 
 export type BuiltInFieldGroupType =
-  'typography' | 'input' | 'selection' | 'datetime' | 'button';
+  'typography' | 'input' | 'selection' | 'datetime' | 'button' | 'display';
 
 export type FieldGroupType = BuiltInFieldGroupType | (string & {});
 
@@ -48,7 +48,16 @@ export type BuiltInFieldType =
   | 'button'
   | 'submit'
   | 'reset'
-  | 'otp';
+  | 'otp'
+  | 'table'
+  | 'badge'
+  | 'separator'
+  | 'card'
+  | 'description-list'
+  | 'empty-state'
+  | 'icon'
+  | 'stat'
+  | 'endpoint';
 
 export type FieldType = BuiltInFieldType | (string & {});
 
@@ -173,6 +182,25 @@ export interface FormField {
   fieldName?: string;
   options?: OptionItem[];
 
+  /** Options from an API instead of the list above: the endpoint, where its list is, and what to show and store. */
+  optionsEndpointId?: string;
+  optionsPath?: string;
+  optionLabelPath?: string;
+  optionValuePath?: string;
+
+  /** Display blocks */
+  icon?: string;
+  badgeVariant?: string;
+  /** A table block: which table it shows. */
+  tableConfigId?: string;
+  /** An empty state's button label (it runs the field's On Click workflow). */
+  actionLabel?: string;
+  /** A figure block: how its number is written, and whether it counts up. */
+  numberFormat?: 'none' | 'currency' | 'number' | 'percent';
+  currency?: string;
+  locale?: string;
+  animate?: boolean;
+
   /** Label & Description */
   label: string;
   labelPosition?: LabelPosition | ResponsiveLabelPosition;
@@ -188,6 +216,8 @@ export interface FormField {
   content?: string;
   variant?: Variant;
   onClickWorkflowId?: string;
+  /** Checks the page's required fields, then starts its `form-submit` workflows. */
+  submitsForm?: boolean;
 
   /** Typography */
   typographyVariant?: TypographyVariant;

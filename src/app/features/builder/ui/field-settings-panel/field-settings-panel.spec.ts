@@ -3,10 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HlmAccordionImports } from '@neotic/helm/accordion';
 import { vi } from 'vitest';
+import { APP_ICON_OPTIONS } from '../../../../shared/models/app-icons';
 import {
   FieldGroupSettingsDefinition,
   FormField,
 } from '../../../../shared/models/field';
+import { ApisService } from '../../../../shared/services/apis-service';
+import { TablesService } from '../../../../shared/services/tables-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { FieldSettingsPanel, SettingChangeEvent } from './field-settings-panel';
 
@@ -215,6 +218,118 @@ describe('FieldSettingsPanel', () => {
         key: 'onClickWorkflowId',
         value: undefined,
       });
+    });
+  });
+
+  describe('pickers for endpoints, tables and icons', () => {
+    let pickerFixture: ComponentFixture<HostComponent>;
+    let pickerEl: HTMLElement;
+    let pickerPanel: FieldSettingsPanel;
+
+    function group(
+      type: 'endpoint' | 'table' | 'icon',
+      key: string,
+    ): FieldGroupSettingsDefinition {
+      return {
+        label: 'Data',
+        key: 'input',
+        settings: [{ type, key, label: key }],
+      };
+    }
+    async function open(g: FieldGroupSettingsDefinition) {
+      pickerFixture = TestBed.createComponent(HostComponent);
+      pickerFixture.componentInstance.group = g;
+      pickerEl = pickerFixture.nativeElement;
+      pickerPanel = pickerFixture.debugElement.query(
+        By.directive(FieldSettingsPanel),
+      ).componentInstance;
+      await pickerFixture.whenStable();
+    }
+    const items = async (id: string) => {
+      pickerEl.querySelector<HTMLElement>(`#setting-${id}`)!.click();
+      await pickerFixture.whenStable();
+      return Array.from(document.querySelectorAll('hlm-select-item')).map(i =>
+        i.textContent?.trim(),
+      );
+    };
+    async function pick(id: string, label: string) {
+      // the list may already be open from looking at it
+      if (!document.querySelector('hlm-select-item')) {
+        pickerEl.querySelector<HTMLElement>(`#setting-${id}`)!.click();
+        await pickerFixture.whenStable();
+      }
+      Array.from(document.querySelectorAll<HTMLElement>('hlm-select-item'))
+        .find(i => i.textContent?.trim() === label)!
+        .click();
+      await pickerFixture.whenStable();
+    }
+
+    it('should list the app’s endpoints and emit the chosen id', async () => {
+      const apiId = TestBed.inject(ApisService).addApi({ name: 'Accounts' });
+      await open(group('endpoint', 'optionsEndpointId'));
+      const emitted = vi.fn<(event: SettingChangeEvent) => void>();
+      pickerPanel.settingChange.subscribe(emitted);
+
+      expect(await items('optionsEndpointId')).toEqual(['None', 'Accounts']);
+      await pick('optionsEndpointId', 'Accounts');
+
+      expect(emitted).toHaveBeenCalledWith({
+        key: 'optionsEndpointId',
+        value: apiId,
+      });
+    });
+
+    it('should list the app’s tables and emit the chosen id', async () => {
+      const tableId = TestBed.inject(TablesService).addTable({
+        name: 'People',
+      });
+      await open(group('table', 'tableConfigId'));
+      const emitted = vi.fn<(event: SettingChangeEvent) => void>();
+      pickerPanel.settingChange.subscribe(emitted);
+
+      expect(await items('tableConfigId')).toEqual(['None', 'People']);
+      await pick('tableConfigId', 'People');
+
+      expect(emitted).toHaveBeenCalledWith({
+        key: 'tableConfigId',
+        value: tableId,
+      });
+    });
+
+    it('should list every app icon by name', async () => {
+      await open(group('icon', 'icon'));
+
+      const labels = await items('icon');
+
+      expect(labels).toEqual(['None', ...APP_ICON_OPTIONS.map(i => i.label)]);
+    });
+
+    it('should emit the icon’s name when one is chosen', async () => {
+      await open(group('icon', 'icon'));
+      const emitted = vi.fn<(event: SettingChangeEvent) => void>();
+      pickerPanel.settingChange.subscribe(emitted);
+
+      await pick('icon', 'Star');
+
+      expect(emitted).toHaveBeenCalledWith({
+        key: 'icon',
+        value: 'lucideStar',
+      });
+    });
+
+    it('should emit undefined when switching back to None', async () => {
+      await open(group('icon', 'icon'));
+      pickerFixture.componentInstance.field = {
+        ...pickerFixture.componentInstance.field,
+        icon: 'lucideStar',
+      };
+      await pickerFixture.whenStable();
+      const emitted = vi.fn<(event: SettingChangeEvent) => void>();
+      pickerPanel.settingChange.subscribe(emitted);
+
+      await pick('icon', 'None');
+
+      expect(emitted).toHaveBeenCalledWith({ key: 'icon', value: undefined });
     });
   });
 });

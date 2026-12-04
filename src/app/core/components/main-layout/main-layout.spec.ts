@@ -59,15 +59,13 @@ describe('MainLayout', () => {
     expect(trigger).not.toBeNull();
   });
 
-  it('renders a Preview action', () => {
+  it('renders a Run action', () => {
     const buttons: HTMLButtonElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('button'),
     );
-    const preview = buttons.find(button =>
-      button.textContent?.includes('Preview'),
-    );
+    const run = buttons.find(button => button.textContent?.includes('Run'));
 
-    expect(preview).toBeTruthy();
+    expect(run).toBeTruthy();
   });
 
   describe('export and import', () => {
@@ -109,16 +107,89 @@ describe('MainLayout', () => {
       }
     });
 
-    it('orders the actions Preview, Export, Import', () => {
+    it('orders the actions Run, Export, Export for runtime, Import', () => {
       const labels = Array.from<HTMLButtonElement>(
         fixture.nativeElement.querySelectorAll('header button'),
       ).map(b => b.getAttribute('aria-label') ?? b.textContent?.trim());
 
-      expect(labels.slice(-4, -1)).toEqual([
-        'Preview',
+      expect(labels.slice(-5, -1)).toEqual([
+        'Run',
         'Export app',
+        'Export for runtime',
         'Import app',
       ]);
+    });
+
+    describe('for the runtime', () => {
+      let downloadForRuntime: ReturnType<
+        typeof vi.fn<(app: AngularApp) => void>
+      >;
+
+      beforeEach(() => {
+        downloadForRuntime = vi.fn<(app: AngularApp) => void>();
+        vi.spyOn(
+          TestBed.inject(AppExportService),
+          'downloadForRuntime',
+        ).mockImplementation(downloadForRuntime);
+      });
+
+      it('renders Export for runtime as an icon button with an accessible name', () => {
+        expect(button('export-runtime').getAttribute('aria-label')).toBe(
+          'Export for runtime',
+        );
+        expect(button('export-runtime').textContent?.trim()).toBe('');
+      });
+
+      it('downloads the app and its config straight away', () => {
+        button('export-runtime').click();
+
+        expect(downloadForRuntime).toHaveBeenCalledOnce();
+        expect(downloadForRuntime.mock.calls[0][0].id).toBe(
+          TestBed.inject(AppService).activeApp().id,
+        );
+      });
+
+      it('confirms with a toast', () => {
+        const success = vi.spyOn(toast, 'success');
+
+        button('export-runtime').click();
+
+        expect(success).toHaveBeenCalledWith(
+          'Exported for the runtime',
+          expect.objectContaining({
+            description: expect.stringContaining('config.json'),
+          }),
+        );
+      });
+
+      it('says how many credentials to fill in', () => {
+        const apis = TestBed.inject(ApisService);
+        apis.addApi({ name: 'Secure', authScheme: 'bearer' });
+        apis.addApi({ name: 'Keyed', authScheme: 'api-key' });
+        const success = vi.spyOn(toast, 'success');
+
+        button('export-runtime').click();
+
+        expect(success).toHaveBeenCalledWith(
+          'Exported for the runtime',
+          expect.objectContaining({
+            description: 'Fill in 2 credentials in config.json.',
+          }),
+        );
+      });
+    });
+
+    describe('Run', () => {
+      it('opens the app, running, in a new tab', () => {
+        const opened = vi.fn();
+        const win = fixture.nativeElement.ownerDocument.defaultView!;
+        vi.spyOn(win, 'open').mockImplementation(opened);
+        TestBed.inject(AppService).updateActiveAppMetadata({ slug: 'bank' });
+
+        button('run-app').click();
+
+        expect(opened).toHaveBeenCalledWith('/run/bank', '_blank', 'noopener');
+      });
     });
 
     it('downloads the active app straight away, with no dialog', () => {
@@ -258,16 +329,17 @@ describe('MainLayout', () => {
         );
       });
 
-      it('sits before Preview, Export and Import', () => {
+      it('sits before Run, Export and Import', () => {
         const labels = Array.from<HTMLButtonElement>(
           fixture.nativeElement.querySelectorAll('header button'),
         ).map(b => b.getAttribute('aria-label') ?? b.textContent?.trim());
 
-        expect(labels.slice(-6, -1)).toEqual([
+        expect(labels.slice(-7, -1)).toEqual([
           'Undo',
           'Redo',
-          'Preview',
+          'Run',
           'Export app',
+          'Export for runtime',
           'Import app',
         ]);
       });

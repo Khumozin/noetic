@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { ApiEndpoint, storedApiEndpointSchema } from './api.schema';
 import { AppDialog, storedDialogSchema } from './dialog.schema';
+import {
+  AppEnvironment,
+  storedAppEnvironmentSchema,
+} from './environment.schema';
 import { storedToastConfigSchema, ToastConfig } from './notification.schema';
 import { AppPage, storedPageSchema } from './page.schema';
 import { AppRoute, storedAppRouteSchema } from './route.schema';
@@ -54,6 +58,8 @@ export interface AngularApp {
   dialogs: AppDialog[];
   apis: ApiEndpoint[];
   routes: AppRoute[];
+  environments: AppEnvironment[];
+  activeEnvironmentId: string | null;
 }
 
 /**
@@ -79,6 +85,8 @@ export const storedAppSchema = z.object({
   dialogs: z.array(storedDialogSchema).default([]),
   apis: z.array(storedApiEndpointSchema).default([]),
   routes: z.array(storedAppRouteSchema).default([]),
+  environments: z.array(storedAppEnvironmentSchema).default([]),
+  activeEnvironmentId: z.string().nullable().default(null),
 });
 
 export const storedAppsSchema = z.array(storedAppSchema).min(1);

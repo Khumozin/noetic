@@ -85,6 +85,7 @@ describe('ApisService', () => {
         authValue: '',
         apiKeyHeader: 'X-API-Key',
         requestBodyTemplate: '',
+        queryParams: [],
       });
     });
 
@@ -167,6 +168,102 @@ describe('ApisService', () => {
       service.removeHeader(id, first.id);
 
       expect(service.apis()[0].headers).toEqual([second]);
+    });
+  });
+
+  describe('query parameters', () => {
+    let id: string;
+    beforeEach(() => {
+      id = service.addApi({ name: 'A' });
+    });
+    const params = () => service.apis()[0].queryParams;
+
+    it('should start with none', () => {
+      expect(params()).toEqual([]);
+    });
+
+    it('should add an empty one', () => {
+      service.addQueryParam(id);
+
+      expect(params()).toEqual([
+        { id: expect.any(String), key: '', value: '' },
+      ]);
+    });
+
+    it('should edit one without touching the others', () => {
+      service.addQueryParam(id);
+      service.addQueryParam(id);
+      const [first, second] = params();
+
+      service.updateQueryParam(id, second.id, { key: 'status', value: 'DONE' });
+
+      expect(params()[0]).toEqual(first);
+      expect(params()[1]).toMatchObject({ key: 'status', value: 'DONE' });
+    });
+
+    it('should remove one', () => {
+      service.addQueryParam(id);
+      service.removeQueryParam(id, params()[0].id);
+
+      expect(params()).toEqual([]);
+    });
+
+    it('should only change the endpoint it was given', () => {
+      const other = service.addApi({ name: 'B' });
+
+      service.addQueryParam(id);
+
+      expect(service.apis().find(a => a.id === other)?.queryParams).toEqual([]);
+    });
+  });
+
+  describe('addMany', () => {
+    const endpoint = (name: string) => ({
+      name,
+      method: 'GET' as const,
+      url: '',
+      description: '',
+      headers: [],
+      mockResponseJson: '',
+      useMock: true,
+      authScheme: 'none' as const,
+      authValue: '',
+      apiKeyHeader: 'X-API-Key',
+      requestBodyTemplate: '',
+      queryParams: [],
+    });
+
+    it('should add every endpoint and return their ids in order', () => {
+      const ids = service.addMany([endpoint('A'), endpoint('B')]);
+
+      expect(service.apis().map(a => a.id)).toEqual(ids);
+      expect(service.apis().map(a => a.name)).toEqual(['A', 'B']);
+    });
+
+    it('should give each a different id', () => {
+      const [a, b] = service.addMany([endpoint('A'), endpoint('B')]);
+
+      expect(a).not.toBe(b);
+    });
+
+    it('should keep the endpoints already there', () => {
+      service.addApi({ name: 'Existing' });
+
+      service.addMany([endpoint('New')]);
+
+      expect(service.apis().map(a => a.name)).toEqual(['Existing', 'New']);
+    });
+
+    it('should be one undo step', () => {
+      service.addMany([endpoint('A'), endpoint('B')]);
+
+      TestBed.inject(AppService).undo();
+
+      expect(service.apis()).toEqual([]);
+    });
+
+    it('should do nothing for an empty list', () => {
+      expect(service.addMany([])).toEqual([]);
     });
   });
 });

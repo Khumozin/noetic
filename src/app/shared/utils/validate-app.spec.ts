@@ -305,4 +305,190 @@ describe('validateApp', () => {
 
     expect(JSON.stringify(apps.activeApp())).toBe(before);
   });
+
+  describe('data-driven references', () => {
+    it('should report an api table whose endpoint was deleted', () => {
+      const endpoint = apis.addApi({ name: 'List' });
+      tables.addTable({
+        name: 'Accounts',
+        dataSourceType: 'api',
+        endpointId: endpoint,
+      });
+      apis.deleteApi(endpoint);
+
+      expect(messages()).toEqual([
+        'Table "Accounts" points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should accept an api table on an existing endpoint', () => {
+      const endpoint = apis.addApi({ name: 'List' });
+      tables.addTable({
+        name: 'Accounts',
+        dataSourceType: 'api',
+        endpointId: endpoint,
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should not treat an api table with no endpoint as dangling', () => {
+      tables.addTable({ name: 'Accounts', dataSourceType: 'api' });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should ignore a stale endpoint on a table that is not api-backed', () => {
+      tables.addTable({
+        name: 'T',
+        dataSourceType: 'static',
+        endpointId: 'stale',
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should report a page data source whose endpoint was deleted', () => {
+      const page = pages.addPage({ name: 'Account' });
+      const endpoint = apis.addApi({ name: 'Get' });
+      const source = pages.addDataSource(page);
+      pages.updateDataSource(page, source, {
+        name: 'acct',
+        endpointId: endpoint,
+      });
+      apis.deleteApi(endpoint);
+
+      expect(messages()).toEqual([
+        'Data "acct" of page "Account" points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should report a form-submit trigger on a deleted page', () => {
+      const wf = workflows.addWorkflow({ name: 'Flow' });
+      const page = pages.addPage({ name: 'P' });
+      workflows.updateWorkflow(wf, {
+        trigger: { type: 'form-submit', pageId: page, endpointId: null },
+      });
+      pages.deletePage(page);
+
+      expect(messages()).toEqual([
+        'The trigger of workflow "Flow" points to a page that no longer exists.',
+      ]);
+    });
+
+    it('should report a refresh-data step on a deleted endpoint', () => {
+      const wf = workflows.addWorkflow({ name: 'Flow' });
+      workflows.updateStepById(wf, workflows.addStep(wf, 'refresh-data'), {
+        endpointId: 'gone',
+      });
+
+      expect(messages()).toEqual([
+        'Workflow "Flow", step 1 points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should report a missing target inside a repeat-until', () => {
+      const wf = workflows.addWorkflow({ name: 'Flow' });
+      const repeat = workflows.addStep(wf, 'repeat-until');
+      const inner = workflows.addBranchStep(
+        wf,
+        repeat,
+        'thenSteps',
+        'call-api',
+      );
+      workflows.updateStepById(wf, inner, { endpointId: 'gone' });
+
+      expect(messages()).toEqual([
+        'Workflow "Flow", step 1 (repeat), step 1 points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should not treat unset refresh-data or delay steps as dangling', () => {
+      const wf = workflows.addWorkflow({ name: 'Flow' });
+      workflows.addStep(wf, 'refresh-data');
+      workflows.addStep(wf, 'delay');
+
+      expect(issues()).toEqual([]);
+    });
+  });
+
+  describe('blocks and buttons added for apps that run on their own', () => {
+    const putField = (field: Record<string, unknown>) => {
+      const page = pages.addPage({
+        name: 'P',
+        rows: [
+          {
+            id: 'r',
+            fields: [
+              { id: 'f', type: 'text', label: 'L', required: false, ...field },
+            ],
+          },
+        ],
+      });
+      return page;
+    };
+
+    it('should report a table block whose table was deleted', () => {
+      const table = tables.addTable({ name: 'T' });
+      putField({ type: 'table', tableConfigId: table });
+      tables.deleteTable(table);
+
+      expect(messages()).toEqual([
+        'Table block on page "P" points to a table that no longer exists.',
+      ]);
+    });
+
+    it('should accept a table block on an existing table', () => {
+      putField({
+        type: 'table',
+        tableConfigId: tables.addTable({ name: 'T' }),
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should report select options from an endpoint that was deleted', () => {
+      const endpoint = apis.addApi({ name: 'A' });
+      putField({ type: 'select', optionsEndpointId: endpoint });
+      apis.deleteApi(endpoint);
+
+      expect(messages()).toEqual([
+        'Options of "L" on page "P" points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should report an empty state whose workflow was deleted', () => {
+      const wf = workflows.addWorkflow({ name: 'W' });
+      putField({ type: 'empty-state', onClickWorkflowId: wf });
+      workflows.deleteWorkflow(wf);
+
+      expect(messages()).toEqual([
+        'Empty state "L" on page "P" points to a workflow that no longer exists.',
+      ]);
+    });
+
+    it('should report a toolbar button whose workflow was deleted', () => {
+      const wf = workflows.addWorkflow({ name: 'W' });
+      const table = tables.addTable({ name: 'T' });
+      tables.addToolbarAction(table);
+      tables.updateToolbarAction(
+        table,
+        tables.tables()[0].toolbarActions![0].id,
+        { label: 'Add', workflowId: wf },
+      );
+      workflows.deleteWorkflow(wf);
+
+      expect(messages()).toEqual([
+        'Button "Add" above table "T" points to a workflow that no longer exists.',
+      ]);
+    });
+
+    it('should not treat unset references as dangling', () => {
+      putField({ type: 'table' });
+      putField({ type: 'select' });
+      tables.addToolbarAction(tables.addTable({ name: 'T' }));
+
+      expect(issues()).toEqual([]);
+    });
+  });
 });

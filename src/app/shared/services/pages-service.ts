@@ -1,7 +1,7 @@
 import { computed, inject, Service, signal } from '@angular/core';
 import { FieldType, FormField } from '../models/field';
 import { FormRow } from '../models/form';
-import { AppPage } from '../models/page.schema';
+import { AppPage, PageDataSource } from '../models/page.schema';
 import { ViewportSize } from '../utils/responsive-helpers';
 import { startViewTransition } from '../utils/view-transition';
 import { AppService } from './app-service';
@@ -58,6 +58,7 @@ export class PagesService {
       title: '',
       rows: [{ id: crypto.randomUUID(), fields: [] }],
       tableConfigId: null,
+      dataSources: [],
       ...page,
       id,
     } satisfies AppPage;
@@ -72,6 +73,45 @@ export class PagesService {
     this._appService.updateActiveApp(app => ({
       ...app,
       pages: app.pages.map(p => (p.id === pageId ? { ...p, ...data } : p)),
+    }));
+  }
+
+  /** Adds a data source (an endpoint loaded when the page opens) to a page. */
+  addDataSource(pageId: string): string {
+    const source: PageDataSource = {
+      id: crypto.randomUUID(),
+      name: '',
+      endpointId: null,
+    };
+    this._mapDataSources(pageId, sources => [...sources, source]);
+    return source.id;
+  }
+
+  updateDataSource(
+    pageId: string,
+    sourceId: string,
+    data: Partial<Omit<PageDataSource, 'id'>>,
+  ): void {
+    this._mapDataSources(pageId, sources =>
+      sources.map(s => (s.id === sourceId ? { ...s, ...data } : s)),
+    );
+  }
+
+  removeDataSource(pageId: string, sourceId: string): void {
+    this._mapDataSources(pageId, sources =>
+      sources.filter(s => s.id !== sourceId),
+    );
+  }
+
+  private _mapDataSources(
+    pageId: string,
+    fn: (sources: PageDataSource[]) => PageDataSource[],
+  ): void {
+    this._appService.updateActiveApp(app => ({
+      ...app,
+      pages: app.pages.map(p =>
+        p.id === pageId ? { ...p, dataSources: fn(p.dataSources) } : p,
+      ),
     }));
   }
 

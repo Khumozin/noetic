@@ -208,6 +208,71 @@ describe('DialogDetail', () => {
     });
   });
 
+  describe('workflow action options', () => {
+    let dialogId: string;
+    let actionId: string;
+
+    beforeEach(async () => {
+      dialogId = service.addDialog({ name: 'Add account' });
+      service.selectDialog(dialogId);
+      service.addAction(dialogId);
+      actionId = service.dialogs()[0].actions[0].id;
+      await fixture.whenStable();
+    });
+    const action = () => service.dialogs()[0].actions[0];
+    const cy = (name: string) =>
+      el.querySelector<HTMLElement>(`[data-cy="${name}"]`);
+    const box = (name: string) =>
+      cy(name)!.querySelector<HTMLElement>('input, button') ?? cy(name)!;
+
+    it('should not offer them for a Close action', () => {
+      expect(cy(`action-submits-${actionId}`)).toBeNull();
+      expect(cy(`action-closes-${actionId}`)).toBeNull();
+    });
+
+    describe('for a workflow action', () => {
+      beforeEach(async () => {
+        const wf = workflows.addWorkflow({ name: 'Create' });
+        service.updateAction(dialogId, actionId, { action: wf });
+        await fixture.whenStable();
+      });
+
+      it('should offer both, off by default', () => {
+        expect(cy(`action-submits-${actionId}`)).not.toBeNull();
+        expect(cy(`action-closes-${actionId}`)).not.toBeNull();
+        expect(action().submitsForm).toBeUndefined();
+      });
+
+      it('should switch “Check the form first” on and off', async () => {
+        box(`action-submits-${actionId}`).click();
+        await fixture.whenStable();
+        expect(action().submitsForm).toBe(true);
+
+        box(`action-submits-${actionId}`).click();
+        await fixture.whenStable();
+        expect(action().submitsForm).toBe(false);
+      });
+
+      it('should switch “Close when it worked” on', async () => {
+        box(`action-closes-${actionId}`).click();
+        await fixture.whenStable();
+
+        expect(action().closeWhenDone).toBe(true);
+      });
+
+      it('should label both for assistive technology', () => {
+        expect(
+          el.querySelector(`label[for="dialog-action-submits-${actionId}"]`)!
+            .textContent,
+        ).toContain('Check the form first');
+        expect(
+          el.querySelector(`label[for="dialog-action-closes-${actionId}"]`)!
+            .textContent,
+        ).toContain('Close when it worked');
+      });
+    });
+  });
+
   describe('action selects', () => {
     it('should be labelled for assistive tech, since the rows have no visible label', async () => {
       const dialogId = service.addDialog({ name: 'Confirm' });

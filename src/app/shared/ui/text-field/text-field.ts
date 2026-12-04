@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
 import { FormField } from '../../models/field';
+import { fieldValue } from '../../utils/field-value';
 import {
   getLabelAlignmentClass,
   getValueForViewport,
@@ -30,7 +31,9 @@ import {
         [type]="field().inputType || 'text'"
         [id]="field().id"
         [placeholder]="field().placeholder || ''"
-        [class.mb-0]="labelPosition() !== 'top'" />
+        [class.mb-0]="labelPosition() !== 'top'"
+        [value]="state.value()"
+        (input)="state.set($any($event.target).value)" />
 
       @if (field().hint) {
         <p hlmFieldDescription>{{ field().hint }}</p>
@@ -40,6 +43,8 @@ import {
 })
 export class TextField {
   field = input.required<FormField>();
+
+  protected readonly state = fieldValue(this.field);
 
   shouldShowLabel = computed(() =>
     getValueForViewport(this.field().showLabel, 'lg', true),

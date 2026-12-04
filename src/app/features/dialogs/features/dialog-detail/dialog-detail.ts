@@ -12,9 +12,11 @@ import {
   validateStandardSchema,
 } from '@angular/forms/signals';
 import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmCheckboxImports } from '@neotic/helm/checkbox';
 import { HlmDialogService } from '@neotic/helm/dialog';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
+import { HlmLabelImports } from '@neotic/helm/label';
 import { HlmSelectImports } from '@neotic/helm/select';
 import { HlmTextareaImports } from '@neotic/helm/textarea';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -27,6 +29,7 @@ import {
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import {
+  dialogActionKind,
   DialogActionVariant,
   dialogActionVariantSchema,
   DialogMetadata,
@@ -71,8 +74,10 @@ const EMPTY_DIALOG: DialogMetadata = {
   imports: [
     FormField,
     HlmButtonImports,
+    HlmCheckboxImports,
     HlmFieldImports,
     HlmInputImports,
+    HlmLabelImports,
     HlmSelectImports,
     HlmTextareaImports,
     NgIcon,
@@ -344,6 +349,44 @@ const EMPTY_DIALOG: DialogMetadata = {
                   (click)="_dialogsService.removeAction(dialog.id, action.id)">
                   <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
                 </button>
+                @if (isWorkflowAction(action.action)) {
+                  <div class="flex w-full flex-wrap gap-x-4 gap-y-1 ps-1">
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox
+                        [inputId]="'dialog-action-submits-' + action.id"
+                        [attr.data-cy]="'action-submits-' + action.id"
+                        [checked]="action.submitsForm ?? false"
+                        (checkedChange)="
+                          _dialogsService.updateAction(dialog.id, action.id, {
+                            submitsForm: $event,
+                          })
+                        " />
+                      <label
+                        hlmLabel
+                        class="text-xs"
+                        [for]="'dialog-action-submits-' + action.id">
+                        Check the form first
+                      </label>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox
+                        [inputId]="'dialog-action-closes-' + action.id"
+                        [attr.data-cy]="'action-closes-' + action.id"
+                        [checked]="action.closeWhenDone ?? false"
+                        (checkedChange)="
+                          _dialogsService.updateAction(dialog.id, action.id, {
+                            closeWhenDone: $event,
+                          })
+                        " />
+                      <label
+                        hlmLabel
+                        class="text-xs"
+                        [for]="'dialog-action-closes-' + action.id">
+                        Close when it worked
+                      </label>
+                    </div>
+                  </div>
+                }
               </div>
             }
           </div>
@@ -376,6 +419,8 @@ export default class DialogDetail {
 
   protected readonly sizes = SIZES;
   protected readonly actionVariants = ACTION_VARIANTS;
+  protected readonly isWorkflowAction = (action: string) =>
+    dialogActionKind(action) === 'workflow';
   protected readonly builtInActionTypes = BUILT_IN_ACTION_TYPES;
 
   // last saved name/title/description/size for the selected dialog

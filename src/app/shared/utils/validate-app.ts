@@ -56,12 +56,26 @@ export function validateApp(app: AngularApp): AppIssue[] {
 
   for (const page of app.pages) {
     check('table', page.tableConfigId, `Page "${page.name}"`);
+    for (const source of page.dataSources) {
+      check(
+        'api',
+        source.endpointId,
+        `Data "${source.name}" of page "${page.name}"`,
+      );
+    }
     for (const row of page.rows) {
       for (const field of row.fields) {
+        const where = `${field.type === 'empty-state' ? 'Empty state' : 'Button'} "${field.label}" on page "${page.name}"`;
+        check('workflow', field.onClickWorkflowId, where);
         check(
-          'workflow',
-          field.onClickWorkflowId,
-          `Button "${field.label}" on page "${page.name}"`,
+          'table',
+          field.tableConfigId,
+          `Table block on page "${page.name}"`,
+        );
+        check(
+          'api',
+          field.optionsEndpointId,
+          `Options of "${field.label}" on page "${page.name}"`,
         );
       }
     }
@@ -80,6 +94,16 @@ export function validateApp(app: AngularApp): AppIssue[] {
   }
 
   for (const table of app.tables) {
+    if (table.dataSourceType === 'api') {
+      check('api', table.endpointId, `Table "${table.name}"`);
+    }
+    for (const action of table.toolbarActions ?? []) {
+      check(
+        'workflow',
+        action.workflowId,
+        `Button "${action.label}" above table "${table.name}"`,
+      );
+    }
     for (const action of table.rowActions) {
       check(
         'workflow',
@@ -91,7 +115,10 @@ export function validateApp(app: AngularApp): AppIssue[] {
 
   for (const workflow of app.workflows) {
     const where = `The trigger of workflow "${workflow.name}"`;
-    if (workflow.trigger.type === 'page-enter') {
+    if (
+      workflow.trigger.type === 'page-enter' ||
+      workflow.trigger.type === 'form-submit'
+    ) {
       check('page', workflow.trigger.pageId, where);
     } else if (
       workflow.trigger.type === 'api-success' ||
@@ -135,6 +162,17 @@ function checkSteps(
         break;
       case 'navigate':
         check('page', step.pageId, where);
+        break;
+      case 'refresh-data':
+        check('api', step.endpointId, where);
+        break;
+      case 'repeat-until':
+        checkSteps(
+          step.thenSteps,
+          workflowLabel,
+          check,
+          `${parentLabel}step ${index + 1} (repeat), `,
+        );
         break;
       case 'conditional':
         checkSteps(

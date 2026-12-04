@@ -1,4 +1,10 @@
-import { computed, inject, Service } from '@angular/core';
+import {
+  computed,
+  inject,
+  InjectionToken,
+  Service,
+  signal,
+} from '@angular/core';
 import {
   AngularApp,
   ApplicationMetadata,
@@ -28,6 +34,7 @@ function createHomePage(id: string): AppPage {
     title: '',
     rows: [{ id: crypto.randomUUID(), fields: [] }],
     tableConfigId: null,
+    dataSources: [],
   } satisfies AppPage;
 }
 
@@ -51,8 +58,19 @@ function createDefaultApp(name = 'My Apps'): AngularApp {
     dialogs: [],
     apis: [],
     routes: [],
+    environments: [],
+    activeEnvironmentId: null,
   } satisfies AngularApp;
 }
+
+/**
+ * Whether apps are saved to browser storage. A standalone runtime turns it off:
+ * it only shows one app it was given, and must not write to the host's storage.
+ */
+export const APP_PERSISTENCE = new InjectionToken<boolean>('APP_PERSISTENCE', {
+  providedIn: 'root',
+  factory: () => true,
+});
 
 const APPS_STORAGE_KEY = 'noetic-apps';
 const ACTIVE_APP_ID_STORAGE_KEY = 'noetic-app-active-id';
@@ -61,32 +79,43 @@ const ACTIVE_APP_ID_STORAGE_KEY = 'noetic-app-active-id';
 export class AppService {
   private readonly _history = inject(HistoryService);
 
-  private readonly _apps = persistedSignal<AngularApp[]>(APPS_STORAGE_KEY, {
-    fallback: () => [createDefaultApp()],
-    // null (invalid shape) fails isValid, so the default app is used instead
-    deserialize: raw => {
-      const result = storedAppsSchema.safeParse(JSON.parse(raw));
-      return result.success ? result.data : null;
-    },
-    isValid: (v): v is AngularApp[] => Array.isArray(v),
-  });
+  private readonly _persist = inject(APP_PERSISTENCE);
+
+  private readonly _apps = this._persist
+    ? persistedSignal<AngularApp[]>(APPS_STORAGE_KEY, {
+        fallback: () => [createDefaultApp()],
+        // null (invalid shape) fails isValid, so the default app is used instead
+        deserialize: raw => {
+          const result = storedAppsSchema.safeParse(JSON.parse(raw));
+          return result.success ? result.data : null;
+        },
+        isValid: (v): v is AngularApp[] => Array.isArray(v),
+      })
+    : signal<AngularApp[]>([createDefaultApp()]);
 
   // stored as a plain string (not JSON) for backwards compatibility
-  private readonly _activeAppId = persistedSignal<string>(
-    ACTIVE_APP_ID_STORAGE_KEY,
-    {
-      fallback: () => '',
-      isValid: (v): v is string => typeof v === 'string',
-      serialize: id => id,
-      deserialize: raw => raw,
-    },
-  );
+  private readonly _activeAppId = this._persist
+    ? persistedSignal<string>(ACTIVE_APP_ID_STORAGE_KEY, {
+        fallback: () => '',
+        isValid: (v): v is string => typeof v === 'string',
+        serialize: id => id,
+        deserialize: raw => raw,
+      })
+    : signal('');
+
+  /** An app being run (not edited): shown in place of the stored one, never saved. */
+  private readonly _running = signal<AngularApp | null>(null);
 
   readonly apps = computed(() => this._apps());
 
+  /** True while an app is being run: nothing can be edited. */
+  readonly isRunning = computed(() => this._running() !== null);
+
   readonly activeApp = computed<AngularApp>(
     () =>
-      this._apps().find(a => a.id === this._activeAppId()) ?? this._apps()?.[0],
+      this._running() ??
+      this._apps().find(a => a.id === this._activeAppId()) ??
+      this._apps()?.[0],
   );
 
   constructor() {
@@ -149,7 +178,16 @@ export class AppService {
     }));
   }
 
+  /**
+   * Shows `app` as the active app, read-only and without saving it, until
+   * `runWith(null)`. Used by the runtime; edits are ignored meanwhile.
+   */
+  runWith(app: AngularApp | null): void {
+    this._running.set(app);
+  }
+
   updateActiveApp(fn: (app: AngularApp) => AngularApp): void {
+    if (this._running()) return; // a running app is read-only
     const before = this.activeApp();
     const after = fn(before);
     this._history.record(before, after);
@@ -158,12 +196,14 @@ export class AppService {
 
   /** Reverts the last change to the active app. */
   undo(): void {
+    if (this._running()) return;
     const snapshot = this._history.undo(this.activeApp());
     if (snapshot) this._restore(snapshot);
   }
 
   /** Re-applies the change that was last undone. */
   redo(): void {
+    if (this._running()) return;
     const snapshot = this._history.redo(this.activeApp());
     if (snapshot) this._restore(snapshot);
   }

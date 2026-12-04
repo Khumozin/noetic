@@ -168,6 +168,9 @@ describe('storedAppsSchema', () => {
             variableName: null,
             variableValue: null,
             responseMapping: [],
+            delayMs: null,
+            maxAttempts: null,
+            passContext: false,
           },
           {
             id: 's2',
@@ -182,6 +185,9 @@ describe('storedAppsSchema', () => {
             variableName: null,
             variableValue: null,
             responseMapping: [],
+            delayMs: null,
+            maxAttempts: null,
+            passContext: false,
           },
           {
             id: 's3',
@@ -196,6 +202,9 @@ describe('storedAppsSchema', () => {
             variableName: null,
             variableValue: null,
             responseMapping: [],
+            delayMs: null,
+            maxAttempts: null,
+            passContext: false,
           },
         ],
       },
@@ -287,6 +296,8 @@ describe('storedAppsSchema', () => {
         name: 'Users',
         dataSourceType: 'fake',
         staticData: [],
+        endpointId: null,
+        rowsPath: '',
         columns: [
           {
             id: 'c1',
@@ -421,6 +432,7 @@ describe('storedAppsSchema', () => {
         authValue: '',
         apiKeyHeader: 'X-API-Key',
         requestBodyTemplate: '',
+        queryParams: [],
       },
     ]);
   });
@@ -462,6 +474,7 @@ describe('storedAppsSchema', () => {
         pageId: 'p1',
         lazyLoad: false,
         redirectTo: null,
+        icon: '',
         guards: [{ id: 'g1', type: 'auth', redirectTo: '/login' }],
         children: [
           {
@@ -471,6 +484,7 @@ describe('storedAppsSchema', () => {
             pageId: 'p2',
             lazyLoad: false,
             redirectTo: null,
+            icon: '',
             guards: [],
             children: [],
           },
@@ -546,6 +560,7 @@ describe('storedAppsSchema', () => {
         title: '',
         rows: [],
         tableConfigId: null,
+        dataSources: [],
       },
       {
         id: 'p2',
@@ -555,6 +570,7 @@ describe('storedAppsSchema', () => {
         title: 'T',
         rows: [],
         tableConfigId: null,
+        dataSources: [],
       },
     ]);
   });
@@ -612,6 +628,7 @@ describe('appPageSchema', () => {
     title: '',
     rows: [],
     tableConfigId: null,
+    dataSources: [],
   };
 
   it('should require a title (use storedPageSchema to default a missing one)', () => {

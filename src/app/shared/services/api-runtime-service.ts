@@ -4,6 +4,7 @@ import {
   ApiCallResult,
   buildApiRequest,
   failedResult,
+  serverMessage,
   Variables,
 } from '../utils/api-call';
 
@@ -61,6 +62,7 @@ export class ApiRuntimeService {
         error: response.ok
           ? null
           : `${response.status} ${response.statusText}`.trim(),
+        message: response.ok ? null : serverMessage(data),
         mock: false,
       };
     } catch (error) {

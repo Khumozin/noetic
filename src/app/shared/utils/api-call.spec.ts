@@ -1,12 +1,16 @@
 import { ApiEndpoint } from '../models/api.schema';
 import {
   ApiCallResult,
+  applyFilter,
   applyResponseMapping,
   buildApiRequest,
   failedResult,
   getByPath,
   interpolate,
+  interpolateWith,
+  lookupIn,
   mockApiResult,
+  serverMessage,
 } from './api-call';
 
 function endpoint(overrides: Partial<ApiEndpoint> = {}): ApiEndpoint {
@@ -23,6 +27,7 @@ function endpoint(overrides: Partial<ApiEndpoint> = {}): ApiEndpoint {
     authValue: '',
     apiKeyHeader: 'X-API-Key',
     requestBodyTemplate: '',
+    queryParams: [],
     ...overrides,
   };
 }
@@ -590,6 +595,390 @@ describe('buildApiRequest', () => {
 
     it('should refuse a template that is not valid JSON', () => {
       expect(() => post('{"a": ${x}}')).toThrow('not valid JSON');
+    });
+  });
+});
+
+describe('interpolateWith and type hints', () => {
+  it('should fill from any lookup', () => {
+    expect(
+      interpolateWith('${a.b}!', name => (name === 'a.b' ? 'x' : undefined)),
+    ).toBe('x!');
+  });
+
+  it('should make a name the lookup does not know empty', () => {
+    expect(interpolateWith('[${nope}]', () => undefined)).toBe('[]');
+  });
+
+  it('should read plain variables, own properties only', () => {
+    const lookup = lookupIn({ a: '1' });
+    expect(lookup('a')).toBe('1');
+    expect(lookup('toString')).toBeUndefined();
+    expect(lookup('constructor')).toBeUndefined();
+  });
+
+  it('should treat ${name:number} in text like ${name}', () => {
+    expect(interpolate('n=${n:number}', { n: '5' })).toBe('n=5');
+  });
+
+  it('should allow dotted names in a plain variable map (row.id)', () => {
+    expect(interpolate('${row.id}', { 'row.id': '7' })).toBe('7');
+  });
+});
+
+describe('buildApiRequest: query parameters, typed values and base URLs', () => {
+  const param = (key: string, value: string) => ({
+    id: key,
+    key,
+    value,
+  });
+  const run = (overrides: Partial<ApiEndpoint>, vars = {}) =>
+    buildApiRequest(endpoint(overrides), vars);
+  const url = (overrides: Partial<ApiEndpoint>, vars = {}) => {
+    const r = run(overrides, vars);
+    if (!r.ok) throw new Error(r.error);
+    return r.url;
+  };
+  const body = (template: string, vars = {}) => {
+    const r = run({ method: 'POST', requestBodyTemplate: template }, vars);
+    return r.ok ? JSON.parse(r.init.body as string) : r.error;
+  };
+
+  describe('query parameters', () => {
+    it('should add each parameter to the URL', () => {
+      expect(
+        url({ queryParams: [param('status', 'DONE'), param('page', '2')] }),
+      ).toBe('https://api.example.com/users?status=DONE&page=2');
+    });
+
+    it('should fill variables in names and values', () => {
+      expect(
+        url({ queryParams: [param('${k}', '${v}')] }, { k: 'q', v: 'a b' }),
+      ).toBe('https://api.example.com/users?q=a+b');
+    });
+
+    it('should leave out a parameter whose value is empty', () => {
+      expect(
+        url({ queryParams: [param('status', '${status}'), param('a', '1')] }),
+      ).toBe('https://api.example.com/users?a=1');
+    });
+
+    it('should leave out a parameter with no name', () => {
+      expect(url({ queryParams: [param('  ', 'x')] })).toBe(
+        'https://api.example.com/users',
+      );
+    });
+
+    it('should keep a query string already in the URL', () => {
+      expect(
+        url({
+          url: 'https://api.example.com/users?x=1',
+          queryParams: [param('y', '2')],
+        }),
+      ).toBe('https://api.example.com/users?x=1&y=2');
+    });
+
+    it('should encode characters that could change the query', () => {
+      expect(url({ queryParams: [param('q', 'a&b=c#d')] })).toBe(
+        'https://api.example.com/users?q=a%26b%3Dc%23d',
+      );
+    });
+
+    it('should send every parameter with the same name', () => {
+      expect(url({ queryParams: [param('t', 'a'), param('t', 'b')] })).toBe(
+        'https://api.example.com/users?t=a&t=b',
+      );
+    });
+  });
+
+  describe('a base URL placeholder', () => {
+    it('should keep the whole base address when the URL starts with a placeholder', () => {
+      expect(
+        url({ url: '${base}/api/users' }, { base: 'http://localhost:5001' }),
+      ).toBe('http://localhost:5001/api/users');
+    });
+
+    it('should still encode placeholders after the base', () => {
+      expect(
+        url(
+          { url: '${base}/api/users/${id}' },
+          { base: 'http://localhost:5001', id: 'a/b' },
+        ),
+      ).toBe('http://localhost:5001/api/users/a%2Fb');
+    });
+
+    it('should encode a placeholder that is not at the start', () => {
+      expect(url({ url: 'https://x.test/${p}' }, { p: 'a:b' })).toBe(
+        'https://x.test/a%3Ab',
+      );
+    });
+
+    it('should refuse a base that is not http(s)', () => {
+      const r = run({ url: '${base}/x' }, { base: 'javascript:alert(1)//' });
+      expect(r.ok).toBe(false);
+    });
+
+    it('should report an unset base as an incomplete address', () => {
+      const r = run({ url: '${base}/x' });
+      expect(r.ok).toBe(false);
+    });
+  });
+
+  describe('typed body values', () => {
+    it('should send ${n:number} as a number', () => {
+      expect(body('{"amount":"${n:number}"}', { n: '200.50' })).toEqual({
+        amount: 200.5,
+      });
+    });
+
+    it('should send ${b:boolean} as a boolean', () => {
+      expect(body('{"on":"${b:boolean}"}', { b: 'true' })).toEqual({
+        on: true,
+      });
+      expect(body('{"on":"${b:boolean}"}', { b: 'false' })).toEqual({
+        on: false,
+      });
+    });
+
+    it('should send ${j:json} as parsed JSON', () => {
+      expect(body('{"tags":"${j:json}"}', { j: '["a","b"]' })).toEqual({
+        tags: ['a', 'b'],
+      });
+    });
+
+    it('should type values inside nested objects and lists', () => {
+      expect(body('{"a":{"b":["${n:number}"]}}', { n: '3' })).toEqual({
+        a: { b: [3] },
+      });
+    });
+
+    it('should refuse a number that is not one, without sending anything', () => {
+      expect(body('{"amount":"${n:number}"}', { n: 'abc' })).toBe(
+        '"n" is not a number (got "abc").',
+      );
+    });
+
+    it('should refuse an empty number', () => {
+      expect(body('{"amount":"${n:number}"}')).toContain('is not a number');
+    });
+
+    it('should refuse Infinity', () => {
+      expect(body('{"a":"${n:number}"}', { n: 'Infinity' })).toContain(
+        'is not a number',
+      );
+    });
+
+    it('should refuse a boolean that is neither', () => {
+      expect(body('{"a":"${b:boolean}"}', { b: 'yes' })).toContain(
+        'is not true or false',
+      );
+    });
+
+    it('should refuse invalid JSON for ${j:json}', () => {
+      expect(body('{"a":"${j:json}"}', { j: '{nope' })).toBe(
+        '"j" is not valid JSON.',
+      );
+    });
+
+    it('should keep ${x:number} inside longer text as text', () => {
+      expect(body('{"a":"id-${n:number}"}', { n: '5' })).toEqual({ a: 'id-5' });
+    });
+
+    it('should not let a typed value break the body shape', () => {
+      expect(body('{"a":"${j:json}"}', { j: '{"admin":true}' })).toEqual({
+        a: { admin: true },
+      });
+    });
+  });
+
+  describe('serverMessage', () => {
+    it.each([
+      ['message', { message: 'Insufficient funds' }, 'Insufficient funds'],
+      ['error', { error: 'Bad thing' }, 'Bad thing'],
+      ['detail', { detail: 'Not found' }, 'Not found'],
+      ['title', { title: 'Validation failed' }, 'Validation failed'],
+      [
+        'error_description',
+        { error_description: 'Token expired' },
+        'Token expired',
+      ],
+    ])('should read %s', (_name, body, expected) => {
+      expect(serverMessage(body)).toBe(expected);
+    });
+
+    it('should prefer message to the others', () => {
+      expect(serverMessage({ error: 'x', message: 'y' })).toBe('y');
+    });
+
+    it('should join a list of messages (as validation libraries send)', () => {
+      expect(
+        serverMessage({ message: ['a must be a number', 'b is required'] }),
+      ).toBe('a must be a number; b is required');
+    });
+
+    it('should read a message nested in an error object', () => {
+      expect(serverMessage({ error: { message: 'Deep' } })).toBe('Deep');
+    });
+
+    it('should use a short plain-text body', () => {
+      expect(serverMessage('Account not found')).toBe('Account not found');
+    });
+
+    it('should not use a page of HTML as a message', () => {
+      expect(serverMessage('<html><body>Bad gateway</body></html>')).toBeNull();
+    });
+
+    it('should not use a very long text', () => {
+      expect(serverMessage('x'.repeat(400))).toBeNull();
+    });
+
+    it.each([
+      null,
+      undefined,
+      5,
+      true,
+      [],
+      {},
+      { message: '' },
+      { message: '   ' },
+      '',
+    ])('should be null for %j', body => {
+      expect(serverMessage(body)).toBeNull();
+    });
+
+    it('should skip empty entries in a list', () => {
+      expect(serverMessage({ message: ['', 'real'] })).toBe('real');
+    });
+  });
+
+  describe('$message in a response mapping', () => {
+    it('should map the server’s message', () => {
+      const variables: Record<string, string> = {};
+      applyResponseMapping(
+        [{ id: 'm', variable: 'why', path: '$message' }],
+        { ...ok({}), ok: false, message: 'Insufficient funds' },
+        variables,
+      );
+
+      expect(variables).toEqual({ why: 'Insufficient funds' });
+    });
+
+    it('should map empty when there is none', () => {
+      const variables: Record<string, string> = {};
+      applyResponseMapping(
+        [{ id: 'm', variable: 'why', path: '$message' }],
+        ok({}),
+        variables,
+      );
+
+      expect(variables).toEqual({ why: '' });
+    });
+  });
+
+  describe('${value|filter} in text', () => {
+    const run = (text: string, vars: Record<string, string> = {}) =>
+      interpolate(text, vars);
+
+    it('should write money in the given currency and locale', () => {
+      expect(run('${b|currency:ZAR:en-ZA}', { b: '1250.5' })).toBe(
+        new Intl.NumberFormat('en-ZA', {
+          style: 'currency',
+          currency: 'ZAR',
+        }).format(1250.5),
+      );
+    });
+
+    it('should default the currency to dollars', () => {
+      expect(run('${b|currency::en-US}', { b: '5' })).toBe('$5.00');
+    });
+
+    it('should group digits of a number', () => {
+      expect(run('${n|number:en-US}', { n: '1234567' })).toBe('1,234,567');
+    });
+
+    it('should write a percentage', () => {
+      expect(run('${n|percent:en-US}', { n: '0.256' })).toBe('25.6%');
+    });
+
+    it('should write a date in a style', () => {
+      const date = new Date(2026, 0, 5, 12).toISOString();
+
+      expect(run('${d|date:long:en-US}', { d: date })).toBe(
+        new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(
+          new Date(date),
+        ),
+      );
+    });
+
+    it('should take a locale without a style for a date', () => {
+      const date = new Date(2026, 0, 5, 12).toISOString();
+
+      expect(run('${d|date:en-US}', { d: date })).toBe(
+        new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(
+          new Date(date),
+        ),
+      );
+    });
+
+    it('should write a date and time', () => {
+      const date = new Date(2026, 0, 5, 12, 30).toISOString();
+
+      expect(run('${d|datetime:short:en-US}', { d: date })).toBe(
+        new Intl.DateTimeFormat('en-US', {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        }).format(new Date(date)),
+      );
+    });
+
+    it('should apply filters left to right, each seeing the text the one before wrote', () => {
+      // "1,234.5" is no longer a number, so the currency filter leaves it alone
+      expect(run('${n|number:en-US|currency:USD:en-US}', { n: '1234.5' })).toBe(
+        '1,234.5',
+      );
+    });
+
+    it('should leave a value that cannot be formatted as it is', () => {
+      expect(run('${n|currency:ZAR}', { n: 'abc' })).toBe('abc');
+      expect(run('${d|date}', { d: 'soon' })).toBe('soon');
+    });
+
+    it('should leave an empty value empty', () => {
+      expect(run('[${n|currency:ZAR}]')).toBe('[]');
+    });
+
+    it('should ignore an unknown filter', () => {
+      expect(run('${n|shout}', { n: 'hi' })).toBe('hi');
+    });
+
+    it('should tolerate spaces around the pieces', () => {
+      expect(run('${ n | number : en-US }', { n: '1234' })).toBe('1,234');
+    });
+
+    it('should work next to a type hint on the name', () => {
+      expect(run('${n:number|number:en-US}', { n: '1234' })).toBe('1,234');
+    });
+
+    it('should read dotted names', () => {
+      expect(
+        run('${row.balance|number:en-US}', { 'row.balance': '1500' }),
+      ).toBe('1,500');
+    });
+
+    it('should be encoded after it is formatted, in a URL', () => {
+      expect(interpolate('/x/${n|number:en-US}', { n: '1234' }, true)).toBe(
+        '/x/1%2C234',
+      );
+    });
+  });
+
+  describe('applyFilter', () => {
+    it('should pass a value through for an unknown filter', () => {
+      expect(applyFilter('x', 'nope')).toBe('x');
+    });
+
+    it('should read a filter written with extra colons', () => {
+      expect(applyFilter('5', 'currency:ZAR:en-ZA:extra')).toContain('5');
     });
   });
 });

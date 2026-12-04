@@ -20,6 +20,8 @@ import { HlmSelectImports } from '@neotic/helm/select';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
+import { RUNTIME_ICONS } from '../../../../runtime/run-nav';
+import { ROUTE_ICONS } from '../../../../shared/models/route-icons';
 import {
   RouteGuardType,
   routeGuardTypeSchema,
@@ -52,7 +54,7 @@ const EMPTY_ROUTE: RouteMetadata = { name: '', path: '', lazyLoad: false };
     HlmSelectImports,
     NgIcon,
   ],
-  providers: [provideIcons({ lucidePlus, lucideTrash2 })],
+  providers: [provideIcons({ lucidePlus, lucideTrash2, ...RUNTIME_ICONS })],
   selector: 'app-route-detail',
   styles: ``,
   template: `
@@ -145,6 +147,37 @@ const EMPTY_ROUTE: RouteMetadata = { name: '', path: '', lazyLoad: false };
                 @for (page of _pagesService.pages(); track page.id) {
                   <hlm-select-item [value]="page.id">
                     {{ page.name }}
+                  </hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+          </div>
+
+          <div class="mt-5 flex flex-col gap-2 border-t pt-3">
+            <label hlmFieldLabel for="route-icon">
+              Icon
+              <span class="text-muted-foreground text-xs font-normal">
+                (in the running app's sidebar)
+              </span>
+            </label>
+            <hlm-select
+              [value]="route.icon"
+              [itemToString]="iconLabel"
+              (valueChange)="
+                _routesService.updateRoute(route.id, { icon: $event ?? '' })
+              ">
+              <hlm-select-trigger
+                buttonId="route-icon"
+                data-cy="setting-icon"
+                class="w-full">
+                <hlm-select-value placeholder="None" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                <hlm-select-item value="">None</hlm-select-item>
+                @for (icon of icons; track icon.name) {
+                  <hlm-select-item [value]="icon.name">
+                    <ng-icon [name]="icon.name" aria-hidden="true" />
+                    {{ icon.label }}
                   </hlm-select-item>
                 }
               </hlm-select-content>
@@ -253,6 +286,9 @@ export default class RouteDetail {
   protected readonly _pagesService = inject(PagesService);
 
   protected readonly guardTypes = GUARD_TYPES;
+  protected readonly icons = ROUTE_ICONS;
+  protected readonly iconLabel = (name: string) =>
+    ROUTE_ICONS.find(i => i.name === name)?.label ?? 'None';
 
   // last saved name/path/lazyLoad for the selected route
   private readonly _saved = computed<RouteMetadata>(() => {

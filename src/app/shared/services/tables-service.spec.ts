@@ -77,6 +77,8 @@ describe('TablesService', () => {
         name: 'New Table',
         dataSourceType: 'static',
         staticData: [],
+        endpointId: null,
+        rowsPath: '',
         columns: [],
         rowActions: [],
         paginated: true,
@@ -273,6 +275,217 @@ describe('TablesService', () => {
         width: '120px',
         linkTemplate: '/u/{{id}}',
       });
+    });
+  });
+
+  describe('addColumns', () => {
+    let id: string;
+    beforeEach(() => {
+      id = service.addTable({ name: 'T' });
+    });
+    const columns = () => service.tables()[0].columns;
+    const col = (
+      key: string,
+      type: 'text' | 'number' | 'boolean' = 'text',
+    ) => ({
+      key,
+      header: key.toUpperCase(),
+      type,
+    });
+
+    it('should add a column for each key', () => {
+      const added = service.addColumns(id, [col('a'), col('b', 'number')]);
+
+      expect(added).toBe(2);
+      expect(columns().map(c => [c.key, c.header, c.type])).toEqual([
+        ['a', 'A', 'text'],
+        ['b', 'B', 'number'],
+      ]);
+    });
+
+    it('should give the new columns the usual defaults', () => {
+      service.addColumns(id, [col('a')]);
+
+      expect(columns()[0]).toMatchObject({
+        sortable: false,
+        filterable: false,
+        hidden: false,
+        width: '',
+        linkTemplate: '',
+      });
+    });
+
+    it('should skip keys that already have a column', () => {
+      service.addColumns(id, [col('a')]);
+
+      const added = service.addColumns(id, [col('a'), col('b')]);
+
+      expect(added).toBe(1);
+      expect(columns().map(c => c.key)).toEqual(['a', 'b']);
+    });
+
+    it('should return 0 and change nothing when every key exists', () => {
+      service.addColumns(id, [col('a')]);
+
+      expect(service.addColumns(id, [col('a')])).toBe(0);
+      expect(columns()).toHaveLength(1);
+    });
+
+    it('should return 0 for a table that does not exist', () => {
+      expect(service.addColumns('gone', [col('a')])).toBe(0);
+    });
+
+    it('should be one undo step', () => {
+      service.addColumns(id, [col('a'), col('b')]);
+
+      TestBed.inject(AppService).undo();
+
+      expect(columns()).toEqual([]);
+    });
+  });
+
+  describe('toolbar actions', () => {
+    let id: string;
+    beforeEach(() => {
+      id = service.addTable({ name: 'T' });
+    });
+    const actions = () => service.tables()[0].toolbarActions ?? [];
+
+    it('should add an empty one', () => {
+      service.addToolbarAction(id);
+
+      expect(actions()).toEqual([
+        { id: expect.any(String), label: 'Action', workflowId: null },
+      ]);
+    });
+
+    it('should edit one without touching the others', () => {
+      service.addToolbarAction(id);
+      service.addToolbarAction(id);
+      const [first, second] = actions();
+
+      service.updateToolbarAction(id, second.id, {
+        label: 'Add New',
+        workflowId: 'w',
+        icon: 'lucidePlus',
+      });
+
+      expect(actions()[0]).toEqual(first);
+      expect(actions()[1]).toMatchObject({
+        label: 'Add New',
+        workflowId: 'w',
+        icon: 'lucidePlus',
+      });
+    });
+
+    it('should remove one', () => {
+      service.addToolbarAction(id);
+      service.removeToolbarAction(id, actions()[0].id);
+
+      expect(actions()).toEqual([]);
+    });
+  });
+
+  describe('filters', () => {
+    let id: string;
+    beforeEach(() => {
+      id = service.addTable({ name: 'T' });
+    });
+    const filters = () => service.tables()[0].filters ?? [];
+
+    it('should add a client filter with no column yet', () => {
+      service.addFilter(id);
+
+      expect(filters()).toEqual([
+        {
+          id: expect.any(String),
+          columnKey: '',
+          label: 'Filter',
+          mode: 'client',
+          param: '',
+        },
+      ]);
+    });
+
+    it('should edit and remove one', () => {
+      service.addFilter(id);
+      const filterId = filters()[0].id;
+
+      service.updateFilter(id, filterId, {
+        columnKey: 'status',
+        label: 'Status',
+        mode: 'server',
+        param: 'status',
+      });
+      expect(filters()[0]).toMatchObject({
+        columnKey: 'status',
+        mode: 'server',
+        param: 'status',
+      });
+
+      service.removeFilter(id, filterId);
+      expect(filters()).toEqual([]);
+    });
+  });
+
+  describe('badges', () => {
+    let id: string;
+    let columnId: string;
+    beforeEach(() => {
+      id = service.addTable({ name: 'T' });
+      service.addColumn(id);
+      columnId = service.tables()[0].columns[0].id;
+    });
+    const column = () => service.tables()[0].columns[0];
+
+    it('should set how a value looks', () => {
+      service.setBadge(id, columnId, 'COMPLETED', {
+        variant: 'success',
+        icon: 'lucideCircleCheck',
+      });
+
+      expect(column().badgeMap).toEqual({ COMPLETED: 'success' });
+      expect(column().badgeIcons).toEqual({ COMPLETED: 'lucideCircleCheck' });
+    });
+
+    it('should keep the other values when one is set', () => {
+      service.setBadge(id, columnId, 'A', { variant: 'success', icon: '' });
+      service.setBadge(id, columnId, 'B', {
+        variant: 'destructive',
+        icon: 'lucideX',
+      });
+
+      expect(column().badgeMap).toEqual({ A: 'success', B: 'destructive' });
+    });
+
+    it('should change a value that is already there', () => {
+      service.setBadge(id, columnId, 'A', { variant: 'success', icon: '' });
+      service.setBadge(id, columnId, 'A', {
+        variant: 'warning',
+        icon: 'lucideClock',
+      });
+
+      expect(column().badgeMap).toEqual({ A: 'warning' });
+      expect(column().badgeIcons).toEqual({ A: 'lucideClock' });
+    });
+
+    it('should remove a value', () => {
+      service.setBadge(id, columnId, 'A', {
+        variant: 'success',
+        icon: 'lucideCheck',
+      });
+      service.setBadge(id, columnId, 'B', { variant: 'warning', icon: '' });
+
+      service.removeBadge(id, columnId, 'A');
+
+      expect(column().badgeMap).toEqual({ B: 'warning' });
+      expect(column().badgeIcons).toEqual({ B: '' });
+    });
+
+    it('should do nothing for a column that does not exist', () => {
+      service.removeBadge(id, 'gone', 'A');
+
+      expect(column().badgeMap).toBeUndefined();
     });
   });
 });

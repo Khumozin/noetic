@@ -2,6 +2,10 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { ApiEndpoint } from '../models/api.schema';
 import { ToastConfig } from '../models/notification.schema';
 import {
+  DEFAULT_DELAY_MS,
+  DEFAULT_MAX_ATTEMPTS,
+  MAX_ATTEMPTS,
+  MAX_DELAY_MS,
   Workflow,
   WorkflowCondition,
   WorkflowStep,
@@ -9,10 +13,12 @@ import {
 import {
   ApiCallResult,
   applyResponseMapping,
+  interpolate,
   mockApiResult,
   Variables,
 } from './api-call';
 import { fireToast } from './fire-toast';
+import { sleep } from './sleep';
 
 /** Optional capabilities a caller can give a run. */
 export interface RunDeps {
@@ -25,14 +31,30 @@ export interface RunDeps {
   onApiResult?: (api: ApiEndpoint, result: ApiCallResult) => void;
   /** Variables the run starts with, on top of the workflow's own. */
   seed?: Variables;
+  /** Values the workflow's own variables override (the environment's). */
+  base?: Variables;
+  /** Aborting it stops the run at its next step, and cuts a wait short. */
+  signal?: AbortSignal;
+  /** Fetches an endpoint again for a `refresh-data` step. */
+  refreshData?: (endpointId: string, variables: Variables) => Promise<void>;
+  /** Puts text on the clipboard for a `copy-to-clipboard` step. */
+  copyToClipboard?: (text: string) => Promise<void>;
+  /** Writes a value into a form field, for a `set-field` step. */
+  setFormValue?: (name: string, value: string) => void;
+  /** Clears what was typed into the forms, for a `reset-form` step. */
+  resetForm?: () => void;
+  /** Told how the run ended: true when it ran to the end, false when it stopped (a failed call, a cancel). */
+  onDone?: (completed: boolean) => void;
+  /** Waits for a `delay` or between `repeat-until` tries; replaceable in tests. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<boolean>;
 }
 
 interface RunContext {
   variables: Variables;
   notifications: ToastConfig[];
-  openDialog: ((dialogId: string) => void) | undefined;
+  openDialog: ((dialogId: string, context?: Variables) => void) | undefined;
   apis: ApiEndpoint[];
-  navigate: ((pageId: string) => void) | undefined;
+  navigate: ((pageId: string, context?: Variables) => void) | undefined;
   deps: RunDeps;
 }
 
@@ -51,14 +73,14 @@ type Outcome = 'continue' | 'stop';
 export function runWorkflow(
   workflow: Workflow,
   notifications: ToastConfig[],
-  openDialog?: (dialogId: string) => void,
+  openDialog?: (dialogId: string, context?: Variables) => void,
   apis: ApiEndpoint[] = [],
-  navigate?: (pageId: string) => void,
+  navigate?: (pageId: string, context?: Variables) => void,
   deps: RunDeps = {},
 ): void | Promise<void> {
   const context: RunContext = {
     // copied so a run never mutates the workflow's saved variables
-    variables: { ...workflow.variables, ...deps.seed },
+    variables: { ...deps.base, ...workflow.variables, ...deps.seed },
     notifications,
     openDialog,
     apis,
@@ -67,7 +89,12 @@ export function runWorkflow(
   };
 
   const outcome = runSteps(workflow.steps, context);
-  if (outcome instanceof Promise) return outcome.then(() => undefined);
+  if (outcome instanceof Promise) {
+    return outcome.then(done => {
+      deps.onDone?.(done === 'continue');
+    });
+  }
+  deps.onDone?.(outcome === 'continue');
 }
 
 function runSteps(
@@ -76,6 +103,7 @@ function runSteps(
   from = 0,
 ): Outcome | Promise<Outcome> {
   for (let i = from; i < steps.length; i++) {
+    if (context.deps.signal?.aborted) return 'stop';
     const outcome = runStep(steps[i], context);
 
     if (outcome instanceof Promise) {
@@ -102,14 +130,24 @@ function runStep(
       return 'continue';
     }
     case 'show-dialog':
-      if (step.dialogId && openDialog) openDialog(step.dialogId);
+      if (step.dialogId && openDialog) {
+        openDialog(
+          step.dialogId,
+          step.passContext ? { ...variables } : undefined,
+        );
+      }
       return 'continue';
     case 'navigate':
-      if (step.pageId && navigate) navigate(step.pageId);
+      if (step.pageId && navigate) {
+        navigate(step.pageId, step.passContext ? { ...variables } : undefined);
+      }
       return 'continue';
     case 'set-variable':
       if (step.variableName) {
-        variables[step.variableName] = step.variableValue ?? '';
+        variables[step.variableName] = interpolate(
+          step.variableValue ?? '',
+          variables,
+        );
       }
       return 'continue';
     case 'call-api':
@@ -121,7 +159,97 @@ function runStep(
         : step.elseSteps;
       return runSteps(branch, context);
     }
+    case 'delay':
+      return wait(clampDelay(step.delayMs), context).then(toOutcome);
+    case 'refresh-data': {
+      const { refreshData } = context.deps;
+      if (!step.endpointId || !refreshData) return 'continue';
+      return refreshData(step.endpointId, variables).then(
+        () => 'continue' as const,
+        () => 'continue' as const, // refreshing is best effort; the data shows its own error
+      );
+    }
+    case 'repeat-until':
+      return runRepeat(step, context);
+    case 'reset-form':
+      context.deps.resetForm?.();
+      return 'continue';
+    case 'set-field': {
+      const name = step.variableName?.trim();
+      if (!name) return 'continue';
+      const value = interpolate(step.variableValue ?? '', variables);
+      // the form shows it, and the steps after this one read it
+      context.deps.setFormValue?.(name, value);
+      variables[name] = value;
+      return 'continue';
+    }
+    case 'copy-to-clipboard':
+      return copyText(
+        interpolate(step.variableValue ?? '', variables),
+        context,
+      );
   }
+}
+
+async function copyText(text: string, context: RunContext): Promise<Outcome> {
+  const copy =
+    context.deps.copyToClipboard ??
+    ((value: string) => navigator.clipboard.writeText(value));
+  try {
+    await copy(text);
+    toast.success('Copied to clipboard');
+  } catch {
+    toast.error('Could not copy', {
+      description: 'The browser did not allow access to the clipboard.',
+    });
+  }
+  return 'continue';
+}
+
+const toOutcome = (completed: boolean): Outcome =>
+  completed ? 'continue' : 'stop';
+
+function clampDelay(ms: number | null): number {
+  if (ms === null || !Number.isFinite(ms)) return DEFAULT_DELAY_MS;
+  return Math.min(Math.max(0, ms), MAX_DELAY_MS);
+}
+
+function wait(ms: number, context: RunContext): Promise<boolean> {
+  return (context.deps.sleep ?? sleep)(ms, context.deps.signal);
+}
+
+/**
+ * Runs the step's steps, then checks its condition; repeats (waiting between
+ * tries) until it holds. Always capped: after `maxAttempts` tries it gives up
+ * and stops the workflow rather than running forever.
+ */
+async function runRepeat(
+  step: WorkflowStep,
+  context: RunContext,
+): Promise<Outcome> {
+  const max = Math.min(
+    Math.max(1, Math.floor(step.maxAttempts ?? DEFAULT_MAX_ATTEMPTS)),
+    MAX_ATTEMPTS,
+  );
+  const pause = clampDelay(step.delayMs);
+
+  for (let attempt = 1; attempt <= max; attempt++) {
+    const outcome = await runSteps(step.thenSteps, context);
+    if (outcome === 'stop' || context.deps.signal?.aborted) return 'stop';
+    if (
+      !step.condition ||
+      evaluateCondition(step.condition, context.variables)
+    ) {
+      return 'continue';
+    }
+    if (attempt === max) break;
+    if (!(await wait(pause, context))) return 'stop';
+  }
+
+  toast.error('Gave up waiting', {
+    description: `The condition was still not met after ${max} ${max === 1 ? 'try' : 'tries'}.`,
+  });
+  return 'stop';
 }
 
 function runCallApi(
@@ -137,7 +265,10 @@ function runCallApi(
   }
 
   return callApi(api, context.variables).then(result =>
-    finishCall(api, step, result, context),
+    // the run was cancelled while the request was out: drop what came back
+    context.deps.signal?.aborted
+      ? 'stop'
+      : finishCall(api, step, result, context),
   );
 }
 
@@ -158,7 +289,7 @@ function finishCall(
     });
   } else {
     toast.error(`${api.name} failed`, {
-      description: result.error ?? 'The request failed.',
+      description: result.message ?? result.error ?? 'The request failed.',
     });
   }
 

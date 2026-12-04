@@ -140,6 +140,7 @@ describe('PagesService', () => {
           title: '',
           rows: [{ id: expect.any(String), fields: [] }],
           tableConfigId: null,
+          dataSources: [],
         },
       ]);
     });
@@ -159,6 +160,7 @@ describe('PagesService', () => {
         title: '',
         rows: [{ id: expect.any(String), fields: [] }],
         tableConfigId: null,
+        dataSources: [],
       });
     });
 
@@ -722,6 +724,50 @@ describe('PagesService', () => {
       service.deletePage('missing');
 
       expect(pages()).toHaveLength(1);
+    });
+  });
+
+  describe('data sources', () => {
+    let pageId: string;
+    beforeEach(() => {
+      pageId = service.addPage({ name: 'P' });
+    });
+    const sources = () =>
+      service.pages().find(p => p.id === pageId)!.dataSources;
+
+    it('should start with none', () => {
+      expect(sources()).toEqual([]);
+    });
+
+    it('should add an empty one and return its id', () => {
+      const id = service.addDataSource(pageId);
+
+      expect(sources()).toEqual([{ id, name: '', endpointId: null }]);
+    });
+
+    it('should edit one', () => {
+      const id = service.addDataSource(pageId);
+
+      service.updateDataSource(pageId, id, { name: 'acct', endpointId: 'e1' });
+
+      expect(sources()[0]).toEqual({ id, name: 'acct', endpointId: 'e1' });
+    });
+
+    it('should remove one', () => {
+      const id = service.addDataSource(pageId);
+      service.removeDataSource(pageId, id);
+
+      expect(sources()).toEqual([]);
+    });
+
+    it('should only change the page it was given', () => {
+      const other = service.addPage({ name: 'Other' });
+
+      service.addDataSource(pageId);
+
+      expect(service.pages().find(p => p.id === other)?.dataSources).toEqual(
+        [],
+      );
     });
   });
 });

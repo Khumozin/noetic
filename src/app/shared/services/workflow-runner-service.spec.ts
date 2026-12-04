@@ -2,9 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { toast } from '@spartan-ng/brain/sonner';
 import { MockInstance, vi } from 'vitest';
 import { WorkflowTrigger } from '../models/workflow.schema';
+import { ApiDataService } from './api-data-service';
 import { API_FETCH } from './api-runtime-service';
 import { ApisService } from './apis-service';
+import { AppService } from './app-service';
+import { EnvironmentsService } from './environments-service';
+import { FormStateService } from './form-state-service';
 import { NotificationsService } from './notifications-service';
+import { PageArgsService } from './page-args-service';
 import { PagesService } from './pages-service';
 import { WorkflowRunner } from './workflow-runner-service';
 import { WorkflowsService } from './workflows-service';
@@ -482,6 +487,548 @@ describe('WorkflowRunner', () => {
         // caller -> endpoint, triggers B -> second; B's run is not reported
         expect(fetchStub).toHaveBeenCalledTimes(2);
       });
+    });
+  });
+
+  describe('environment and form values', () => {
+    it('should let a workflow read environment values', () => {
+      TestBed.inject(EnvironmentsService).addEnvironment('Dev', [
+        { key: 'region', value: 'eu' },
+      ]);
+      const id = toastWorkflow('W', 'in ${region}');
+
+      runner.runById(id);
+
+      expect(titles()).toEqual(['in eu']);
+    });
+
+    it("should let the workflow's own variable beat the environment's", () => {
+      TestBed.inject(EnvironmentsService).addEnvironment('Dev', [
+        { key: 'region', value: 'eu' },
+      ]);
+      const id = toastWorkflow('W', '${region}');
+      workflows.updateWorkflow(id, { variables: { region: 'own' } });
+
+      runner.runById(id);
+
+      expect(titles()).toEqual(['own']);
+    });
+
+    it('should let a workflow read what was typed in the forms', () => {
+      TestBed.inject(FormStateService).set('ownerName', 'Ada');
+      const id = toastWorkflow('W', 'hi ${ownerName}');
+
+      runner.runById(id);
+
+      expect(titles()).toEqual(['hi Ada']);
+    });
+
+    it('should let form values beat the environment', () => {
+      TestBed.inject(EnvironmentsService).addEnvironment('Dev', [
+        { key: 'x', value: 'env' },
+      ]);
+      TestBed.inject(FormStateService).set('x', 'form');
+      const id = toastWorkflow('W', '${x}');
+
+      runner.runById(id);
+
+      expect(titles()).toEqual(['form']);
+    });
+
+    it('should let a seed beat form values', () => {
+      TestBed.inject(FormStateService).set('row.id', 'form');
+      const id = toastWorkflow('W', '${row.id}');
+
+      runner.runById(id, { 'row.id': '7' });
+
+      expect(titles()).toEqual(['7']);
+    });
+
+    it('should pass form values into a request body', async () => {
+      TestBed.inject(FormStateService).set('ownerName', 'Ada');
+      TestBed.inject(FormStateService).set('amount', '12.5');
+      const endpoint = apis.addApi({
+        name: 'Create',
+        method: 'POST',
+        url: 'https://x.test/accounts',
+        useMock: false,
+        requestBodyTemplate:
+          '{"ownerName":"${ownerName}","amount":"${amount:number}"}',
+      });
+      const id = workflows.addWorkflow({ name: 'W' });
+      addCallStep(id, endpoint);
+
+      await runner.runById(id);
+
+      expect(JSON.parse(fetchStub.mock.calls[0][1].body)).toEqual({
+        ownerName: 'Ada',
+        amount: 12.5,
+      });
+    });
+
+    it('should use an environment base URL for a request', async () => {
+      TestBed.inject(EnvironmentsService).addEnvironment('Dev', [
+        { key: 'base', value: 'http://localhost:5001' },
+      ]);
+      const endpoint = apis.addApi({
+        name: 'List',
+        url: '${base}/api/accounts',
+        useMock: false,
+      });
+      const id = workflows.addWorkflow({ name: 'W' });
+      addCallStep(id, endpoint);
+
+      await runner.runById(id);
+
+      expect(fetchStub.mock.calls[0][0]).toBe(
+        'http://localhost:5001/api/accounts',
+      );
+    });
+  });
+
+  describe('submitForm', () => {
+    let pageId: string;
+
+    const addField = (over: Record<string, unknown>) =>
+      pages.updatePage(pageId, {
+        rows: [
+          {
+            id: 'r',
+            fields: [
+              ...(pages.pages().find(p => p.id === pageId)?.rows[0]?.fields ??
+                []),
+              {
+                id: `f${Math.random()}`,
+                type: 'text',
+                required: false,
+                label: 'Name',
+                ...over,
+              },
+            ],
+          },
+        ],
+      });
+
+    beforeEach(() => {
+      pageId = pages.addPage({ name: 'Form' });
+    });
+
+    it("should start the page's form-submit workflows when the form is valid", () => {
+      toastWorkflow(
+        'on submit',
+        'submitted',
+        trigger('form-submit', { pageId }),
+      );
+
+      expect(runner.submitForm(pageId)).toBe(true);
+      expect(titles()).toEqual(['submitted']);
+    });
+
+    it('should not start them while a required field is empty', () => {
+      addField({ required: true });
+      toastWorkflow(
+        'on submit',
+        'submitted',
+        trigger('form-submit', { pageId }),
+      );
+
+      expect(runner.submitForm(pageId)).toBe(false);
+      expect(titles()).toEqual([]);
+    });
+
+    it('should show the problems under the fields', () => {
+      addField({ required: true });
+
+      runner.submitForm(pageId);
+
+      expect(TestBed.inject(FormStateService).errors()).toEqual({
+        name: 'Name is required.',
+      });
+    });
+
+    it('should clear old problems once the form is valid', () => {
+      addField({ required: true });
+      runner.submitForm(pageId);
+
+      TestBed.inject(FormStateService).set('name', 'Ada');
+      runner.submitForm(pageId);
+
+      expect(TestBed.inject(FormStateService).errors()).toEqual({});
+    });
+
+    it('should give the workflow what was entered', () => {
+      addField({ required: true });
+      TestBed.inject(FormStateService).set('name', 'Ada');
+      toastWorkflow(
+        'on submit',
+        'hi ${name}',
+        trigger('form-submit', { pageId }),
+      );
+
+      runner.submitForm(pageId);
+
+      expect(titles()).toEqual(['hi Ada']);
+    });
+
+    it('should not start the form-submit workflows of another page', () => {
+      const other = pages.addPage({ name: 'Other' });
+      toastWorkflow(
+        'other',
+        'wrong',
+        trigger('form-submit', { pageId: other }),
+      );
+
+      runner.submitForm(pageId);
+
+      expect(titles()).toEqual([]);
+    });
+
+    it('should not start workflows with other triggers', () => {
+      toastWorkflow('enter', 'wrong', trigger('page-enter', { pageId }));
+      toastWorkflow('manual', 'wrong too', trigger('manual'));
+
+      runner.submitForm(pageId);
+
+      expect(titles()).toEqual([]);
+    });
+
+    it('should return false for a page that does not exist', () => {
+      expect(runner.submitForm('gone')).toBe(false);
+    });
+  });
+
+  describe('cancelling a run', () => {
+    const slowWorkflow = () => {
+      const toastId = notifications.addNotification({
+        name: 'N',
+        title: 'after',
+      });
+      const id = workflows.addWorkflow({ name: 'Slow' });
+      workflows.updateStepById(id, workflows.addStep(id, 'delay'), {
+        delayMs: 20_000,
+      });
+      workflows.updateStepById(id, workflows.addStep(id, 'show-toast'), {
+        toastId,
+      });
+      return id;
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      TestBed.tick();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('should carry on when nothing changed', async () => {
+      const result = runner.runById(slowWorkflow());
+
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
+
+      expect(titles()).toEqual(['after']);
+    });
+
+    it('should stop a waiting run when the user moves to another page', async () => {
+      const first = pages.addPage({ name: 'A' });
+      const second = pages.addPage({ name: 'B' });
+      pages.selectPage(first);
+      TestBed.tick();
+      const result = runner.runById(slowWorkflow());
+
+      pages.selectPage(second);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
+
+      expect(titles()).toEqual([]);
+    });
+
+    it('should stop a waiting run when another app is opened', async () => {
+      const result = runner.runById(slowWorkflow());
+
+      TestBed.inject(AppService).createApp('Other');
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
+
+      expect(titles()).toEqual([]);
+    });
+
+    it('should not stop a run that moves to another page itself', async () => {
+      const target = pages.addPage({ name: 'Target' });
+      const toastId = notifications.addNotification({
+        name: 'N',
+        title: 'after',
+      });
+      const id = workflows.addWorkflow({ name: 'Go' });
+      workflows.updateStepById(id, workflows.addStep(id, 'navigate'), {
+        pageId: target,
+      });
+      workflows.updateStepById(id, workflows.addStep(id, 'delay'), {
+        delayMs: 1000,
+      });
+      workflows.updateStepById(id, workflows.addStep(id, 'show-toast'), {
+        toastId,
+      });
+
+      const result = runner.runById(id);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(1000);
+      await result;
+
+      expect(titles()).toEqual(['after']);
+    });
+
+    it('should not stop a run started by entering the new page', async () => {
+      const first = pages.addPage({ name: 'A' });
+      const second = pages.addPage({ name: 'B' });
+      pages.selectPage(first);
+      TestBed.tick();
+      const toastId = notifications.addNotification({
+        name: 'N',
+        title: 'entered',
+      });
+      const id = workflows.addWorkflow({
+        name: 'Enter',
+        trigger: trigger('page-enter', { pageId: second }),
+      });
+      workflows.updateStepById(id, workflows.addStep(id, 'delay'), {
+        delayMs: 500,
+      });
+      workflows.updateStepById(id, workflows.addStep(id, 'show-toast'), {
+        toastId,
+      });
+
+      pages.selectPage(second);
+      runner.runPageEnter(second);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(titles()).toEqual(['entered']);
+    });
+  });
+
+  describe('refresh-data', () => {
+    it('should load the endpoint again into the data store', async () => {
+      const endpoint = apis.addApi({
+        name: 'List',
+        url: 'https://x.test/list',
+        useMock: false,
+      });
+      const data = TestBed.inject(ApiDataService);
+      await data.load(endpoint);
+      const id = workflows.addWorkflow({ name: 'W' });
+      workflows.updateStepById(id, workflows.addStep(id, 'refresh-data'), {
+        endpointId: endpoint,
+      });
+
+      await runner.runById(id);
+
+      expect(fetchStub).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('runForResult', () => {
+    it('should say true when the workflow ran to the end', async () => {
+      const id = toastWorkflow('W', 'done');
+
+      expect(await runner.runForResult(id)).toBe(true);
+      expect(titles()).toEqual(['done']);
+    });
+
+    it('should say false when a call failed and stopped the workflow', async () => {
+      fetchStub.mockImplementation(
+        async () => new Response('', { status: 500, statusText: 'Boom' }),
+      );
+      const endpoint = apis.addApi({
+        name: 'Users',
+        url: 'https://api.example.com/users',
+        useMock: false,
+      });
+      const id = workflows.addWorkflow({ name: 'W' });
+      addCallStep(id, endpoint);
+
+      expect(await runner.runForResult(id)).toBe(false);
+    });
+
+    it('should say false for a workflow that does not exist', async () => {
+      expect(await runner.runForResult('gone')).toBe(false);
+    });
+
+    it('should say false when the run is cancelled while waiting', async () => {
+      vi.useFakeTimers();
+      TestBed.tick();
+      const id = workflows.addWorkflow({ name: 'Slow' });
+      workflows.updateStepById(id, workflows.addStep(id, 'delay'), {
+        delayMs: 20_000,
+      });
+      const result = runner.runForResult(id);
+
+      TestBed.inject(AppService).createApp('Other');
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(await result).toBe(false);
+      vi.useRealTimers();
+    });
+
+    it('should hand the seed to the workflow', async () => {
+      const id = toastWorkflow('W', 'hi ${row.name}');
+
+      await runner.runForResult(id, { 'row.name': 'Ada' });
+
+      expect(titles()).toEqual(['hi Ada']);
+    });
+  });
+
+  describe('validateForm', () => {
+    let pageId: string;
+    beforeEach(() => {
+      pageId = pages.addPage({
+        name: 'F',
+        rows: [
+          {
+            id: 'r',
+            fields: [{ id: 'f', type: 'text', label: 'Name', required: true }],
+          },
+        ],
+      });
+    });
+
+    it('should say false and show the problems when a required field is empty', () => {
+      expect(runner.validateForm(pageId)).toBe(false);
+      expect(TestBed.inject(FormStateService).errors()).toEqual({
+        name: 'Name is required.',
+      });
+    });
+
+    it('should say true, and clear old problems, once it is filled in', () => {
+      runner.validateForm(pageId);
+      TestBed.inject(FormStateService).set('name', 'Ada');
+
+      expect(runner.validateForm(pageId)).toBe(true);
+      expect(TestBed.inject(FormStateService).errors()).toEqual({});
+    });
+
+    it('should not start any workflow', () => {
+      toastWorkflow('on submit', 'wrong', trigger('form-submit', { pageId }));
+      TestBed.inject(FormStateService).set('name', 'Ada');
+
+      runner.validateForm(pageId);
+
+      expect(titles()).toEqual([]);
+    });
+
+    it('should say false for a page that does not exist', () => {
+      expect(runner.validateForm('gone')).toBe(false);
+    });
+  });
+
+  describe('server messages', () => {
+    it('should give an api-error workflow the server’s message', async () => {
+      fetchStub.mockImplementation(
+        async () =>
+          new Response('{"message":"Insufficient funds"}', {
+            status: 400,
+            statusText: 'Bad Request',
+          }),
+      );
+      const endpoint = apis.addApi({
+        name: 'Pay',
+        url: 'https://api.example.com/pay',
+        useMock: false,
+      });
+      const caller = workflows.addWorkflow({ name: 'Caller' });
+      addCallStep(caller, endpoint);
+      toastWorkflow(
+        'on fail',
+        'Failed: ${apiMessage}',
+        trigger('api-error', { endpointId: endpoint }),
+      );
+
+      await runner.runById(caller);
+
+      expect(titles()).toContain('Failed: Insufficient funds');
+    });
+  });
+
+  describe('reset-form step', () => {
+    it('should clear what was typed', async () => {
+      const forms = TestBed.inject(FormStateService);
+      forms.set('a', '1');
+      forms.setErrors({ a: 'x' });
+      const id = workflows.addWorkflow({ name: 'W' });
+      workflows.addStep(id, 'reset-form');
+
+      await runner.runById(id);
+
+      expect(forms.values()).toEqual({});
+      expect(forms.errors()).toEqual({});
+    });
+  });
+
+  describe('set-field step', () => {
+    it('should fill the field in the app’s forms', async () => {
+      const id = workflows.addWorkflow({ name: 'W' });
+      workflows.updateStepById(id, workflows.addStep(id, 'set-field'), {
+        variableName: 'ownerName',
+        variableValue: '${row.name}',
+      });
+
+      await runner.runById(id, { 'row.name': 'Ada' });
+
+      expect(TestBed.inject(FormStateService).values()['ownerName']).toBe(
+        'Ada',
+      );
+    });
+  });
+
+  describe('navigating with the clicked row', () => {
+    let target: string;
+    let go: string;
+
+    beforeEach(() => {
+      target = pages.addPage({ name: 'Detail' });
+      go = workflows.addWorkflow({ name: 'Go' });
+    });
+
+    const addNavigate = (passContext: boolean) =>
+      workflows.updateStepById(go, workflows.addStep(go, 'navigate'), {
+        pageId: target,
+        passContext,
+      });
+
+    it('should leave the row for the page it opens', async () => {
+      addNavigate(true);
+
+      await runner.runById(go, { 'row.accountId': 'a1' });
+
+      expect(TestBed.inject(PageArgsService).variablesFor(target)).toEqual({
+        'row.accountId': 'a1',
+      });
+    });
+
+    it('should clear what the page was opened with when it is opened plainly', async () => {
+      TestBed.inject(PageArgsService).set(target, { 'row.accountId': 'old' });
+      addNavigate(false);
+
+      await runner.runById(go, { 'row.accountId': 'a1' });
+
+      expect(TestBed.inject(PageArgsService).variablesFor(target)).toEqual({});
+    });
+
+    it('should give the page’s enter workflows what it was opened with', async () => {
+      addNavigate(true);
+      toastWorkflow(
+        'on enter',
+        'Opened for ${row.accountId}',
+        trigger('page-enter', { pageId: target }),
+      );
+
+      await runner.runById(go, { 'row.accountId': 'a1' });
+      runner.runPageEnter(target);
+
+      expect(titles()).toContain('Opened for a1');
     });
   });
 });

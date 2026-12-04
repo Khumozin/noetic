@@ -13,6 +13,7 @@ function createRoute(
     lazyLoad: false,
     guards: [],
     redirectTo: null,
+    icon: '',
     ...data,
     id: crypto.randomUUID(),
   };

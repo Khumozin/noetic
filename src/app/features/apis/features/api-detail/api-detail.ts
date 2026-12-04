@@ -178,6 +178,72 @@ const EMPTY_API: ApiEndpointMetadata = {
             class="border-border mt-5 flex items-center justify-between border-t pt-3">
             <span
               class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+              Query parameters
+            </span>
+            <button
+              hlmBtn
+              type="button"
+              size="sm"
+              variant="outline"
+              data-cy="add-query-param"
+              (click)="_apisService.addQueryParam(api.id)">
+              <ng-icon hlm name="lucidePlus" aria-hidden="true" />
+              Add parameter
+            </button>
+          </div>
+
+          <div class="mt-3 flex flex-col gap-2">
+            @for (param of api.queryParams; track param.id) {
+              <div
+                class="bg-card flex items-center gap-2 rounded-md border p-2">
+                <input
+                  hlmInput
+                  placeholder="Parameter"
+                  aria-label="Parameter name"
+                  class="min-w-0 flex-1 text-xs"
+                  [attr.data-cy]="'query-param-key-' + param.id"
+                  [value]="param.key"
+                  (input)="
+                    _apisService.updateQueryParam(api.id, param.id, {
+                      key: $any($event.target).value,
+                    })
+                  " />
+                <input
+                  hlmInput
+                  placeholder="Value"
+                  aria-label="Parameter value"
+                  class="min-w-0 flex-1 text-xs"
+                  [attr.data-cy]="'query-param-value-' + param.id"
+                  [value]="param.value"
+                  (input)="
+                    _apisService.updateQueryParam(api.id, param.id, {
+                      value: $any($event.target).value,
+                    })
+                  " />
+                <button
+                  hlmBtn
+                  variant="ghost"
+                  size="icon"
+                  class="text-muted-foreground hover:text-destructive size-7 shrink-0"
+                  [attr.data-cy]="'remove-query-param-' + param.id"
+                  [attr.aria-label]="'Remove parameter ' + param.key"
+                  (click)="_apisService.removeQueryParam(api.id, param.id)">
+                  <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
+                </button>
+              </div>
+            }
+            @if (api.queryParams.length > 0) {
+              <p class="text-muted-foreground text-xs">
+                Use {{ '\${name}' }} for a workflow variable. A parameter whose
+                value is empty is left out.
+              </p>
+            }
+          </div>
+
+          <div
+            class="border-border mt-5 flex items-center justify-between border-t pt-3">
+            <span
+              class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
               Headers
             </span>
             <button

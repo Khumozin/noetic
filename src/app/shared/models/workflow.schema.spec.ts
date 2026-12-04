@@ -1,7 +1,12 @@
 import {
+  DEFAULT_DELAY_MS,
+  DEFAULT_MAX_ATTEMPTS,
+  MAX_ATTEMPTS,
+  MAX_DELAY_MS,
   responseMappingSchema,
   storedWorkflowSchema,
   storedWorkflowStepSchema,
+  workflowStepTypeSchema,
 } from './workflow.schema';
 
 describe('workflow schemas', () => {
@@ -98,5 +103,96 @@ describe('workflow schemas', () => {
         }).trigger.type,
       ).toBe('manual');
     });
+  });
+
+  describe('delay and repeat settings', () => {
+    it('should default delayMs and maxAttempts to null for an older step', () => {
+      expect(
+        storedWorkflowStepSchema.parse({ id: 's', type: 'call-api' }),
+      ).toMatchObject({ delayMs: null, maxAttempts: null });
+    });
+
+    it('should keep them', () => {
+      expect(
+        storedWorkflowStepSchema.parse({
+          id: 's',
+          type: 'repeat-until',
+          delayMs: 500,
+          maxAttempts: 4,
+        }),
+      ).toMatchObject({ delayMs: 500, maxAttempts: 4 });
+    });
+
+    it('should repair values that are not numbers', () => {
+      expect(
+        storedWorkflowStepSchema.parse({
+          id: 's',
+          type: 'delay',
+          delayMs: 'soon',
+          maxAttempts: {},
+        }),
+      ).toMatchObject({ delayMs: null, maxAttempts: null });
+    });
+
+    it.each(['delay', 'refresh-data', 'repeat-until'])(
+      'should know the %s step type',
+      type => {
+        expect(workflowStepTypeSchema.parse(type)).toBe(type);
+      },
+    );
+
+    it('should keep the steps of a repeat-until', () => {
+      const parsed = storedWorkflowStepSchema.parse({
+        id: 's',
+        type: 'repeat-until',
+        thenSteps: [{ id: 'inner', type: 'call-api' }],
+      });
+
+      expect(parsed.thenSteps[0].responseMapping).toEqual([]);
+    });
+
+    it('should cap delays and tries at sensible limits', () => {
+      expect(MAX_DELAY_MS).toBe(30_000);
+      expect(MAX_ATTEMPTS).toBe(50);
+      expect(DEFAULT_DELAY_MS).toBeLessThanOrEqual(MAX_DELAY_MS);
+      expect(DEFAULT_MAX_ATTEMPTS).toBeLessThanOrEqual(MAX_ATTEMPTS);
+    });
+  });
+});
+
+describe('steps for apps that run on their own', () => {
+  it.each(['copy-to-clipboard', 'reset-form'])(
+    'should know the %s step type',
+    type => {
+      expect(workflowStepTypeSchema.parse(type)).toBe(type);
+    },
+  );
+
+  it('should default passContext to false for an older stored step', () => {
+    expect(
+      storedWorkflowStepSchema.parse({ id: 's', type: 'show-dialog' }),
+    ).toMatchObject({ passContext: false });
+  });
+
+  it('should keep passContext', () => {
+    expect(
+      storedWorkflowStepSchema.parse({
+        id: 's',
+        type: 'show-dialog',
+        passContext: true,
+      }),
+    ).toMatchObject({
+      passContext: true,
+    });
+  });
+
+  it('should repair a passContext that is not true or false', () => {
+    expect(
+      storedWorkflowStepSchema.parse({
+        id: 's',
+        type: 'show-dialog',
+        passContext: 'yes',
+      }).passContext,
+    ).toBe(false);
   });
 });

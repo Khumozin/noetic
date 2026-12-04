@@ -343,4 +343,81 @@ describe('WorkflowCanvas', () => {
       });
     });
   });
+
+  describe('repeat-until steps', () => {
+    let id: string;
+    let repeatId: string;
+
+    beforeEach(async () => {
+      id = service.addWorkflow({ name: 'W' });
+      service.selectWorkflow(id);
+      repeatId = service.addStep(id, 'repeat-until');
+      await fixture.whenStable();
+    });
+
+    it('should show a Repeat group, and no Then/Else', () => {
+      const headings = Array.from(el.querySelectorAll('h4')).map(h =>
+        h.textContent?.trim(),
+      );
+
+      expect(headings).toEqual(['Repeat']);
+      expect(
+        el.querySelector('[role=group][aria-label="Repeat branch"]'),
+      ).not.toBeNull();
+    });
+
+    it('should add a step to the repeat and select it', async () => {
+      await openAndPick(
+        byCy(`add-repeat-step-${repeatId}`),
+        `add-repeat-step-${repeatId}-call-api`,
+      );
+
+      const inner = service.workflows()[0].steps[0].thenSteps;
+      expect(inner.map(s => s.type)).toEqual(['call-api']);
+      expect(service.activeStepId()).toBe(inner[0].id);
+    });
+
+    it('should not offer nested repeats or conditionals inside', async () => {
+      byCy(`add-repeat-step-${repeatId}`).click();
+      await fixture.whenStable();
+
+      expect(
+        document.querySelector(
+          `[data-cy="add-repeat-step-${repeatId}-repeat-until"]`,
+        ),
+      ).toBeNull();
+      expect(
+        document.querySelector(
+          `[data-cy="add-repeat-step-${repeatId}-conditional"]`,
+        ),
+      ).toBeNull();
+      expect(
+        document.querySelector(`[data-cy="add-repeat-step-${repeatId}-delay"]`),
+      ).not.toBeNull();
+    });
+
+    it('should remove a step from the repeat', async () => {
+      const inner = service.addBranchStep(id, repeatId, 'thenSteps', 'delay');
+      await fixture.whenStable();
+
+      el.querySelector<HTMLElement>(
+        `[data-cy=step-card-${inner}] ~ [data-cy=remove-step]`,
+      )?.click();
+      service.removeBranchStep(id, repeatId, 'thenSteps', inner);
+      await fixture.whenStable();
+
+      expect(service.workflows()[0].steps[0].thenSteps).toEqual([]);
+    });
+
+    it('should offer the new step types in the main menu', async () => {
+      byCy('add-step').click();
+      await fixture.whenStable();
+
+      for (const type of ['delay', 'refresh-data', 'repeat-until']) {
+        expect(
+          document.querySelector(`[data-cy="add-step-${type}"]`),
+        ).not.toBeNull();
+      }
+    });
+  });
 });

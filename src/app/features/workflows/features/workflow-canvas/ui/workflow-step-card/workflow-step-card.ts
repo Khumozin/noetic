@@ -5,18 +5,29 @@ import {
   lucideAppWindow,
   lucideArrowRight,
   lucideBell,
+  lucideCopy,
+  lucideEraser,
   lucideGitBranch,
   lucidePencil,
+  lucideRefreshCw,
+  lucideRepeat,
   lucideServer,
+  lucideTextCursorInput,
+  lucideTimer,
   lucideTrash2,
 } from '@ng-icons/lucide';
-import { WorkflowStep } from '../../../../../../shared/models/workflow.schema';
+import {
+  DEFAULT_DELAY_MS,
+  DEFAULT_MAX_ATTEMPTS,
+  WorkflowStep,
+} from '../../../../../../shared/models/workflow.schema';
 import { ApisService } from '../../../../../../shared/services/apis-service';
 import { DialogsService } from '../../../../../../shared/services/dialogs-service';
 import { NotificationsService } from '../../../../../../shared/services/notifications-service';
 import { PagesService } from '../../../../../../shared/services/pages-service';
 import {
   conditionSummary,
+  formatDuration,
   STEP_ICONS,
   stepTypeLabel,
 } from '../../../../workflow-meta';
@@ -34,8 +45,14 @@ import {
       lucideAppWindow,
       lucideArrowRight,
       lucideBell,
+      lucideCopy,
+      lucideEraser,
       lucideGitBranch,
       lucidePencil,
+      lucideRefreshCw,
+      lucideRepeat,
+      lucideTextCursorInput,
+      lucideTimer,
       lucideServer,
       lucideTrash2,
     }),
@@ -123,6 +140,25 @@ export class WorkflowStepCard {
           : 'No variable set';
       case 'conditional':
         return conditionSummary(s.condition);
+      case 'delay':
+        return `Wait ${formatDuration(s.delayMs ?? DEFAULT_DELAY_MS)}`;
+      case 'refresh-data':
+        return (
+          this._apisService.apis().find(a => a.id === s.endpointId)?.name ??
+          'No endpoint selected'
+        );
+      case 'copy-to-clipboard':
+        return s.variableValue ? `Copy ${s.variableValue}` : 'Nothing to copy';
+      case 'reset-form':
+        return 'Clear the forms';
+      case 'set-field':
+        return s.variableName
+          ? `${s.variableName} ← ${s.variableValue ?? ''}`
+          : 'No field set';
+      case 'repeat-until': {
+        const tries = s.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+        return `${conditionSummary(s.condition)} · up to ${tries} tries`;
+      }
     }
   });
 }

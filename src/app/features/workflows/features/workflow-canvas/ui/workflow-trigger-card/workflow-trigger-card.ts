@@ -48,9 +48,16 @@ import { TRIGGER_TYPES, triggerTypeLabel } from '../../../../workflow-meta';
         </hlm-select>
       </div>
 
-      @if (workflow().trigger.type === 'page-enter') {
+      @if (isPageTrigger()) {
         <div hlmField>
           <label hlmFieldLabel for="workflow-trigger-page">Page</label>
+          @if (workflow().trigger.type === 'form-submit') {
+            <p class="text-muted-foreground text-xs">
+              Starts when a button set to "Submit the form" on this page is
+              clicked and every required field is filled in. The workflow can
+              read each field as {{ '\${fieldName}' }}.
+            </p>
+          }
           <hlm-select
             [value]="workflow().trigger.pageId ?? ''"
             [itemToString]="pageLabel"
@@ -127,6 +134,12 @@ export class WorkflowTriggerCard {
 
   protected readonly triggerTypes = TRIGGER_TYPES;
   protected readonly triggerTypeLabel = triggerTypeLabel;
+
+  /** Triggers tied to one page: entering it, or submitting its form. */
+  protected readonly isPageTrigger = computed(() => {
+    const type = this.workflow().trigger.type;
+    return type === 'page-enter' || type === 'form-submit';
+  });
 
   protected readonly isApiTrigger = computed(() => {
     const type = this.workflow().trigger.type;

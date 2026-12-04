@@ -1,0 +1,9 @@
+{
+  "environment": {
+    "account_service_url": "http://localhost:5001",
+    "transaction_service_url": "http://localhost:3001"
+  },
+  "credentials": {},
+  "headers": {},
+  "signedIn": false
+}

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
+import { ApisService } from '../../../../shared/services/apis-service';
 import { DialogsService } from '../../../../shared/services/dialogs-service';
 import { NotificationsService } from '../../../../shared/services/notifications-service';
 import { PagesService } from '../../../../shared/services/pages-service';
@@ -255,6 +256,285 @@ describe('StepSettings', () => {
 
       expect(mappings()).toEqual([]);
       expect(rows()).toBe(0);
+    });
+  });
+
+  describe('copy, reset and the clicked row', () => {
+    const steps = () => service.workflows()[0].steps;
+
+    it('should edit the text a copy-to-clipboard step copies', async () => {
+      const id = service.addStep(wfId, 'copy-to-clipboard');
+      await selectStep(id);
+
+      await typeInto(
+        byCy(`step-copy-text-${id}`) as HTMLInputElement,
+        '${row.accountId}',
+      );
+
+      expect(steps()[0].variableValue).toBe('${row.accountId}');
+    });
+
+    it('should clear the text back to null when emptied', async () => {
+      const id = service.addStep(wfId, 'copy-to-clipboard');
+      service.updateStepById(wfId, id, { variableValue: 'x' });
+      await selectStep(id);
+
+      await typeInto(byCy(`step-copy-text-${id}`) as HTMLInputElement, '');
+
+      expect(steps()[0].variableValue).toBeNull();
+    });
+
+    it('should explain what a reset-form step does', async () => {
+      const id = service.addStep(wfId, 'reset-form');
+      await selectStep(id);
+
+      expect(el.textContent).toContain('Clears everything typed into the app');
+    });
+
+    it('should offer to pass the clicked row to a dialog', async () => {
+      const id = service.addStep(wfId, 'show-dialog');
+      await selectStep(id);
+      const box = byCy(`step-pass-context-${id}`);
+
+      (box.querySelector('input, button') ?? box).dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
+      await fixture.whenStable();
+
+      expect(steps()[0].passContext).toBe(true);
+      expect(el.textContent).toContain('${row.accountId}');
+    });
+
+    it('should offer to pass the clicked row to a page, for a navigate step', async () => {
+      const id = service.addStep(wfId, 'navigate');
+      await selectStep(id);
+      const box = byCy(`step-pass-context-${id}`);
+
+      (box.querySelector('input, button') ?? box).dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
+      await fixture.whenStable();
+
+      expect(steps()[0].passContext).toBe(true);
+      expect(el.textContent).toContain('Pass the clicked row to the page');
+    });
+
+    it('should edit the field and the value of a set-field step', async () => {
+      const id = service.addStep(wfId, 'set-field');
+      await selectStep(id);
+
+      await typeInto(
+        byCy(`step-field-name-${id}`) as HTMLInputElement,
+        'ownerName',
+      );
+      await typeInto(
+        byCy(`step-field-value-${id}`) as HTMLInputElement,
+        '${row.ownerName}',
+      );
+
+      expect(steps()[0]).toMatchObject({
+        variableName: 'ownerName',
+        variableValue: '${row.ownerName}',
+      });
+    });
+
+    it('should clear the field name back to null when emptied', async () => {
+      const id = service.addStep(wfId, 'set-field');
+      service.updateStepById(wfId, id, { variableName: 'x' });
+      await selectStep(id);
+
+      await typeInto(byCy(`step-field-name-${id}`) as HTMLInputElement, '');
+
+      expect(steps()[0].variableName).toBeNull();
+    });
+
+    it('should explain what a set-field step does', async () => {
+      const id = service.addStep(wfId, 'set-field');
+      await selectStep(id);
+
+      expect(el.textContent).toContain(
+        "Fills the field with this name in the app's forms",
+      );
+    });
+
+    it('should not offer it for other steps', async () => {
+      const id = service.addStep(wfId, 'delay');
+      await selectStep(id);
+
+      expect(
+        el.querySelector(`[data-cy="step-pass-context-${id}"]`),
+      ).toBeNull();
+    });
+
+    it('should say a set-variable value can use other variables', async () => {
+      const id = service.addStep(wfId, 'set-variable');
+      await selectStep(id);
+
+      expect(
+        (byCy(`step-variable-value-${id}`) as HTMLInputElement).placeholder,
+      ).toContain('${other}');
+    });
+
+    it('should offer the new step types in the type menu', async () => {
+      const id = service.addStep(wfId, 'show-toast');
+      await selectStep(id);
+      el.querySelector<HTMLElement>(`#step-type-${id}`)!.click();
+      await fixture.whenStable();
+
+      const options = Array.from(
+        document.querySelectorAll('hlm-select-item'),
+      ).map(i => i.textContent?.trim());
+      expect(options).toEqual(
+        expect.arrayContaining(['Copy to clipboard', 'Reset form']),
+      );
+    });
+  });
+
+  describe('delay, refresh-data and repeat-until', () => {
+    const steps = () => service.workflows()[0].steps;
+
+    describe('delay', () => {
+      let id: string;
+      beforeEach(async () => {
+        id = service.addStep(wfId, 'delay');
+        await selectStep(id);
+      });
+
+      it('should show the default wait', () => {
+        expect((byCy(`step-delay-${id}`) as HTMLInputElement).value).toBe(
+          '1000',
+        );
+      });
+
+      it('should save the wait as it is typed', async () => {
+        await typeInto(byCy(`step-delay-${id}`) as HTMLInputElement, '2500');
+
+        expect(steps()[0].delayMs).toBe(2500);
+      });
+
+      it('should store null for an empty box, so the default applies', async () => {
+        await typeInto(byCy(`step-delay-${id}`) as HTMLInputElement, '');
+
+        expect(steps()[0].delayMs).toBeNull();
+      });
+
+      it('should say how long it can wait at most', () => {
+        expect(el.textContent).toContain('Up to 30 seconds');
+        expect(byCy(`step-delay-${id}`).getAttribute('max')).toBe('30000');
+      });
+    });
+
+    describe('refresh-data', () => {
+      it('should pick the endpoint to load again', async () => {
+        const endpoint = TestBed.inject(ApisService).addApi({
+          name: 'Accounts',
+        });
+        const id = service.addStep(wfId, 'refresh-data');
+        await selectStep(id);
+
+        await choose(
+          el.querySelector<HTMLElement>(`#step-refresh-select-${id}`)!,
+          'Accounts',
+        );
+
+        expect(steps()[0].endpointId).toBe(endpoint);
+      });
+
+      it('should clear the endpoint with None', async () => {
+        const endpoint = TestBed.inject(ApisService).addApi({
+          name: 'Accounts',
+        });
+        const id = service.addStep(wfId, 'refresh-data');
+        service.updateStepById(wfId, id, { endpointId: endpoint });
+        await selectStep(id);
+
+        await choose(
+          el.querySelector<HTMLElement>(`#step-refresh-select-${id}`)!,
+          'None',
+        );
+
+        expect(steps()[0].endpointId).toBeNull();
+      });
+    });
+
+    describe('repeat-until', () => {
+      let id: string;
+      beforeEach(async () => {
+        id = service.addStep(wfId, 'repeat-until');
+        await selectStep(id);
+      });
+
+      it('should explain that it is capped', () => {
+        expect(el.textContent).toContain('can never run forever');
+      });
+
+      it('should edit the condition like a conditional', async () => {
+        await typeInto(
+          byCy(`condition-variable-${id}`) as HTMLInputElement,
+          'status',
+        );
+        await choose(
+          el.querySelector<HTMLElement>(`#condition-operator-${id}`)!,
+          'Equals',
+        );
+        await typeInto(
+          byCy(`condition-value-${id}`) as HTMLInputElement,
+          'DONE',
+        );
+
+        expect(steps()[0].condition).toEqual({
+          variable: 'status',
+          operator: 'eq',
+          value: 'DONE',
+        });
+      });
+
+      it('should hide the value box for a unary operator', async () => {
+        await choose(
+          el.querySelector<HTMLElement>(`#condition-operator-${id}`)!,
+          'Is truthy',
+        );
+
+        expect(
+          el.querySelector(`[data-cy="condition-value-${id}"]`),
+        ).toBeNull();
+      });
+
+      it('should show the default tries and wait', () => {
+        expect((byCy(`step-attempts-${id}`) as HTMLInputElement).value).toBe(
+          '10',
+        );
+        expect((byCy(`step-delay-${id}`) as HTMLInputElement).value).toBe(
+          '1000',
+        );
+      });
+
+      it('should save the most tries and the wait', async () => {
+        await typeInto(byCy(`step-attempts-${id}`) as HTMLInputElement, '4');
+        await typeInto(byCy(`step-delay-${id}`) as HTMLInputElement, '250');
+
+        expect(steps()[0]).toMatchObject({ maxAttempts: 4, delayMs: 250 });
+      });
+
+      it('should bound the inputs at the hard limits', () => {
+        expect(byCy(`step-attempts-${id}`).getAttribute('max')).toBe('50');
+        expect(byCy(`step-attempts-${id}`).getAttribute('min')).toBe('1');
+        expect(byCy(`step-delay-${id}`).getAttribute('max')).toBe('30000');
+      });
+    });
+
+    it('should offer the new types in the type menu', async () => {
+      const id = service.addStep(wfId, 'show-toast');
+      await selectStep(id);
+      el.querySelector<HTMLElement>(`#step-type-${id}`)!.click();
+      await fixture.whenStable();
+
+      const options = Array.from(
+        document.querySelectorAll('hlm-select-item'),
+      ).map(i => i.textContent?.trim());
+      expect(options).toEqual(
+        expect.arrayContaining(['Delay', 'Refresh data', 'Repeat until']),
+      );
     });
   });
 

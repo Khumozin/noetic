@@ -92,17 +92,21 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
               (picked)="_workflowsService.selectStep($event)"
               (remove)="_workflowsService.removeStep(wf.id, $event)" />
 
-            @if (step.type === 'conditional') {
+            @if (step.type === 'conditional' || step.type === 'repeat-until') {
               <div class="mt-2 ml-6 flex flex-col gap-2">
-                @for (branch of branches; track branch.key) {
+                @for (branch of branchesFor(step); track branch.key) {
                   <div
                     role="group"
                     class="flex flex-col gap-2"
                     [attr.aria-label]="branch.label + ' branch'">
                     <h4
                       class="mt-1 text-xs font-semibold tracking-wider uppercase"
-                      [class.text-success]="branch.key === 'thenSteps'"
-                      [class.text-destructive]="branch.key === 'elseSteps'">
+                      [class.text-success]="
+                        step.type === 'conditional' &&
+                        branch.key === 'thenSteps'
+                      "
+                      [class.text-destructive]="branch.key === 'elseSteps'"
+                      [class.text-workflow]="step.type === 'repeat-until'">
                       {{ branch.label }}
                     </h4>
                     @for (sub of step[branch.key]; track sub.id) {
@@ -185,10 +189,22 @@ export class WorkflowCanvas {
 
   protected readonly stepTypes = STEP_TYPES;
   protected readonly branchStepTypes = BRANCH_STEP_TYPES;
-  protected readonly branches: { key: Branch; label: string }[] = [
+  private readonly _conditionalBranches: { key: Branch; label: string }[] = [
     { key: 'thenSteps', label: 'Then' },
     { key: 'elseSteps', label: 'Else' },
   ];
+  // a repeat-until step keeps the steps it repeats in `thenSteps`
+  private readonly _repeatBranches: { key: Branch; label: string }[] = [
+    { key: 'thenSteps', label: 'Repeat' },
+  ];
+
+  protected branchesFor(step: {
+    type: string;
+  }): { key: Branch; label: string }[] {
+    return step.type === 'repeat-until'
+      ? this._repeatBranches
+      : this._conditionalBranches;
+  }
 
   protected readonly workflow = this._workflowsService.activeWorkflow;
 

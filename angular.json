@@ -127,6 +127,66 @@
           }
         }
       }
+    },
+    "runtime": {
+      "projectType": "application",
+      "root": "projects/runtime",
+      "sourceRoot": "projects/runtime/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/runtime/src/main.ts",
+            "index": "projects/runtime/src/index.html",
+            "tsConfig": "projects/runtime/tsconfig.app.json",
+            "outputPath": "dist/runtime",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/runtime/public"
+              }
+            ],
+            "styles": ["src/styles.css"]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "1.3MB",
+                  "maximumError": "1.6MB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "runtime:build:production"
+            },
+            "development": {
+              "buildTarget": "runtime:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/runtime/src/**/*.ts"]
+          }
+        }
+      }
     }
   }
 }

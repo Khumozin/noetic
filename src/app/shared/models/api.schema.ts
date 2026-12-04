@@ -51,6 +51,12 @@ export const apiEndpointSchema = z.object({
    * placeholders inside its string values are filled from workflow variables.
    */
   requestBodyTemplate: z.string(),
+  /**
+   * Query string parameters, added to any `?...` already in the URL. Values
+   * take `${name}` placeholders; a parameter whose value comes out empty is
+   * left out, so an unset optional filter is not sent as `?status=`.
+   */
+  queryParams: z.array(apiHeaderSchema),
 });
 
 export type ApiEndpoint = z.infer<typeof apiEndpointSchema>;
@@ -84,4 +90,5 @@ export const storedApiEndpointSchema = apiEndpointSchema.extend({
   authValue: z.string().default(''),
   apiKeyHeader: z.string().default(DEFAULT_API_KEY_HEADER),
   requestBodyTemplate: z.string().default(''),
+  queryParams: z.array(storedApiHeaderSchema).default([]),
 });

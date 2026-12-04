@@ -91,6 +91,7 @@ describe('RoutesService', () => {
         lazyLoad: false,
         guards: [],
         redirectTo: null,
+        icon: '',
       });
     });
 

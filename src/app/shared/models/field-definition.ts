@@ -1,29 +1,45 @@
 import { FieldTypeDefinition } from '../models/field';
+import { BadgeField } from '../ui/badge-field/badge-field';
 import { ButtonField } from '../ui/button-field/button-field';
+import { CardField } from '../ui/card-field/card-field';
 import { CheckboxField } from '../ui/checkbox-field/checkbox-field';
 import { DatePickerField } from '../ui/date-picker-field/date-picker-field';
+import { DescriptionListField } from '../ui/description-list-field/description-list-field';
+import { EmptyStateField } from '../ui/empty-state-field/empty-state-field';
 import { HeadingField } from '../ui/heading-field/heading-field';
+import { IconField } from '../ui/icon-field/icon-field';
 import { InlineCodeField } from '../ui/inline-code-field/inline-code-field';
 import { ListField } from '../ui/list-field/list-field';
 import { OtpField } from '../ui/otp-field/otp-field';
 import { ParagraphField } from '../ui/paragraph-field/paragraph-field';
 import { RadioGroupField } from '../ui/radio-group-field/radio-group-field';
 import { SelectField } from '../ui/select-field/select-field';
+import { SeparatorField } from '../ui/separator-field/separator-field';
+import { StatField } from '../ui/stat-field/stat-field';
 import { SwitchField } from '../ui/switch-field/switch-field';
+import { TableField } from '../ui/table-field/table-field';
 import { TextAreaField } from '../ui/text-area-field/text-area-field';
 import { TextBlockField } from '../ui/text-block-field/text-block-field';
 import { TextField } from '../ui/text-field/text-field';
 import { TypographyField } from '../ui/typography-field/typography-field';
 import {
+  API_OPTIONS_SETTINGS,
   APPEARANCE_SETTINGS,
+  BADGE_SETTINGS,
   BUTTON_SETTINGS,
+  CARD_SETTINGS,
   DATA_OPTIONS_SETTINGS,
+  DESCRIPTION_LIST_SETTINGS,
+  EMPTY_STATE_SETTINGS,
   FORM_CONTROL_NAME_SETTINGS,
   HTML_ATTRIBUTES_SETTINGS,
+  ICON_FIELD_SETTINGS,
   INPUT_SETTINGS,
   LABEL_SETTINGS,
   LABEL_SETTINGS_FOR_COMPACT_CONTROL,
   OTP_SETTINGS,
+  STAT_SETTINGS,
+  TABLE_BLOCK_SETTINGS,
   TEXTAREA_SETTINGS,
   VALIDATION_SETTINGS,
 } from './settings';
@@ -480,6 +496,7 @@ export const SELECT_FIELD_DEFINITION: FieldTypeDefinition = {
   },
   settingsConfig: [
     ...DATA_OPTIONS_SETTINGS,
+    ...API_OPTIONS_SETTINGS,
     ...INPUT_SETTINGS,
     ...LABEL_SETTINGS,
     ...APPEARANCE_SETTINGS,
@@ -510,6 +527,7 @@ export const RADIO_GROUP_FIELD_DEFINITION: FieldTypeDefinition = {
   },
   settingsConfig: [
     ...DATA_OPTIONS_SETTINGS,
+    ...API_OPTIONS_SETTINGS,
     ...INPUT_SETTINGS,
     ...LABEL_SETTINGS,
     ...APPEARANCE_SETTINGS,
@@ -662,4 +680,148 @@ export const OTP_FIELD_DEFINITION: FieldTypeDefinition = {
     ...VALIDATION_SETTINGS,
   ],
   component: OtpField,
+};
+
+export const TABLE_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'table',
+  label: 'Table',
+  description: 'A table among the other blocks',
+  icon: 'lucideTable2',
+  defaultConfig: {
+    label: 'Table',
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+  },
+  settingsConfig: [...TABLE_BLOCK_SETTINGS, ...APPEARANCE_SETTINGS],
+  component: TableField,
+};
+
+export const BADGE_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'badge',
+  label: 'Badge',
+  description: 'A small coloured label',
+  icon: 'lucideTag',
+  defaultConfig: {
+    label: 'Badge',
+    content: 'Badge',
+    badgeVariant: 'default',
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+  },
+  settingsConfig: [...BADGE_SETTINGS, ...APPEARANCE_SETTINGS],
+  component: BadgeField,
+};
+
+export const SEPARATOR_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'separator',
+  label: 'Separator',
+  description: 'A thin line between blocks',
+  icon: 'lucideMinus',
+  defaultConfig: {
+    label: 'Separator',
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+  },
+  settingsConfig: [...APPEARANCE_SETTINGS],
+  component: SeparatorField,
+};
+
+export const CARD_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'card',
+  label: 'Card',
+  description: 'A box with a title and text',
+  icon: 'lucideSquare',
+  defaultConfig: {
+    label: 'Card title',
+    hint: '',
+    content: 'Some text',
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+  },
+  settingsConfig: [...CARD_SETTINGS, ...APPEARANCE_SETTINGS],
+  component: CardField,
+};
+
+export const DESCRIPTION_LIST_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'description-list',
+  label: 'Details',
+  description: 'Names and values, like the details of a record',
+  icon: 'lucideListTree',
+  defaultConfig: {
+    label: 'Details',
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+    options: [
+      { label: 'Name', value: 'Value' },
+      { label: 'Created', value: '2026-01-01' },
+    ],
+  },
+  settingsConfig: [...DESCRIPTION_LIST_SETTINGS, ...APPEARANCE_SETTINGS],
+  component: DescriptionListField,
+};
+
+export const EMPTY_STATE_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'empty-state',
+  label: 'Empty state',
+  description: 'An icon, a title, some text and a button',
+  icon: 'lucideInbox',
+  defaultConfig: {
+    label: 'Nothing here yet',
+    content: 'New items will appear here.',
+    icon: 'lucideInbox',
+    actionLabel: '',
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+  },
+  settingsConfig: [...EMPTY_STATE_SETTINGS, ...APPEARANCE_SETTINGS],
+  component: EmptyStateField,
+};
+
+export const ICON_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'icon',
+  label: 'Icon',
+  description: 'A single icon',
+  icon: 'lucideStar',
+  defaultConfig: {
+    label: 'Icon',
+    icon: 'lucideStar',
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+  },
+  settingsConfig: [...ICON_FIELD_SETTINGS, ...APPEARANCE_SETTINGS],
+  component: IconField,
+};
+
+export const STAT_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'stat',
+  label: 'Figure',
+  description: 'A labelled number that counts up',
+  icon: 'lucideHash',
+  defaultConfig: {
+    label: 'Balance',
+    content: '1250.5',
+    numberFormat: 'currency',
+    currency: 'USD',
+    animate: true,
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+  },
+  settingsConfig: [...STAT_SETTINGS, ...APPEARANCE_SETTINGS],
+  component: StatField,
 };
