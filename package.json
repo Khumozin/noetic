@@ -1,6 +1,6 @@
 {
   "name": "noetic",
-  "version": "1.1.0-staging.18",
+  "version": "1.1.0-staging.19",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",

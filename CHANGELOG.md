@@ -1,3 +1,9 @@
+# [1.1.0-staging.19](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.18...v1.1.0-staging.19) (2026-12-04)
+
+### Features
+
+- **tables,dialogs:** add link/hidden/filterable/width columns and explicit dialog action semantics ([#26](https://github.com/Khumozin/noetic/issues/26)) ([21db992](https://github.com/Khumozin/noetic/commit/21db992cd63aedcc3fe920ba7dfec25df346f93b))
+
 # [1.1.0-staging.18](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.17...v1.1.0-staging.18) (2026-12-04)
 
 ### Features
