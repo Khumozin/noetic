@@ -1,5 +1,6 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { HlmDialogService } from '@neotic/helm/dialog';
 import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
@@ -13,6 +14,9 @@ import { Breadcrumb } from '../breadcrumb/breadcrumb';
 import { ImportDialog } from '../import-dialog/import-dialog';
 import { Sidebar } from '../sidebar/sidebar';
 import MainLayout from './main-layout';
+
+@Component({ template: '' })
+class PageStub {}
 
 describe('MainLayout', () => {
   let fixture: ComponentFixture<MainLayout>;
@@ -110,7 +114,11 @@ describe('MainLayout', () => {
         fixture.nativeElement.querySelectorAll('header button'),
       ).map(b => b.getAttribute('aria-label') ?? b.textContent?.trim());
 
-      expect(labels.slice(-3)).toEqual(['Preview', 'Export app', 'Import app']);
+      expect(labels.slice(-4, -1)).toEqual([
+        'Preview',
+        'Export app',
+        'Import app',
+      ]);
     });
 
     it('downloads the active app straight away, with no dialog', () => {
@@ -153,6 +161,43 @@ describe('MainLayout', () => {
       expect(open).toHaveBeenCalledExactlyOnceWith(ImportDialog, {
         contentClass: 'sm:min-w-[600px] sm:max-w-[600px] max-h-[80vh]',
       });
+    });
+  });
+
+  describe('landmarks and headings', () => {
+    it('has exactly one main landmark (no nested <main>)', () => {
+      expect(fixture.nativeElement.querySelectorAll('main')).toHaveLength(1);
+    });
+
+    it('has a level-one heading naming the page, hidden visually', () => {
+      const h1: HTMLElement = fixture.nativeElement.querySelector('h1');
+
+      expect(fixture.nativeElement.querySelectorAll('h1')).toHaveLength(1);
+      expect(h1.classList.contains('sr-only')).toBe(true);
+      expect(h1.textContent?.trim()).toBe('Noetic');
+    });
+
+    it('names the heading after the current page', async () => {
+      TestBed.inject(Router).resetConfig([
+        { path: 'things', data: { breadcrumb: 'Things' }, component: PageStub },
+      ]);
+      await TestBed.inject(Router).navigateByUrl('/things');
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe(
+        'Things',
+      );
+    });
+  });
+
+  describe('theme', () => {
+    it('renders the theme toggle in the header, after Import', () => {
+      const labels = Array.from<HTMLButtonElement>(
+        fixture.nativeElement.querySelectorAll('header button'),
+      ).map(b => b.getAttribute('aria-label') ?? b.textContent?.trim());
+
+      expect(labels.at(-2)).toBe('Import app');
+      expect(labels.at(-1)).toBe('Theme: System');
     });
   });
 
@@ -218,7 +263,7 @@ describe('MainLayout', () => {
           fixture.nativeElement.querySelectorAll('header button'),
         ).map(b => b.getAttribute('aria-label') ?? b.textContent?.trim());
 
-        expect(labels.slice(-5)).toEqual([
+        expect(labels.slice(-6, -1)).toEqual([
           'Undo',
           'Redo',
           'Preview',

@@ -111,4 +111,21 @@ describe('Sidebar', () => {
 
     expect(sidebarEl).not.toBeNull();
   });
+
+  describe('as a landmark', () => {
+    it('is a labelled navigation landmark so its content is not orphaned', () => {
+      const host: HTMLElement = fixture.nativeElement;
+
+      expect(host.getAttribute('role')).toBe('navigation');
+      expect(host.getAttribute('aria-label')).toBe('Main');
+    });
+
+    it('contains the nav links, team switcher and user menu', () => {
+      const host: HTMLElement = fixture.nativeElement;
+
+      expect(host.querySelector('app-nav-main')).not.toBeNull();
+      expect(host.querySelector('app-team-switcher')).not.toBeNull();
+      expect(host.querySelector('app-nav-user')).not.toBeNull();
+    });
+  });
 });

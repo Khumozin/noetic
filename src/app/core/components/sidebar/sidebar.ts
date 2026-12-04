@@ -113,6 +113,9 @@ const data = {
   ],
   selector: 'app-sidebar',
   styles: ``,
+  // the sidebar is the app's main navigation; as a landmark, its content
+  // (nav links, team switcher, user menu) is reachable by landmark
+  host: { role: 'navigation', 'aria-label': 'Main' },
   template: `
     <hlm-sidebar [collapsible]="'icon'" data-cy="sidebar">
       <div hlmSidebarHeader>

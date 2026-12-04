@@ -91,7 +91,7 @@ describe('BuilderLeftPanel', () => {
   describe('field palette', () => {
     it('should render every registered field group', () => {
       const groups = fieldTypes.getAllFieldGroupTypes();
-      const headings = Array.from(el.querySelectorAll('h3')).map(h =>
+      const headings = Array.from(el.querySelectorAll('h2')).map(h =>
         h.textContent?.trim(),
       );
 
@@ -111,6 +111,26 @@ describe('BuilderLeftPanel', () => {
       );
 
       expect(button).toBeTruthy();
+    });
+  });
+
+  describe('accessibility', () => {
+    it('should make each scrollable area a named, keyboard-focusable region', () => {
+      const regions = Array.from(
+        el.querySelectorAll<HTMLElement>('ng-scrollbar'),
+      );
+
+      expect(regions.length).toBeGreaterThan(0);
+      for (const region of regions) {
+        expect(region.getAttribute('role')).toBe('region');
+        expect(region.getAttribute('tabindex')).toBe('0');
+        expect(region.getAttribute('aria-label')).toBeTruthy();
+      }
+    });
+
+    it('should use level-two headings for the palette groups', () => {
+      expect(el.querySelector('h3')).toBeNull();
+      expect(el.querySelectorAll('h2').length).toBeGreaterThan(0);
     });
   });
 });

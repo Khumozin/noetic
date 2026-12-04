@@ -94,16 +94,23 @@ import { FieldButton } from '../field-button/field-button';
           </hlm-tabs-list>
         </div>
         <div hlmTabsContent="elements" class="flex min-h-0 flex-1 flex-col">
-          <ng-scrollbar class="flex-1" visibility="hover">
+          <!-- a scrollable area must be reachable by keyboard so it can be
+               scrolled without a mouse -->
+          <ng-scrollbar
+            class="flex-1"
+            visibility="hover"
+            role="region"
+            aria-label="Form elements"
+            tabindex="0">
             <div class="flex flex-col gap-4 p-4">
               @for (
                 fieldGroupType of _fieldGroupTypes;
                 track fieldGroupType.type
               ) {
                 <div class="flex flex-col gap-2">
-                  <h3 class="text-foreground text-xs font-medium">
+                  <h2 class="text-foreground text-xs font-medium">
                     {{ fieldGroupType.label }}
-                  </h3>
+                  </h2>
 
                   <div
                     class="elements-menu flex flex-col gap-0.5"
@@ -125,7 +132,12 @@ import { FieldButton } from '../field-button/field-button';
         </div>
 
         <div hlmTabsContent="pages" class="flex min-h-0 flex-1 flex-col">
-          <ng-scrollbar class="flex-1" visibility="hover">
+          <ng-scrollbar
+            class="flex-1"
+            visibility="hover"
+            role="region"
+            aria-label="Pages"
+            tabindex="0">
             <ul hlmItemGroup class="gap-2 p-3">
               @for (page of _pagesService.pages(); track page.id) {
                 <li

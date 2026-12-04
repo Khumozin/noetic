@@ -26,9 +26,11 @@ import { RoutesService } from '../../../../../../shared/services/routes-service'
     }),
   ],
   selector: 'app-route-tree-node',
+  // the host is the list item, so the `ul` above it has valid children
+  host: { role: 'listitem' },
   styles: ``,
   template: `
-    <li class="flex flex-col gap-1">
+    <div class="flex flex-col gap-1">
       <div
         class="group hover:bg-muted/50 has-[button[aria-current]]:border-primary/40 has-[button[aria-current]]:bg-primary/5 flex items-center gap-1 rounded-md border border-transparent p-1">
         <button
@@ -102,7 +104,7 @@ import { RoutesService } from '../../../../../../shared/services/routes-service'
           }
         </ul>
       }
-    </li>
+    </div>
   `,
 })
 export class RouteTreeNode {

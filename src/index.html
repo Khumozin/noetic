@@ -9,6 +9,21 @@
     <!-- <link rel="alternate icon"
           type="image/x-icon"
           href="favicon.ico" /> -->
+    <!-- Apply the saved theme before Angular boots so dark never flashes
+         light. Mirrors ThemeService: key `noetic-theme`, "system" or unset
+         follows the OS. -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("noetic-theme");
+          var dark =
+            saved === "dark" ||
+            ((saved === null || saved === "system") &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
   </head>
 
   <body>

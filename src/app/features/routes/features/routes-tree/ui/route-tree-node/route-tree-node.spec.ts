@@ -97,4 +97,28 @@ describe('RouteTreeNode', () => {
 
     expect(el.querySelector(`[data-cy=route-item-${childId}]`)).not.toBeNull();
   });
+
+  describe('list semantics', () => {
+    it('should be the list item itself, so the list above has valid children', () => {
+      const id = service.addRoute(null, { name: 'Home' });
+
+      render(id);
+
+      expect(el.getAttribute('role')).toBe('listitem');
+      expect(el.querySelector('li')).toBeNull(); // no li inside a custom element
+    });
+
+    it('should hold nested children in their own list', () => {
+      const parent = service.addRoute(null, { name: 'Parent' });
+      service.addRoute(parent, { name: 'Child' });
+
+      render(parent);
+
+      const nested = el.querySelector('ul');
+      expect(nested).not.toBeNull();
+      expect(
+        nested!.querySelector(':scope > app-route-tree-node[role="listitem"]'),
+      ).not.toBeNull();
+    });
+  });
 });

@@ -145,7 +145,7 @@ slices like the sibling does.
 - [x] 59. Step Settings panel — header "Step Settings" + step-type subtitle; type-specific fields (reuse `workflow-step-fields`: endpoint/page/dialog/toast pickers, variable name/value, conditional variable/operator/value); "select a step" empty state; edits apply immediately
 - [x] 60. Run Workflow button (manual trigger only) under the canvas; keep `data-cy="run-workflow"`
 - [x] 61. Remove superseded `workflow-detail` form + `workflow-branch-steps` once the above replaces them; keep `data-cy` hooks stable or update specs in the same change
-- [ ] 62. Dark mode + a11y pass (dark mode checked visually in a screenshot; semantics done: real buttons, `aria-pressed`, labelled groups, `aria-hidden` connectors, reduced-motion. **Still open: no AXE tooling in the repo, so AXE is unverified** — add `cypress-axe` or equivalent, then close) — contrast of workflow/success/destructive tints, focus rings, tab order canvas → settings, AXE clean
+- [x] 62. Dark mode + a11y pass — semantics done (real buttons, `aria-pressed`, labelled groups, `aria-hidden` connectors, reduced-motion) and checked once with an AXE run in light and dark, workflow canvas with conditional branches included (see tasks 72–74). No automated AXE check remains: `axe-core` was removed to avoid an extra dependency
 - [x] 63. Vitest (list panel, canvas, step card summaries, settings panel, nested add/delete, selection clearing) + update `workflows.cy.ts` (all existing scenarios still pass on the new UI)
 
 ## Export / import JSON
@@ -171,9 +171,9 @@ gets it for free. Session-only history, not persisted.
 
 ## Theme
 
-- [ ] 72. `ThemeService` (signal; light/dark/system; persisted; class on `<html>`) + `ThemeToggle` in the header
-- [ ] 73. Semantic-token audit — every screen readable in dark mode, AXE contrast AA (workflow canvas covered by 62)
-- [ ] 74. Vitest + Cypress (toggle persists across reload, system preference respected)
+- [x] 72. `ThemeService` (`shared/services/theme-service.ts`: light/dark/system, persisted under `noetic-theme`, toggles the `dark` class on `<html>`, follows the OS live while on "system") + `ThemeToggle` in the header (icon button, Light/Dark/System menu with `menuitemradio` + `aria-checked`). Created at startup via `provideAppInitializer`, and an inline script in `index.html` applies the saved theme before Angular boots so dark never flashes light
+- [x] 73. Semantic-token audit + AXE — added `--warning` token (replaces hard-coded amber/emerald in the import dialog and notification tiles), replaced the undefined `bg-brand` avatar class, and darkened light-theme `--muted-foreground`, `--success`, `--destructive` (and brightened dark `--destructive`) to clear AA on tinted backgrounds. Fixed shell structure an AXE run found on every screen: single `<main>`, a `sr-only` `<h1>` naming the page, labelled sidebar navigation landmark, valid route-tree list markup, labelled builder side panels, focusable scroll regions. All 12 screens passed in light and dark; the AXE tooling was then removed (no extra dependency), and unit tests now lock in the structural fixes
+- [x] 74. Vitest + Cypress (`theme-service`/`theme-toggle` specs; `theme.cy.ts`: persists across reload, saved choice beats OS, follows OS live, no flash of the wrong theme with scripts blocked, applies on every page). Structural a11y fixes covered by unit specs (single `<main>`, `<h1>`, sidebar landmark, list semantics, labelled panels, focusable scroll regions)
 
 ## Table parity
 
@@ -201,6 +201,15 @@ affordance for `form-submit` (see Workflow triggers rules above); only
 - [ ] 81. `RuntimeApiService` — real request (method, url, headers, auth, body), parsed response, surfaced errors; API detail UI gains auth section, body template editor, mock toggle
 - [ ] 82. `call-api` step — `responseMapping` into workflow variables, `${var}` interpolation in url/body/toast text; fire `api-success`/`api-error` triggers (`endpointId` on `WorkflowTrigger`)
 - [ ] 83. Vitest + Cypress (auth header per scheme, mock vs real, response mapping, error branch)
+
+## Accessibility follow-ups (found while doing 73)
+
+Rules: found by the AXE pass and the audit but deliberately not fixed there, because each is a feature or a decision rather than a defect in the change.
+
+- [ ] 86. Builder palette has no keyboard alternative to drag-and-drop — the field palette items are `div cdkDrag`, so a keyboard or screen-reader user cannot add a field at all (WCAG 2.1.1). Add a focusable button per palette item that inserts the field into the selected row (and Space/Enter on it), plus a way to reorder fields from the keyboard
+- [ ] 87. `app.ts` renders a fixed spotlight overlay using `bg-radial-(--spotlight-gradient)`, but `--spotlight-gradient` is defined nowhere, so it paints nothing. Either define the gradient (and check it in both themes) or delete the element
+- [ ] 88. Confirm Enter opens the header menus in a real browser — under Cypress the simulated Enter toggles a `CdkMenuTrigger` open and straight shut (Space and ArrowDown work); the same spartan trigger is used by the team switcher and user menu. Cypress cannot settle this, so check by hand in Chrome/Safari/Firefox
+- [ ] 89. No automated accessibility check remains (`axe-core` was removed to avoid an extra dependency). Before releases, re-check contrast and landmarks by hand (browser devtools accessibility panel or Lighthouse), or revisit a dependency-free check if regressions start slipping through
 
 ## Docs
 
