@@ -1,3 +1,9 @@
+# [1.1.0-staging.21](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.20...v1.1.0-staging.21) (2026-12-04)
+
+### Features
+
+- data driven apps ([#28](https://github.com/Khumozin/noetic/issues/28)) ([15adc66](https://github.com/Khumozin/noetic/commit/15adc662fe6a9fef0e9b5dadb6d66a5db2b30568))
+
 # [1.1.0-staging.20](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.19...v1.1.0-staging.20) (2026-12-04)
 
 ### Features
