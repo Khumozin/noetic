@@ -65,10 +65,17 @@ export function validateApp(app: AngularApp): AppIssue[] {
     }
     for (const row of page.rows) {
       for (const field of row.fields) {
+        const where = `${field.type === 'empty-state' ? 'Empty state' : 'Button'} "${field.label}" on page "${page.name}"`;
+        check('workflow', field.onClickWorkflowId, where);
         check(
-          'workflow',
-          field.onClickWorkflowId,
-          `Button "${field.label}" on page "${page.name}"`,
+          'table',
+          field.tableConfigId,
+          `Table block on page "${page.name}"`,
+        );
+        check(
+          'api',
+          field.optionsEndpointId,
+          `Options of "${field.label}" on page "${page.name}"`,
         );
       }
     }
@@ -89,6 +96,13 @@ export function validateApp(app: AngularApp): AppIssue[] {
   for (const table of app.tables) {
     if (table.dataSourceType === 'api') {
       check('api', table.endpointId, `Table "${table.name}"`);
+    }
+    for (const action of table.toolbarActions ?? []) {
+      check(
+        'workflow',
+        action.workflowId,
+        `Button "${action.label}" above table "${table.name}"`,
+      );
     }
     for (const action of table.rowActions) {
       check(

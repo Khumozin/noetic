@@ -411,4 +411,84 @@ describe('validateApp', () => {
       expect(issues()).toEqual([]);
     });
   });
+
+  describe('blocks and buttons added for apps that run on their own', () => {
+    const putField = (field: Record<string, unknown>) => {
+      const page = pages.addPage({
+        name: 'P',
+        rows: [
+          {
+            id: 'r',
+            fields: [
+              { id: 'f', type: 'text', label: 'L', required: false, ...field },
+            ],
+          },
+        ],
+      });
+      return page;
+    };
+
+    it('should report a table block whose table was deleted', () => {
+      const table = tables.addTable({ name: 'T' });
+      putField({ type: 'table', tableConfigId: table });
+      tables.deleteTable(table);
+
+      expect(messages()).toEqual([
+        'Table block on page "P" points to a table that no longer exists.',
+      ]);
+    });
+
+    it('should accept a table block on an existing table', () => {
+      putField({
+        type: 'table',
+        tableConfigId: tables.addTable({ name: 'T' }),
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should report select options from an endpoint that was deleted', () => {
+      const endpoint = apis.addApi({ name: 'A' });
+      putField({ type: 'select', optionsEndpointId: endpoint });
+      apis.deleteApi(endpoint);
+
+      expect(messages()).toEqual([
+        'Options of "L" on page "P" points to an API endpoint that no longer exists.',
+      ]);
+    });
+
+    it('should report an empty state whose workflow was deleted', () => {
+      const wf = workflows.addWorkflow({ name: 'W' });
+      putField({ type: 'empty-state', onClickWorkflowId: wf });
+      workflows.deleteWorkflow(wf);
+
+      expect(messages()).toEqual([
+        'Empty state "L" on page "P" points to a workflow that no longer exists.',
+      ]);
+    });
+
+    it('should report a toolbar button whose workflow was deleted', () => {
+      const wf = workflows.addWorkflow({ name: 'W' });
+      const table = tables.addTable({ name: 'T' });
+      tables.addToolbarAction(table);
+      tables.updateToolbarAction(
+        table,
+        tables.tables()[0].toolbarActions![0].id,
+        { label: 'Add', workflowId: wf },
+      );
+      workflows.deleteWorkflow(wf);
+
+      expect(messages()).toEqual([
+        'Button "Add" above table "T" points to a workflow that no longer exists.',
+      ]);
+    });
+
+    it('should not treat unset references as dangling', () => {
+      putField({ type: 'table' });
+      putField({ type: 'select' });
+      tables.addToolbarAction(tables.addTable({ name: 'T' }));
+
+      expect(issues()).toEqual([]);
+    });
+  });
 });

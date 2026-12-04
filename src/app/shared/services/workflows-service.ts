@@ -22,6 +22,7 @@ function createStep(type: WorkflowStepType = 'show-toast'): WorkflowStep {
     responseMapping: [],
     delayMs: null,
     maxAttempts: null,
+    passContext: false,
   };
 }
 

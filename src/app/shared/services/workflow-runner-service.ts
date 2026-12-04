@@ -85,6 +85,27 @@ export class WorkflowRunner {
     if (workflow) return this.run(workflow, seed);
   }
 
+  /**
+   * Runs a workflow and reports whether it ran to the end (true) or stopped
+   * on a failed call or a cancel (false); a workflow that no longer exists
+   * reports false. Used where what comes after depends on it, such as a dialog
+   * that closes only when its action worked.
+   */
+  runForResult(workflowId: string, seed?: Variables): Promise<boolean> {
+    const workflow = this._workflows.workflows().find(w => w.id === workflowId);
+    if (!workflow) return Promise.resolve(false);
+    return new Promise<boolean>(resolve => {
+      const returned = this._run(workflow, {
+        callApi: (api, variables) => this._apiRuntime.call(api, variables),
+        onApiResult: (api, result) => this._startApiTriggered(api, result),
+        seed,
+        onDone: resolve,
+      });
+      // a run that is cancelled never reaches the end of its steps
+      if (returned instanceof Promise) returned.catch(() => resolve(false));
+    });
+  }
+
   /** Runs every workflow set to start when `pageId` is entered. */
   runPageEnter(pageId: string): void {
     for (const workflow of this._workflows.workflows()) {
@@ -103,15 +124,7 @@ export class WorkflowRunner {
    * starts the page's `form-submit` workflows. Returns whether it was valid.
    */
   submitForm(pageId: string): boolean {
-    const page = this._pages.pages().find(p => p.id === pageId);
-    if (!page) return false;
-
-    const errors = validateFields(
-      page.rows.flatMap(row => row.fields),
-      this._forms.values(),
-    );
-    this._forms.setErrors(errors);
-    if (Object.keys(errors).length > 0) return false;
+    if (!this.validateForm(pageId)) return false;
 
     for (const workflow of this._workflows.workflows()) {
       if (
@@ -122,6 +135,21 @@ export class WorkflowRunner {
       }
     }
     return true;
+  }
+
+  /**
+   * Checks the form of `pageId` against what was entered and shows the
+   * problems under the fields. True when there are none.
+   */
+  validateForm(pageId: string): boolean {
+    const page = this._pages.pages().find(p => p.id === pageId);
+    if (!page) return false;
+    const errors = validateFields(
+      page.rows.flatMap(row => row.fields),
+      this._forms.values(),
+    );
+    this._forms.setErrors(errors);
+    return Object.keys(errors).length === 0;
   }
 
   /**
@@ -143,6 +171,7 @@ export class WorkflowRunner {
           seed: {
             apiStatus: String(result.status),
             apiError: result.error ?? '',
+            apiMessage: result.message ?? '',
           },
         });
       }
@@ -151,7 +180,7 @@ export class WorkflowRunner {
 
   private _run(
     workflow: Workflow,
-    deps: Pick<RunDeps, 'callApi' | 'onApiResult' | 'seed'>,
+    deps: Pick<RunDeps, 'callApi' | 'onApiResult' | 'seed' | 'onDone'>,
   ): void | Promise<void> {
     const run: ActiveRun = {
       controller: new AbortController(),
@@ -166,7 +195,7 @@ export class WorkflowRunner {
       result = runWorkflow(
         workflow,
         this._notifications.notifications(),
-        id => openDialogById(this._dialogs, id),
+        (id, variables) => openDialogById(this._dialogs, id, variables),
         this._apis.apis(),
         pageId => {
           // in a running app a page is a URL; in the builder it is the selected page
@@ -179,7 +208,8 @@ export class WorkflowRunner {
           base: this._environments.variables(),
           seed: { ...this._forms.values(), ...deps.seed },
           signal: run.controller.signal,
-          refreshData: endpointId => this._apiData.load(endpointId, true),
+          refreshData: endpointId => this._apiData.reload(endpointId),
+          resetForm: () => this._forms.clear(),
         },
       );
     } catch (error) {

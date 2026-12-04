@@ -21,6 +21,10 @@ export const pageDataSourceSchema = z.object({
   /** The name used in `${name.path}`. */
   name: z.string(),
   endpointId: z.string().nullable(),
+  /** Load again when the window is focused again. */
+  refreshOnFocus: z.boolean().optional(),
+  /** Load again every N seconds (empty / 0 = never; at least 5). */
+  refreshSeconds: z.number().optional(),
 });
 
 export type PageDataSource = z.infer<typeof pageDataSourceSchema>;
@@ -76,6 +80,7 @@ export const storedPageSchema = appPageSchema.extend({
       pageDataSourceSchema.extend({
         name: z.string().catch(''),
         endpointId: z.string().nullable().catch(null),
+        refreshSeconds: z.number().optional().catch(undefined),
       }),
     )
     .default([]),

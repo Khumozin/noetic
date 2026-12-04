@@ -83,6 +83,7 @@ describe('ApiRuntimeService', () => {
         statusText: 'Created',
         data: { name: 'Ada' },
         error: null,
+        message: null,
         mock: false,
       });
     });
@@ -122,6 +123,52 @@ describe('ApiRuntimeService', () => {
         error: '404 Not Found',
         data: { detail: 'nope' },
       });
+    });
+
+    it('should carry the server’s own message', async () => {
+      setup(async () =>
+        respond('{"message":"Insufficient funds"}', {
+          status: 400,
+          statusText: 'Bad Request',
+        }),
+      );
+
+      expect(await service.call(endpoint())).toMatchObject({
+        error: '400 Bad Request',
+        message: 'Insufficient funds',
+      });
+    });
+
+    it('should carry a list of validation messages', async () => {
+      setup(async () =>
+        respond('{"message":["amount must be a number","id is required"]}', {
+          status: 400,
+          statusText: 'Bad Request',
+        }),
+      );
+
+      expect((await service.call(endpoint())).message).toBe(
+        'amount must be a number; id is required',
+      );
+    });
+
+    it('should have no message when the body says nothing useful', async () => {
+      setup(async () =>
+        respond('<html>Bad gateway</html>', {
+          status: 502,
+          statusText: 'Bad Gateway',
+        }),
+      );
+
+      expect((await service.call(endpoint())).message).toBeNull();
+    });
+
+    it('should have no message on success', async () => {
+      setup(async () =>
+        respond('{"message":"all good"}', { status: 200, statusText: 'OK' }),
+      );
+
+      expect((await service.call(endpoint())).message).toBeNull();
     });
 
     it('should cope with a missing status text', async () => {

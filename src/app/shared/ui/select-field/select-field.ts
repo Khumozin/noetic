@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmSelectImports } from '@neotic/helm/select';
 import { FormField } from '../../models/field';
+import { fieldOptions } from '../../utils/field-options';
 import { fieldValue } from '../../utils/field-value';
 import {
   getLabelAlignmentClass,
@@ -34,7 +35,7 @@ import {
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
           <hlm-select-group>
-            @for (option of field().options || []; track option.value) {
+            @for (option of choices.options(); track option.value) {
               <hlm-select-item [value]="option.value">
                 {{ option.label }}
               </hlm-select-item>
@@ -42,6 +43,13 @@ import {
           </hlm-select-group>
         </hlm-select-content>
       </hlm-select>
+      @if (choices.status() === 'loading') {
+        <p hlmFieldDescription role="status">Loading options…</p>
+      } @else if (choices.status() === 'error') {
+        <p hlmFieldDescription role="alert" class="text-destructive">
+          Could not load options: {{ choices.error() }}
+        </p>
+      }
     </div>
   `,
 })
@@ -49,6 +57,7 @@ export class SelectField {
   field = input.required<FormField>();
 
   protected readonly state = fieldValue(this.field);
+  protected readonly choices = fieldOptions(this.field);
 
   shouldShowLabel = computed(() =>
     getValueForViewport(this.field().showLabel, 'lg', true),

@@ -159,3 +159,40 @@ describe('workflow schemas', () => {
     });
   });
 });
+
+describe('steps for apps that run on their own', () => {
+  it.each(['copy-to-clipboard', 'reset-form'])(
+    'should know the %s step type',
+    type => {
+      expect(workflowStepTypeSchema.parse(type)).toBe(type);
+    },
+  );
+
+  it('should default passContext to false for an older stored step', () => {
+    expect(
+      storedWorkflowStepSchema.parse({ id: 's', type: 'show-dialog' }),
+    ).toMatchObject({ passContext: false });
+  });
+
+  it('should keep passContext', () => {
+    expect(
+      storedWorkflowStepSchema.parse({
+        id: 's',
+        type: 'show-dialog',
+        passContext: true,
+      }),
+    ).toMatchObject({
+      passContext: true,
+    });
+  });
+
+  it('should repair a passContext that is not true or false', () => {
+    expect(
+      storedWorkflowStepSchema.parse({
+        id: 's',
+        type: 'show-dialog',
+        passContext: 'yes',
+      }).passContext,
+    ).toBe(false);
+  });
+});

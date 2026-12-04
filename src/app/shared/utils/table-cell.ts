@@ -8,10 +8,61 @@ export function rowValue(row: Row, key: string): unknown {
   return Object.hasOwn(row, key) ? row[key] : getByPath(row, key);
 }
 
-/** The text a cell shows (booleans read as Yes/No; missing values are blank). */
+/**
+ * Writes a value the way the column says: money (`ZAR` → R 1 234,50), a
+ * number, a percentage, a date or a date and time. A value that cannot be
+ * read that way (not a number, not a date, an unknown currency) is shown as it
+ * is rather than hidden or turned into "NaN".
+ */
+export function formatValue(value: unknown, column: TableColumn): string {
+  const raw = String(value);
+  const format = column.format ?? 'none';
+  const locale = column.locale?.trim() || undefined;
+  try {
+    switch (format) {
+      case 'currency':
+      case 'number':
+      case 'percent': {
+        if (raw.trim() === '') return raw;
+        const n = Number(value);
+        if (!Number.isFinite(n)) return raw;
+        return new Intl.NumberFormat(
+          locale,
+          format === 'currency'
+            ? { style: 'currency', currency: column.currency?.trim() || 'USD' }
+            : format === 'percent'
+              ? { style: 'percent', maximumFractionDigits: 2 }
+              : {},
+        ).format(n);
+      }
+      case 'date':
+      case 'datetime': {
+        const date = new Date(typeof value === 'number' ? value : raw);
+        if (Number.isNaN(date.getTime())) return raw;
+        return new Intl.DateTimeFormat(locale, {
+          dateStyle: column.dateStyle ?? 'medium',
+          ...(format === 'datetime' ? { timeStyle: 'short' as const } : {}),
+        }).format(date);
+      }
+      default:
+        return raw;
+    }
+  } catch {
+    return raw; // an unknown currency code or locale
+  }
+}
+
+/** The text a cell shows (booleans read as Yes/No, formats applied; missing values are blank). */
 export function cellText(row: Row, column: TableColumn): string {
   const value = rowValue(row, column.key);
   if (column.type === 'boolean') return value ? 'Yes' : 'No';
+  if (value === undefined || value === null) return '';
+  return formatValue(value, column);
+}
+
+/** The value as the row holds it, as text: what is copied, and what a badge is looked up by. */
+export function cellRaw(row: Row, column: TableColumn): string {
+  const value = rowValue(row, column.key);
   return value === undefined || value === null ? '' : String(value);
 }
 

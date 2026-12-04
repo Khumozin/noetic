@@ -11,6 +11,7 @@ import { FormRow } from '../../../../../../shared/models/form';
 import { ApiDataService } from '../../../../../../shared/services/api-data-service';
 import { PageContextService } from '../../../../../../shared/services/page-context-service';
 import { PagesService } from '../../../../../../shared/services/pages-service';
+import { injectPageVariables } from '../../../../../../shared/utils/page-variables';
 import { getValueForViewport } from '../../../../../../shared/utils/responsive-helpers';
 import { FieldPreview } from '../field-preview/field-preview';
 
@@ -22,6 +23,7 @@ const VIEWPORT_WIDTHS = {
 
 @Component({
   imports: [FieldPreview],
+  host: { '(window:focus)': 'onWindowFocus()' },
   selector: 'app-form-preview',
   styles: ``,
   template: `
@@ -90,23 +92,58 @@ export class FormPreview {
 
   private readonly _context = inject(PageContextService);
   private readonly _data = inject(ApiDataService);
+  private readonly _pages = inject(PagesService);
+  private readonly _variables = injectPageVariables();
 
   protected readonly status = computed(() => {
     const id = this.pageId();
-    return id ? this._context.status(id) : null;
+    return id ? this._context.status(id, this._variables?.()) : null;
   });
 
   constructor() {
+    // load again every N seconds, for the data sources that ask for it
+    effect(onCleanup => {
+      const id = this.pageId();
+      const seconds = Math.min(
+        ...(this._pages.pages().find(p => p.id === id)?.dataSources ?? [])
+          .map(s => s.refreshSeconds ?? 0)
+          .filter(n => n > 0),
+        Infinity,
+      );
+      if (!id || !Number.isFinite(seconds)) return;
+      const timer = setInterval(
+        () => {
+          if (!document.hidden) this.retry();
+        },
+        Math.max(seconds, 5) * 1000,
+      );
+      onCleanup(() => clearInterval(timer));
+    });
+
     effect(() => {
       const id = this.pageId();
       this._data.epoch(); // load again after the data was cleared
-      if (id) untracked(() => this._context.loadPage(id));
+      const variables = this._variables?.();
+      if (id) untracked(() => this._context.loadPage(id, false, variables));
     });
+  }
+
+  /** Load again when the user returns to the window, for pages that ask for it. */
+  protected onWindowFocus(): void {
+    const id = this.pageId();
+    if (id && this._wantsFocusRefresh(id)) this.retry();
+  }
+
+  private _wantsFocusRefresh(pageId: string): boolean {
+    return !!this._pages
+      .pages()
+      .find(p => p.id === pageId)
+      ?.dataSources.some(s => s.refreshOnFocus);
   }
 
   protected retry(): void {
     const id = this.pageId();
-    if (id) this._context.loadPage(id, true);
+    if (id) this._context.loadPage(id, true, this._variables?.());
   }
 
   protected readonly deviceWidth = computed(

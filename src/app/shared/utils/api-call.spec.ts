@@ -9,6 +9,7 @@ import {
   interpolateWith,
   lookupIn,
   mockApiResult,
+  serverMessage,
 } from './api-call';
 
 function endpoint(overrides: Partial<ApiEndpoint> = {}): ApiEndpoint {
@@ -786,6 +787,90 @@ describe('buildApiRequest: query parameters, typed values and base URLs', () => 
       expect(body('{"a":"${j:json}"}', { j: '{"admin":true}' })).toEqual({
         a: { admin: true },
       });
+    });
+  });
+
+  describe('serverMessage', () => {
+    it.each([
+      ['message', { message: 'Insufficient funds' }, 'Insufficient funds'],
+      ['error', { error: 'Bad thing' }, 'Bad thing'],
+      ['detail', { detail: 'Not found' }, 'Not found'],
+      ['title', { title: 'Validation failed' }, 'Validation failed'],
+      [
+        'error_description',
+        { error_description: 'Token expired' },
+        'Token expired',
+      ],
+    ])('should read %s', (_name, body, expected) => {
+      expect(serverMessage(body)).toBe(expected);
+    });
+
+    it('should prefer message to the others', () => {
+      expect(serverMessage({ error: 'x', message: 'y' })).toBe('y');
+    });
+
+    it('should join a list of messages (as validation libraries send)', () => {
+      expect(
+        serverMessage({ message: ['a must be a number', 'b is required'] }),
+      ).toBe('a must be a number; b is required');
+    });
+
+    it('should read a message nested in an error object', () => {
+      expect(serverMessage({ error: { message: 'Deep' } })).toBe('Deep');
+    });
+
+    it('should use a short plain-text body', () => {
+      expect(serverMessage('Account not found')).toBe('Account not found');
+    });
+
+    it('should not use a page of HTML as a message', () => {
+      expect(serverMessage('<html><body>Bad gateway</body></html>')).toBeNull();
+    });
+
+    it('should not use a very long text', () => {
+      expect(serverMessage('x'.repeat(400))).toBeNull();
+    });
+
+    it.each([
+      null,
+      undefined,
+      5,
+      true,
+      [],
+      {},
+      { message: '' },
+      { message: '   ' },
+      '',
+    ])('should be null for %j', body => {
+      expect(serverMessage(body)).toBeNull();
+    });
+
+    it('should skip empty entries in a list', () => {
+      expect(serverMessage({ message: ['', 'real'] })).toBe('real');
+    });
+  });
+
+  describe('$message in a response mapping', () => {
+    it('should map the server’s message', () => {
+      const variables: Record<string, string> = {};
+      applyResponseMapping(
+        [{ id: 'm', variable: 'why', path: '$message' }],
+        { ...ok({}), ok: false, message: 'Insufficient funds' },
+        variables,
+      );
+
+      expect(variables).toEqual({ why: 'Insufficient funds' });
+    });
+
+    it('should map empty when there is none', () => {
+      const variables: Record<string, string> = {};
+      applyResponseMapping(
+        [{ id: 'm', variable: 'why', path: '$message' }],
+        ok({}),
+        variables,
+      );
+
+      expect(variables).toEqual({ why: '' });
     });
   });
 });

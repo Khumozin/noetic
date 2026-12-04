@@ -19,6 +19,10 @@ export const dialogActionSchema = z.object({
   variant: dialogActionVariantSchema,
   /** `'close'` / `'submit'` are built-in; any other string is a Workflow id. */
   action: z.string(),
+  /** For a workflow action: check the dialog's form first and do nothing while it is invalid. */
+  submitsForm: z.boolean().optional(),
+  /** For a workflow action: close the dialog once the workflow has run to the end (it stays open when a step failed). */
+  closeWhenDone: z.boolean().optional(),
 });
 
 export type DialogAction = z.infer<typeof dialogActionSchema>;
@@ -73,6 +77,8 @@ export type DialogMetadata = z.infer<typeof dialogMetadataSchema>;
  */
 export const storedDialogActionSchema = dialogActionSchema.extend({
   variant: dialogActionVariantSchema.catch('default'),
+  submitsForm: z.boolean().optional().catch(undefined),
+  closeWhenDone: z.boolean().optional().catch(undefined),
 });
 
 export const storedDialogSchema = appDialogSchema.extend({

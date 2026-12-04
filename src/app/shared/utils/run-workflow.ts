@@ -13,6 +13,7 @@ import {
 import {
   ApiCallResult,
   applyResponseMapping,
+  interpolate,
   mockApiResult,
   Variables,
 } from './api-call';
@@ -36,6 +37,12 @@ export interface RunDeps {
   signal?: AbortSignal;
   /** Fetches an endpoint again for a `refresh-data` step. */
   refreshData?: (endpointId: string, variables: Variables) => Promise<void>;
+  /** Puts text on the clipboard for a `copy-to-clipboard` step. */
+  copyToClipboard?: (text: string) => Promise<void>;
+  /** Clears what was typed into the forms, for a `reset-form` step. */
+  resetForm?: () => void;
+  /** Told how the run ended: true when it ran to the end, false when it stopped (a failed call, a cancel). */
+  onDone?: (completed: boolean) => void;
   /** Waits for a `delay` or between `repeat-until` tries; replaceable in tests. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<boolean>;
 }
@@ -43,7 +50,7 @@ export interface RunDeps {
 interface RunContext {
   variables: Variables;
   notifications: ToastConfig[];
-  openDialog: ((dialogId: string) => void) | undefined;
+  openDialog: ((dialogId: string, context?: Variables) => void) | undefined;
   apis: ApiEndpoint[];
   navigate: ((pageId: string) => void) | undefined;
   deps: RunDeps;
@@ -64,7 +71,7 @@ type Outcome = 'continue' | 'stop';
 export function runWorkflow(
   workflow: Workflow,
   notifications: ToastConfig[],
-  openDialog?: (dialogId: string) => void,
+  openDialog?: (dialogId: string, context?: Variables) => void,
   apis: ApiEndpoint[] = [],
   navigate?: (pageId: string) => void,
   deps: RunDeps = {},
@@ -80,7 +87,12 @@ export function runWorkflow(
   };
 
   const outcome = runSteps(workflow.steps, context);
-  if (outcome instanceof Promise) return outcome.then(() => undefined);
+  if (outcome instanceof Promise) {
+    return outcome.then(done => {
+      deps.onDone?.(done === 'continue');
+    });
+  }
+  deps.onDone?.(outcome === 'continue');
 }
 
 function runSteps(
@@ -116,14 +128,22 @@ function runStep(
       return 'continue';
     }
     case 'show-dialog':
-      if (step.dialogId && openDialog) openDialog(step.dialogId);
+      if (step.dialogId && openDialog) {
+        openDialog(
+          step.dialogId,
+          step.passContext ? { ...variables } : undefined,
+        );
+      }
       return 'continue';
     case 'navigate':
       if (step.pageId && navigate) navigate(step.pageId);
       return 'continue';
     case 'set-variable':
       if (step.variableName) {
-        variables[step.variableName] = step.variableValue ?? '';
+        variables[step.variableName] = interpolate(
+          step.variableValue ?? '',
+          variables,
+        );
       }
       return 'continue';
     case 'call-api':
@@ -147,7 +167,30 @@ function runStep(
     }
     case 'repeat-until':
       return runRepeat(step, context);
+    case 'reset-form':
+      context.deps.resetForm?.();
+      return 'continue';
+    case 'copy-to-clipboard':
+      return copyText(
+        interpolate(step.variableValue ?? '', variables),
+        context,
+      );
   }
+}
+
+async function copyText(text: string, context: RunContext): Promise<Outcome> {
+  const copy =
+    context.deps.copyToClipboard ??
+    ((value: string) => navigator.clipboard.writeText(value));
+  try {
+    await copy(text);
+    toast.success('Copied to clipboard');
+  } catch {
+    toast.error('Could not copy', {
+      description: 'The browser did not allow access to the clipboard.',
+    });
+  }
+  return 'continue';
 }
 
 const toOutcome = (completed: boolean): Outcome =>
@@ -233,7 +276,7 @@ function finishCall(
     });
   } else {
     toast.error(`${api.name} failed`, {
-      description: result.error ?? 'The request failed.',
+      description: result.message ?? result.error ?? 'The request failed.',
     });
   }
 

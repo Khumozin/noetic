@@ -184,4 +184,61 @@ describe('FieldPreview (live)', () => {
       expect(el.querySelector('[role=alert]')).toBeNull();
     });
   });
+
+  describe('a description list', () => {
+    const list = (): FormField => ({
+      id: 'dl',
+      type: 'description-list',
+      label: 'Account',
+      required: false,
+      options: [
+        { label: 'Owner', value: '${who}' },
+        { label: 'Balance', value: 'R ${acct.balance}' },
+        { label: '${who}’s note', value: 'plain' },
+      ],
+    });
+
+    it('should fill ${...} in the values from the page’s data and the forms', async () => {
+      TestBed.inject(FormStateService).set('who', 'Ada');
+      await TestBed.inject(PageContextService).loadPage(pageId);
+
+      await show(list(), pageId);
+
+      const values = Array.from(el.querySelectorAll('dd')).map(d =>
+        d.textContent?.trim(),
+      );
+      expect(values).toEqual(['Ada', 'R 12.5', 'plain']);
+    });
+
+    it('should fill the names too', async () => {
+      TestBed.inject(FormStateService).set('who', 'Ada');
+
+      await show(list(), pageId);
+
+      expect(el.querySelectorAll('dt')[2].textContent).toContain('Ada’s note');
+    });
+
+    it('should show the template as written in the editor', async () => {
+      await show(list(), undefined);
+
+      expect(el.querySelectorAll('dd')[0].textContent).toContain('${who}');
+    });
+  });
+
+  it('should fill the label of an empty state’s button', async () => {
+    TestBed.inject(FormStateService).set('count', '3');
+
+    await show(
+      {
+        id: 'e',
+        type: 'empty-state',
+        label: 'Empty',
+        actionLabel: 'Refresh (${count})',
+        required: false,
+      },
+      pageId,
+    );
+
+    expect(el.querySelector('button')!.textContent).toContain('Refresh (3)');
+  });
 });

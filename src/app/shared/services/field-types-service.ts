@@ -6,12 +6,17 @@ import {
   FieldTypeDefinition,
 } from '../models/field';
 import {
+  BADGE_FIELD_DEFINITION,
   BUTTON_FIELD_DEFINITION,
+  CARD_FIELD_DEFINITION,
   CHECKBOX_FIELD_DEFINITION,
   DATE_PICKER_FIELD_DEFINITION,
+  DESCRIPTION_LIST_FIELD_DEFINITION,
   EMAIL_FIELD_DEFINITION,
+  EMPTY_STATE_FIELD_DEFINITION,
   FILEUPLOAD_FIELD_DEFINITION,
   HEADING_FIELD_DEFINITION,
+  ICON_FIELD_DEFINITION,
   INLINE_CODE_FIELD_DEFINITION,
   LIST_FIELD_DEFINITION,
   NUMBER_FIELD_DEFINITION,
@@ -21,8 +26,10 @@ import {
   RADIO_GROUP_FIELD_DEFINITION,
   RESET_FIELD_DEFINITION,
   SELECT_FIELD_DEFINITION,
+  SEPARATOR_FIELD_DEFINITION,
   SUBMIT_FIELD_DEFINITION,
   SWITCH_FIELD_DEFINITION,
+  TABLE_FIELD_DEFINITION,
   TELEPHONE_FIELD_DEFINITION,
   TEXT_BLOCK_FIELD_DEFINITION,
   TEXT_FIELD_DEFINITION,
@@ -88,6 +95,20 @@ const TYPOGRAPHY_FIELDS_GROUP: FieldGroupDefinition = {
   ]),
 };
 
+const DISPLAY_FIELDS_GROUP: FieldGroupDefinition = {
+  label: 'Display',
+  type: 'display',
+  fieldTypeDefinitions: new Map([
+    ['table', TABLE_FIELD_DEFINITION],
+    ['card', CARD_FIELD_DEFINITION],
+    ['description-list', DESCRIPTION_LIST_FIELD_DEFINITION],
+    ['badge', BADGE_FIELD_DEFINITION],
+    ['empty-state', EMPTY_STATE_FIELD_DEFINITION],
+    ['icon', ICON_FIELD_DEFINITION],
+    ['separator', SEPARATOR_FIELD_DEFINITION],
+  ]),
+};
+
 // plugins add types to groups, so each service needs its own copy; sharing the
 // module-level groups would leak plugins into every later instance
 function cloneGroup(group: FieldGroupDefinition): FieldGroupDefinition {
@@ -105,6 +126,7 @@ export class FieldTypesService {
     ['selection', cloneGroup(SELECTION_FIELDS_GROUP)],
     ['datetime', cloneGroup(DATETIME_FIELDS_GROUP)],
     ['button', cloneGroup(BUTTON_FIELDS_GROUP)],
+    ['display', cloneGroup(DISPLAY_FIELDS_GROUP)],
   ]);
 
   fieldTypes = new Map<FieldType, FieldTypeDefinition>([
@@ -131,6 +153,13 @@ export class FieldTypesService {
     ['button', BUTTON_FIELD_DEFINITION],
     ['submit', SUBMIT_FIELD_DEFINITION],
     ['reset', RESET_FIELD_DEFINITION],
+    ['table', TABLE_FIELD_DEFINITION],
+    ['card', CARD_FIELD_DEFINITION],
+    ['description-list', DESCRIPTION_LIST_FIELD_DEFINITION],
+    ['badge', BADGE_FIELD_DEFINITION],
+    ['empty-state', EMPTY_STATE_FIELD_DEFINITION],
+    ['icon', ICON_FIELD_DEFINITION],
+    ['separator', SEPARATOR_FIELD_DEFINITION],
   ]);
 
   constructor() {

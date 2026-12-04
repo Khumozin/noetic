@@ -10,6 +10,8 @@ export const workflowStepTypeSchema = z.enum([
   'delay',
   'refresh-data',
   'repeat-until',
+  'copy-to-clipboard',
+  'reset-form',
 ]);
 
 export type WorkflowStepType = z.infer<typeof workflowStepTypeSchema>;
@@ -91,6 +93,8 @@ export interface WorkflowStep {
   delayMs: number | null;
   /** For `repeat-until`: the most times its steps run before giving up. */
   maxAttempts: number | null;
+  /** For `show-dialog`: hand the run's variables (a clicked row's `row.*`) to the dialog. */
+  passContext?: boolean;
 }
 
 /** The longest a `delay` step, or one wait of `repeat-until`, may last. */
@@ -116,6 +120,7 @@ export const workflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
     responseMapping: z.array(responseMappingSchema),
     delayMs: z.number().nullable(),
     maxAttempts: z.number().nullable(),
+    passContext: z.boolean().optional(),
   }),
 );
 
@@ -163,6 +168,7 @@ export const storedWorkflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
     responseMapping: z.array(responseMappingSchema).default([]),
     delayMs: z.number().nullable().catch(null),
     maxAttempts: z.number().nullable().catch(null),
+    passContext: z.boolean().catch(false),
   }),
 );
 

@@ -149,9 +149,17 @@ function resolveOnce(
         const home = pageExists(app.homePageId)
           ? app.homePageId
           : (first?.route.pageId ?? null);
-        return pageExists(home)
-          ? { kind: 'page', pageId: home, path: '', trail: [] }
-          : { kind: 'not-found', path };
+        if (!pageExists(home)) return { kind: 'not-found', path };
+        // when a route also reaches the home page, that route is the current one
+        const via = flat.find(f => f.route.pageId === home);
+        return {
+          kind: 'page',
+          pageId: home,
+          path: via?.fullPath ?? '',
+          trail: via
+            ? via.chain.map(c => ({ name: c.route.name, path: c.fullPath }))
+            : [],
+        };
       }
       return { kind: 'not-found', path };
     }

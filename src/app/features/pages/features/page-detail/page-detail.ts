@@ -232,6 +232,34 @@ const EMPTY_PAGE: PageMetadata = {
                     <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
                   </button>
                 </div>
+                <div class="flex items-center gap-2">
+                  <input
+                    hlmInput
+                    type="number"
+                    min="0"
+                    placeholder="Refresh every (s)"
+                    aria-label="Refresh every seconds"
+                    class="min-w-0 flex-1 text-xs"
+                    [attr.data-cy]="'data-source-seconds-' + source.id"
+                    [value]="source.refreshSeconds || ''"
+                    (input)="
+                      _pagesService.updateDataSource(page.id, source.id, {
+                        refreshSeconds: $any($event.target).valueAsNumber || 0,
+                      })
+                    " />
+                  <label class="flex items-center gap-1 text-xs">
+                    <input
+                      type="checkbox"
+                      [attr.data-cy]="'data-source-focus-' + source.id"
+                      [checked]="source.refreshOnFocus ?? false"
+                      (change)="
+                        _pagesService.updateDataSource(page.id, source.id, {
+                          refreshOnFocus: $any($event.target).checked,
+                        })
+                      " />
+                    On focus
+                  </label>
+                </div>
                 <hlm-select
                   [value]="source.endpointId ?? ''"
                   [itemToString]="endpointLabel"

@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { HlmButtonImports } from '@neotic/helm/button';
 import { HlmDialogImports } from '@neotic/helm/dialog';
 import { injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -8,15 +8,27 @@ import { DialogsService } from '../../services/dialogs-service';
 import { PagesService } from '../../services/pages-service';
 import { WorkflowRunner } from '../../services/workflow-runner-service';
 import { WorkflowsService } from '../../services/workflows-service';
+import { PAGE_VARIABLES } from '../../utils/page-variables';
 
 export interface DialogRendererContext {
   dialogId: string;
+  /** What the dialog was opened for, e.g. the clicked row's `row.*` values. */
+  variables?: Record<string, string>;
 }
 
 @Component({
   imports: [HlmButtonImports, HlmDialogImports, FormPreview],
   selector: 'app-dialog-renderer',
   styles: ``,
+  // everything inside the dialog (its page's text, data and tables) can read
+  // what the dialog was opened for
+  providers: [
+    {
+      provide: PAGE_VARIABLES,
+      useFactory: () =>
+        signal(injectBrnDialogContext<DialogRendererContext>().variables ?? {}),
+    },
+  ],
   template: `
     @if (dialog(); as dialog) {
       <div hlmDialogHeader>
@@ -67,6 +79,8 @@ export class DialogRenderer {
     DialogRendererContext & { close: (result?: unknown) => void }
   >();
 
+  private readonly _variables = () => this._context.variables ?? {};
+
   protected readonly dialog = computed(
     () =>
       this._dialogsService
@@ -88,12 +102,28 @@ export class DialogRenderer {
     );
   }
 
-  protected run(action: DialogAction): void {
+  protected async run(action: DialogAction): Promise<void> {
     if (dialogActionKind(action.action) === 'close') {
       this._context.close();
       return;
     }
 
-    this._runner.runById(action.action);
+    // what the dialog was opened for goes into the action's workflow
+    const seed = this._variables();
+
+    if (action.submitsForm) {
+      const page = this.contentPage();
+      if (page && !this._runner.validateForm(page.id)) return;
+    }
+
+    if (action.closeWhenDone) {
+      // stays open when a step failed, so the user can fix it and try again
+      if (await this._runner.runForResult(action.action, seed)) {
+        this._context.close();
+      }
+      return;
+    }
+
+    this._runner.runById(action.action, seed);
   }
 }

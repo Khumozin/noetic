@@ -35,3 +35,44 @@ describe('page data sources', () => {
     expect(Object.keys(parsed)).not.toContain('dataSources');
   });
 });
+
+describe('page data source refresh', () => {
+  const page = { id: 'p', name: 'P', slug: 'p', type: 'form', rows: [] };
+
+  it('should keep the refresh settings', () => {
+    expect(
+      storedPageSchema.parse({
+        ...page,
+        dataSources: [
+          {
+            id: 'd',
+            name: 'a',
+            endpointId: 'e',
+            refreshOnFocus: true,
+            refreshSeconds: 30,
+          },
+        ],
+      }).dataSources[0],
+    ).toMatchObject({ refreshOnFocus: true, refreshSeconds: 30 });
+  });
+
+  it('should leave them unset for an older data source', () => {
+    const source = storedPageSchema.parse({
+      ...page,
+      dataSources: [{ id: 'd', name: 'a', endpointId: 'e' }],
+    }).dataSources[0];
+
+    expect(source.refreshSeconds).toBeUndefined();
+  });
+
+  it('should drop a refresh time that is not a number', () => {
+    expect(
+      storedPageSchema.parse({
+        ...page,
+        dataSources: [
+          { id: 'd', name: 'a', endpointId: 'e', refreshSeconds: 'soon' },
+        ],
+      }).dataSources[0].refreshSeconds,
+    ).toBeUndefined();
+  });
+});

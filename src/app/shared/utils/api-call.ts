@@ -14,6 +14,8 @@ export interface ApiCallResult {
   data: unknown;
   /** Why it failed, for the user; null on success. */
   error: string | null;
+  /** What the server said went wrong (its `message` / `error` / `detail` text), when it said anything. */
+  message?: string | null;
   /** The response came from `mockResponseJson`; nothing was sent. */
   mock: boolean;
 }
@@ -163,8 +165,47 @@ export function applyResponseMapping(
     if (key === '$status') variables[name] = String(result.status);
     else if (key === '$ok') variables[name] = String(result.ok);
     else if (key === '$error') variables[name] = result.error ?? '';
+    else if (key === '$message') variables[name] = result.message ?? '';
     else variables[name] = valueToString(getByPath(result.data, key));
   }
+}
+
+const MESSAGE_KEYS = [
+  'message',
+  'error',
+  'detail',
+  'title',
+  'error_description',
+];
+
+/**
+ * The human-readable reason in an error response: the first of `message`,
+ * `error`, `detail`, `title` that holds text (a list of messages is joined),
+ * or the body itself when it is short plain text. Null when there is none.
+ */
+export function serverMessage(data: unknown): string | null {
+  const asText = (value: unknown): string | null => {
+    if (typeof value === 'string') return value.trim() || null;
+    if (Array.isArray(value)) {
+      const parts = value.map(asText).filter((v): v is string => v !== null);
+      return parts.length ? parts.join('; ') : null;
+    }
+    if (value !== null && typeof value === 'object') {
+      return (
+        MESSAGE_KEYS.map(k =>
+          asText((value as Record<string, unknown>)[k]),
+        ).find(v => v !== null) ?? null
+      );
+    }
+    return null;
+  };
+
+  if (typeof data === 'string') {
+    const text = data.trim();
+    // a short plain answer is a message; a page of HTML is not
+    return text && text.length <= 300 && !text.startsWith('<') ? text : null;
+  }
+  return asText(data);
 }
 
 /** The result of a mocked call: `mockResponseJson`, as JSON if it parses. */

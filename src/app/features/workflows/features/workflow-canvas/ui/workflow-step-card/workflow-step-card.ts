@@ -5,6 +5,8 @@ import {
   lucideAppWindow,
   lucideArrowRight,
   lucideBell,
+  lucideCopy,
+  lucideEraser,
   lucideGitBranch,
   lucidePencil,
   lucideRefreshCw,
@@ -42,6 +44,8 @@ import {
       lucideAppWindow,
       lucideArrowRight,
       lucideBell,
+      lucideCopy,
+      lucideEraser,
       lucideGitBranch,
       lucidePencil,
       lucideRefreshCw,
@@ -141,6 +145,10 @@ export class WorkflowStepCard {
           this._apisService.apis().find(a => a.id === s.endpointId)?.name ??
           'No endpoint selected'
         );
+      case 'copy-to-clipboard':
+        return s.variableValue ? `Copy ${s.variableValue}` : 'Nothing to copy';
+      case 'reset-form':
+        return 'Clear the forms';
       case 'repeat-until': {
         const tries = s.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
         return `${conditionSummary(s.condition)} · up to ${tries} tries`;

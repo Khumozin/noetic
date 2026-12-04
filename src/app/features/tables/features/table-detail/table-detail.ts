@@ -39,6 +39,7 @@ import { TablesService } from '../../../../shared/services/tables-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { TablePreview } from '../../../../shared/ui/table-preview/table-preview';
 import { getByPath } from '../../../../shared/utils/api-call';
+import { TableAdvancedSettings } from '../../ui/table-advanced-settings/table-advanced-settings';
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -72,6 +73,7 @@ const EMPTY_TABLE: TableMetadata = { name: '' };
     HlmLabelImports,
     HlmSelectImports,
     NgIcon,
+    TableAdvancedSettings,
     TablePreview,
   ],
   providers: [
@@ -527,6 +529,8 @@ const EMPTY_TABLE: TableMetadata = { name: '' };
               </div>
             }
           </div>
+
+          <app-table-advanced-settings [table]="table" />
 
           <div class="border-border mt-5 border-t pt-3">
             <span

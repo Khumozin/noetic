@@ -524,3 +524,98 @@ export const HTML_ATTRIBUTES_SETTINGS: FieldGroupSettingsDefinition[] = [
     ],
   },
 ];
+
+const ICON_SETTING = { type: 'icon' as const, key: 'icon', label: 'Icon' };
+
+export const BADGE_SETTINGS: FieldGroupSettingsDefinition[] = [
+  {
+    label: 'Badge',
+    key: 'input',
+    settings: [
+      { type: 'text', key: 'content', label: 'Text' },
+      {
+        type: 'select',
+        key: 'badgeVariant',
+        label: 'Colour',
+        options: [
+          'default',
+          'secondary',
+          'outline',
+          'destructive',
+          'success',
+          'warning',
+          'info',
+        ].map(value => ({ value, label: value })),
+      },
+      ICON_SETTING,
+    ],
+  },
+];
+
+export const CARD_SETTINGS: FieldGroupSettingsDefinition[] = [
+  {
+    label: 'Card',
+    key: 'input',
+    settings: [
+      { type: 'text', key: 'label', label: 'Title' },
+      { type: 'text', key: 'hint', label: 'Subtitle' },
+      { type: 'textarea', key: 'content', label: 'Text' },
+      ICON_SETTING,
+    ],
+  },
+];
+
+export const DESCRIPTION_LIST_SETTINGS: FieldGroupSettingsDefinition[] = [
+  {
+    label: 'Details',
+    key: 'input',
+    settings: [{ type: 'text', key: 'label', label: 'Title' }],
+  },
+  {
+    label: 'Items',
+    key: 'data-options',
+    settings: [
+      { type: 'dynamic-options', key: 'options', label: 'Name and value' },
+    ],
+  },
+];
+
+export const EMPTY_STATE_SETTINGS: FieldGroupSettingsDefinition[] = [
+  {
+    label: 'Empty state',
+    key: 'input',
+    settings: [
+      { type: 'text', key: 'label', label: 'Title' },
+      { type: 'textarea', key: 'content', label: 'Text' },
+      ICON_SETTING,
+      { type: 'text', key: 'actionLabel', label: 'Button' },
+      { type: 'workflow', key: 'onClickWorkflowId', label: 'On Click' },
+    ],
+  },
+];
+
+export const ICON_FIELD_SETTINGS: FieldGroupSettingsDefinition[] = [
+  { label: 'Icon', key: 'input', settings: [ICON_SETTING] },
+];
+
+export const TABLE_BLOCK_SETTINGS: FieldGroupSettingsDefinition[] = [
+  {
+    label: 'Table',
+    key: 'input',
+    settings: [{ type: 'table', key: 'tableConfigId', label: 'Table' }],
+  },
+];
+
+/** Where a select or radio group gets its options from, besides its own list. */
+export const API_OPTIONS_SETTINGS: FieldGroupSettingsDefinition[] = [
+  {
+    label: 'Options from an API',
+    key: 'data-options',
+    settings: [
+      { type: 'endpoint', key: 'optionsEndpointId', label: 'Endpoint' },
+      { type: 'text', key: 'optionsPath', label: 'List at' },
+      { type: 'text', key: 'optionLabelPath', label: 'Show' },
+      { type: 'text', key: 'optionValuePath', label: 'Store' },
+    ],
+  },
+];

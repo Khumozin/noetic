@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { HlmLabelImports } from '@neotic/helm/label';
 import { HlmRadioGroupImports } from '@neotic/helm/radio-group';
 import { FormField } from '../../models/field';
+import { fieldOptions } from '../../utils/field-options';
 import { fieldValue } from '../../utils/field-value';
 import {
   getLabelAlignmentClass,
@@ -33,7 +34,7 @@ import {
       <hlm-radio-group
         [value]="state.value()"
         (valueChange)="state.set('' + ($event ?? ''))">
-        @for (option of field().options || []; track option.value) {
+        @for (option of choices.options(); track option.value) {
           <div class="flex items-center gap-3">
             <hlm-radio
               [inputId]="field().id + '-' + option.value"
@@ -53,6 +54,7 @@ export class RadioGroupField {
   field = input.required<FormField>();
 
   protected readonly state = fieldValue(this.field);
+  protected readonly choices = fieldOptions(this.field);
 
   shouldShowLabel = computed(() =>
     getValueForViewport(this.field().showLabel, 'lg', true),

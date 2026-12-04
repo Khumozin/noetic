@@ -3,7 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
+import { ApisService } from '../../services/apis-service';
 import { DialogsService } from '../../services/dialogs-service';
+import { FormStateService } from '../../services/form-state-service';
 import { NotificationsService } from '../../services/notifications-service';
 import { PagesService } from '../../services/pages-service';
 import { WorkflowsService } from '../../services/workflows-service';
@@ -355,6 +357,181 @@ describe('DialogRenderer', () => {
 
         expect(el.querySelector('[data-cy^="dialog-action-"]')).toBeNull();
       });
+    });
+  });
+
+  describe('opened for a row', () => {
+    const withContext = (variables?: Record<string, string>) => {
+      (context as { variables?: Record<string, string> }).variables = variables;
+    };
+    afterEach(() => withContext(undefined));
+
+    const addWorkflowToast = (title: string) => {
+      const toastId = notifications.addNotification({ name: title, title });
+      const id = workflows.addWorkflow({ name: title });
+      workflows.updateStepById(id, workflows.addStep(id, 'show-toast'), {
+        toastId,
+      });
+      return id;
+    };
+    const addAction = (workflowId: string, patch = {}) => {
+      dialogs.addAction(dialogId);
+      const action = dialogs
+        .dialogs()
+        .find(d => d.id === dialogId)!
+        .actions.at(-1)!;
+      dialogs.updateAction(dialogId, action.id, {
+        action: workflowId,
+        ...patch,
+      });
+      return action.id;
+    };
+    const press = async (actionId: string) => {
+      createComponent();
+      await fixture.whenStable();
+      el.querySelector<HTMLElement>(
+        `[data-cy="dialog-action-${actionId}"]`,
+      )!.click();
+      await fixture.whenStable();
+      await new Promise(resolve => setTimeout(resolve));
+    };
+
+    it('should show the row in the dialog’s page text', async () => {
+      const page = pages.addPage({
+        name: 'Detail',
+        rows: [
+          {
+            id: 'r',
+            fields: [
+              {
+                id: 'h',
+                type: 'heading',
+                label: 'H',
+                content: 'Owner ${row.owner}',
+                required: false,
+              },
+            ],
+          },
+        ],
+      });
+      dialogs.updateDialog(dialogId, { contentPageId: page });
+      withContext({ 'row.owner': 'Ada' });
+      createComponent();
+      await fixture.whenStable();
+
+      expect(el.textContent).toContain('Owner Ada');
+    });
+
+    it('should hand the row to an action’s workflow', async () => {
+      const info = vi.spyOn(toast, 'info');
+      const workflow = addWorkflowToast('Hi ${row.owner}');
+      withContext({ 'row.owner': 'Ada' });
+
+      await press(addAction(workflow));
+
+      expect(info).toHaveBeenCalledWith('Hi Ada', expect.anything());
+    });
+
+    it('should keep the dialog open after a workflow action by default', async () => {
+      const workflow = addWorkflowToast('x');
+
+      await press(addAction(workflow));
+
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    describe('Close when it worked', () => {
+      it('should close once the workflow has run to the end', async () => {
+        const workflow = addWorkflowToast('ok');
+
+        await press(addAction(workflow, { closeWhenDone: true }));
+
+        expect(close).toHaveBeenCalledOnce();
+      });
+
+      it('should stay open when a step failed, so it can be tried again', async () => {
+        const failing = workflows.addWorkflow({ name: 'Fails' });
+        const api = TestBed.inject(ApisService).addApi({
+          name: 'Bad',
+          url: 'not a url',
+          useMock: false,
+        });
+        workflows.updateStepById(
+          failing,
+          workflows.addStep(failing, 'call-api'),
+          { endpointId: api },
+        );
+
+        await press(addAction(failing, { closeWhenDone: true }));
+
+        expect(close).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('Check the form first', () => {
+      const withRequiredField = () => {
+        const page = pages.addPage({
+          name: 'Form',
+          rows: [
+            {
+              id: 'r',
+              fields: [
+                { id: 'f', type: 'text', label: 'Owner name', required: true },
+              ],
+            },
+          ],
+        });
+        dialogs.updateDialog(dialogId, { contentPageId: page });
+      };
+
+      it('should not run the workflow while a required field is empty, and say which', async () => {
+        const info = vi.spyOn(toast, 'info');
+        withRequiredField();
+        const workflow = addWorkflowToast('ran');
+
+        await press(
+          addAction(workflow, { submitsForm: true, closeWhenDone: true }),
+        );
+
+        expect(info).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+        expect(
+          el.querySelector('[data-cy="field-error-ownerName"]')?.textContent,
+        ).toContain('Owner name is required.');
+      });
+
+      it('should run it, and close, once the form is filled in', async () => {
+        const info = vi.spyOn(toast, 'info');
+        withRequiredField();
+        TestBed.inject(FormStateService).set('ownerName', 'Ada');
+        const workflow = addWorkflowToast('ran');
+
+        await press(
+          addAction(workflow, { submitsForm: true, closeWhenDone: true }),
+        );
+
+        expect(info).toHaveBeenCalledWith('ran', expect.anything());
+        expect(close).toHaveBeenCalledOnce();
+      });
+
+      it('should not check anything unless asked', async () => {
+        const info = vi.spyOn(toast, 'info');
+        withRequiredField();
+        const workflow = addWorkflowToast('ran');
+
+        await press(addAction(workflow));
+
+        expect(info).toHaveBeenCalledWith('ran', expect.anything());
+      });
+    });
+
+    it('should still close with a plain Close action', async () => {
+      dialogs.addAction(dialogId);
+      const action = dialogs.dialogs().find(d => d.id === dialogId)!.actions[0];
+
+      await press(action.id);
+
+      expect(close).toHaveBeenCalledOnce();
     });
   });
 });

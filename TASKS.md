@@ -280,19 +280,26 @@ reference UI.
 
 **Phase 2: parity with the reference UI**
 
-- [ ] 116. Table toolbar — column visibility menu, page-size selector (10/20/50/All), first/last page buttons, "N of M rows" and a "No data" state like the reference
-- [ ] 117. Table actions — toolbar buttons ("Add New") that run a workflow, and row actions as an icon dropdown (View, Copy ID…) as an alternative to the button row
-- [ ] 118. Cell formats — currency (ISO code + locale, e.g. ZAR `en-ZA`), number, date/time patterns; badge columns with colour and icon by value (merges 90); copy-to-clipboard cell and a `copy-to-clipboard` workflow step
-- [ ] 119. Faceted filters — status/type multi-select filters above a table (with icons), client-side by default or, optionally, sent as query parameters so the server filters; "Reset filters"
-- [ ] 120. Mixed pages (106) — a page can hold a table block, display blocks and buttons together, so a list and its toolbar/"Add New" share a page
-- [ ] 121. Context for dialogs and pages (107) — a dialog or page opens with variables seeded from a row (`${row.accountId}`), readable in its text, its data sources' URLs and its action workflows; `show-dialog` gets an optional "pass the clicked row"
-- [ ] 122. Dialog actions that submit (91) — an action can validate the dialog's form, run a workflow, and close only on success (stays open with the errors/toast on failure); also a plain "close after running"
-- [ ] 123. Options from an API — select/radio options loaded from an endpoint (`labelPath`, `valuePath`, e.g. owner name shown, account id stored), with loading/error states
-- [ ] 124. API error messages — `${apiMessage}` (the server's `message` / `error` field) alongside `${apiStatus}`/`${apiError}`, and the failure toast shows it instead of only the status text
-- [ ] 125. Auto-refresh — an api-backed table or page can refetch when the window regains focus and/or on an interval (minimum interval, stops on leave), so statuses update by themselves
-- [ ] 126. Display blocks — key/value (description list), card, empty state (icon, title, text, action), badge, separator, icon; enough to rebuild the account detail and "No notifications" screens
-- [ ] 127. Form reset and set-variable (107/108) — `reset-form` step (or "clear after submit"), and `set-variable` fills `${...}` in its value
-- [ ] 128. Banking system app — `docs/examples/banking-system.noetic.json` rebuilt to match the reference UI (accounts, transactions, notifications; add/detail/deposit/transfer dialogs; status and type filters; ZAR; theme), served by the runtime against the real banking-services (docker-compose) with a deploy README; Cypress against stubbed routes; a manual side-by-side checklist against banking-system-ui
+- [x] 116. Table toolbar — optional per table: a Columns menu (show/hide, session only; columns the app hides are not offered), a rows-per-page choice (10 / 20 / 50 / All), first/last page buttons, "N of M rows" (counts what is left after search and filters). Off by default, so existing tables are unchanged
+- [x] 117. Table actions — buttons above the table (label, icon, workflow; they receive a dialog's row if the table is in one) and row actions as a ⋯ icon menu (per-action icons) as an alternative to the button row
+- [x] 118. Cell formats — `currency` (ISO code + locale), `number`, `percent`, `date`, `datetime` (short/medium/long) through `Intl`; a value that cannot be read that way (not a number, not a date, unknown currency) is shown as it is. Badge columns (merges 90) with a colour and an icon per value (new `AppBadge`/`AppIcon`; one icon set, `APP_ICONS`), edited in table settings. Copy button per column and a `copy-to-clipboard` workflow step (text accepts `${...}`; confirms with a toast, says so when the browser refuses)
+- [x] 119. Faceted filters — multi-select filters above a table (values from the data plus the badge values, with their icons), a count on each, combined with each other and with search, and Reset filters. Client mode hides rows; server mode stores the choice in a variable (comma-joined) that an endpoint's query parameter `${variable}` sends, then loads again. No per-value counts
+- [x] 120. Mixed pages (106) — new field types in a Display group: Table (any saved table), Card, Details (names and values), Badge, Empty state, Icon, Separator. A form page can now hold a table next to buttons and text; table pages stay as they were
+- [x] 121. Context for dialogs (107, dialogs only) — `show-dialog` has "Pass the clicked row to the dialog": the dialog's text, its page's data sources, its tables and selects and its action workflows can use `${row.accountId}` etc. A response loaded for one row is kept apart from another's. Pages entered by navigation do not get context (not built)
+- [x] 122. Dialog actions that submit (91) — a workflow action can "Check the form first" (shows the errors, runs nothing) and "Close when it worked" (closes after the workflow ran to the end; stays open with its toast when a step failed). New `runForResult` on the runner
+- [x] 123. Options from an API — select and radio fields can name an endpoint, where its list is, what to show and what to store; loading and error states under a select; shared with other users of the endpoint
+- [x] 124. API error messages — `ApiCallResult.message` (the first of `message`, `error`, `detail`, `title`, `error_description`; lists are joined; short plain text counts, HTML does not), shown in the failure toast, `${apiMessage}` for api-error workflows, `$message` in response mappings, and used in table/option error text
+- [x] 125. Auto-refresh — api tables and page data sources can load again when the window regains focus and/or every N seconds (at least 5; paused while the page is hidden; stopped when the view goes away)
+- [x] 126. Display blocks — see 120; descriptions use `${...}` in names and values, empty states can run a workflow from their button
+- [x] 127. Form reset and set-variable (107/108) — `reset-form` step (clears every form value and error) and `set-variable` fills `${...}` in its value. Still not done: a step that writes a form value
+- [x] 128. Banking system app — `docs/examples/banking-system.noetic.json` (also the runtime's demo app) matches the reference's screens (see `docs/banking-system.md` for the mapping, the known differences and a side-by-side checklist); `cypress/e2e/banking-system.cy.ts` (37 tests) runs it in the run route against stubs of the real routes
+
+**Found while building 116–128**
+
+- [ ] 129. Context for pages reached by navigation — a `navigate` step could hand the clicked row to the page it opens (as dialogs now get it)
+- [ ] 130. A step that writes a form value (`set-field`), so a workflow can pre-fill a form
+- [ ] 131. Counts per value in facet filters, and row selection with a checkbox column
+- [ ] 132. Animated number for a balance (the reference animates it), and currency formatting inside a Details block value
 
 ## Accessibility follow-ups (found while doing 73)
 

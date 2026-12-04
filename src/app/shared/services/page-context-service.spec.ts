@@ -205,4 +205,64 @@ describe('PageContextService', () => {
       expect(context.lookup(pageId)('acct.owner.name')).toBeUndefined();
     });
   });
+
+  describe('with the variables a dialog was opened with', () => {
+    it('should read them by name', () => {
+      expect(
+        context.lookup(pageId, { 'row.accountId': 'a1' })('row.accountId'),
+      ).toBe('a1');
+    });
+
+    it('should prefer them to a form value', () => {
+      TestBed.inject(FormStateService).set('x', 'form');
+
+      expect(context.lookup(pageId, { x: 'dialog' })('x')).toBe('dialog');
+    });
+
+    it('should prefer them to a page data source of the same name', () => {
+      expect(
+        context.lookup(pageId, { 'acct.owner': 'row' })('acct.owner'),
+      ).toBe('row');
+    });
+
+    it('should read a data source loaded for them', async () => {
+      const apis = TestBed.inject(ApisService);
+      const endpoint = apis.addApi({
+        name: 'H',
+        url: 'https://x.test/${row.id}',
+        useMock: false,
+      });
+      const source = pages.addDataSource(pageId);
+      pages.updateDataSource(pageId, source, {
+        name: 'hist',
+        endpointId: endpoint,
+      });
+
+      await context.loadPage(pageId, false, { 'row.id': 'a1' });
+
+      expect(
+        context.lookup(pageId, { 'row.id': 'a1' })('hist.owner.name'),
+      ).toBe('Ada');
+      expect(context.lookup(pageId)('hist.owner.name')).toBeUndefined();
+    });
+
+    it('should report the status of data loaded for them', async () => {
+      const apis = TestBed.inject(ApisService);
+      const endpoint = apis.addApi({
+        name: 'H',
+        url: 'https://x.test/${row.id}',
+        useMock: false,
+      });
+      const source = pages.addDataSource(pageId);
+      pages.updateDataSource(pageId, source, {
+        name: 'hist',
+        endpointId: endpoint,
+      });
+      const vars = { 'row.id': 'a1' };
+
+      await context.loadPage(pageId, false, vars);
+
+      expect(context.status(pageId, vars).state).toBe('ready');
+    });
+  });
 });

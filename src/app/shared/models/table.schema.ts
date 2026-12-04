@@ -18,9 +18,59 @@ export type TableColumnType = z.infer<typeof tableColumnTypeSchema>;
 export const tableRowActionSchema = z.object({
   id: z.string(),
   label: z.string(),
+  /** An app icon name, shown beside the label in a menu. */
   icon: z.string().optional(),
   workflowId: z.string().nullable(),
 });
+
+/** A button above the table (e.g. "Add New") that runs a workflow. */
+export const tableToolbarActionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  icon: z.string().optional(),
+  variant: z.enum(['default', 'outline', 'ghost']).optional(),
+  workflowId: z.string().nullable(),
+});
+
+export type TableToolbarAction = z.infer<typeof tableToolbarActionSchema>;
+
+/**
+ * A facet above the table: pick values of one column (e.g. a status). Client
+ * filters hide rows that are already loaded; server filters put the choice in
+ * a variable named `param` (so an endpoint's query parameter `${param}` sends
+ * it) and load the table again.
+ */
+export const tableFilterSchema = z.object({
+  id: z.string(),
+  columnKey: z.string(),
+  label: z.string(),
+  mode: z.enum(['client', 'server']),
+  /** For server filters: the variable the choice is stored in. */
+  param: z.string(),
+});
+
+export type TableFilter = z.infer<typeof tableFilterSchema>;
+
+export const columnFormatSchema = z.enum([
+  'none',
+  'currency',
+  'number',
+  'percent',
+  'date',
+  'datetime',
+]);
+
+export type ColumnFormat = z.infer<typeof columnFormatSchema>;
+
+export const BADGE_VARIANT_NAMES = [
+  'default',
+  'secondary',
+  'outline',
+  'destructive',
+  'success',
+  'warning',
+  'info',
+] as const;
 
 export type TableRowAction = z.infer<typeof tableRowActionSchema>;
 
@@ -41,7 +91,20 @@ export const tableColumnSchema = z.object({
    * that key's value from the row. Empty = the cell's own value is the URL.
    */
   linkTemplate: z.string(),
+  /** For `badge` columns: how each value looks, by value → badge variant. */
   badgeMap: z.record(z.string(), z.string()).optional(),
+  /** For `badge` columns: an app icon name per value. */
+  badgeIcons: z.record(z.string(), z.string()).optional(),
+  /** How a value is written: money, a number, a percentage, a date. */
+  format: columnFormatSchema.optional(),
+  /** For `currency`: an ISO code such as `ZAR`. */
+  currency: z.string().optional(),
+  /** A locale such as `en-ZA`; empty = the browser's. */
+  locale: z.string().optional(),
+  /** For `date` / `datetime`. */
+  dateStyle: z.enum(['short', 'medium', 'long']).optional(),
+  /** Show a button in each cell that copies the value. */
+  copyable: z.boolean().optional(),
 });
 
 export type TableColumn = z.infer<typeof tableColumnSchema>;
@@ -60,6 +123,22 @@ export const tableConfigSchema = z.object({
   paginated: z.boolean(),
   pageSize: z.number(),
   searchable: z.boolean(),
+  /** A menu to show and hide columns. */
+  columnMenu: z.boolean().optional(),
+  /** A "rows per page" choice (10 / 20 / 50 / All). */
+  pageSizeSelector: z.boolean().optional(),
+  /** "N of M rows" under the table. */
+  rowCount: z.boolean().optional(),
+  /** First / last page buttons next to previous / next. */
+  edgePageButtons: z.boolean().optional(),
+  toolbarActions: z.array(tableToolbarActionSchema).optional(),
+  /** Row actions as buttons (default) or tucked into a "⋯" menu. */
+  rowActionStyle: z.enum(['buttons', 'menu']).optional(),
+  filters: z.array(tableFilterSchema).optional(),
+  /** For api tables: load again when the window is focused again. */
+  refreshOnFocus: z.boolean().optional(),
+  /** For api tables: load again every N seconds (0 or empty = never; at least 5). */
+  refreshSeconds: z.number().optional(),
 });
 
 export type TableConfig = z.infer<typeof tableConfigSchema>;
@@ -87,6 +166,8 @@ export const storedTableColumnSchema = tableColumnSchema.extend({
   hidden: z.boolean().default(false),
   width: z.string().default(''),
   linkTemplate: z.string().default(''),
+  format: columnFormatSchema.optional().catch(undefined),
+  dateStyle: z.enum(['short', 'medium', 'long']).optional().catch(undefined),
 });
 
 export const storedTableRowActionSchema = tableRowActionSchema.extend({
@@ -103,4 +184,6 @@ export const storedTableConfigSchema = tableConfigSchema.extend({
   paginated: z.boolean().default(true),
   pageSize: z.number().catch(10),
   searchable: z.boolean().default(false),
+  rowActionStyle: z.enum(['buttons', 'menu']).optional().catch(undefined),
+  refreshSeconds: z.number().optional().catch(undefined),
 });

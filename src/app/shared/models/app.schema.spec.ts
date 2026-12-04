@@ -170,6 +170,7 @@ describe('storedAppsSchema', () => {
             responseMapping: [],
             delayMs: null,
             maxAttempts: null,
+            passContext: false,
           },
           {
             id: 's2',
@@ -186,6 +187,7 @@ describe('storedAppsSchema', () => {
             responseMapping: [],
             delayMs: null,
             maxAttempts: null,
+            passContext: false,
           },
           {
             id: 's3',
@@ -202,6 +204,7 @@ describe('storedAppsSchema', () => {
             responseMapping: [],
             delayMs: null,
             maxAttempts: null,
+            passContext: false,
           },
         ],
       },

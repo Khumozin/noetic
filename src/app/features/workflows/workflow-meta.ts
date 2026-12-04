@@ -41,6 +41,8 @@ export const STEP_ICONS: Record<WorkflowStepType, string> = {
   delay: 'lucideTimer',
   'refresh-data': 'lucideRefreshCw',
   'repeat-until': 'lucideRepeat',
+  'copy-to-clipboard': 'lucideCopy',
+  'reset-form': 'lucideEraser',
 };
 
 export function operatorLabel(value: ConditionOperator): string {

@@ -51,3 +51,43 @@ describe('storedDialogActionSchema', () => {
     ).toBe('default');
   });
 });
+
+describe('dialog action options', () => {
+  const base = { id: 'a1', label: 'Create', action: 'wf1' };
+
+  it('should leave both unset for an older action', () => {
+    const parsed = storedDialogActionSchema.parse(base);
+
+    expect(parsed.submitsForm).toBeUndefined();
+    expect(parsed.closeWhenDone).toBeUndefined();
+  });
+
+  it('should keep them', () => {
+    expect(
+      storedDialogActionSchema.parse({
+        ...base,
+        submitsForm: true,
+        closeWhenDone: true,
+      }),
+    ).toMatchObject({
+      submitsForm: true,
+      closeWhenDone: true,
+    });
+  });
+
+  it('should drop values that are not true or false', () => {
+    const parsed = storedDialogActionSchema.parse({
+      ...base,
+      submitsForm: 'yes',
+      closeWhenDone: 1,
+    });
+
+    expect(parsed.submitsForm).toBeUndefined();
+    expect(parsed.closeWhenDone).toBeUndefined();
+  });
+
+  it('should treat the options as part of a workflow action only', () => {
+    expect(dialogActionKind('wf1')).toBe('workflow');
+    expect(dialogActionKind('close')).toBe('close');
+  });
+});

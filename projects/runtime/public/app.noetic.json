@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "app": {
-    "id": "7f0f9bd6-3f1c-4b0e-9d52-b4nk1ng00001",
+    "id": "7f0f9bd6-3f1c-4b0e-9d52-b4nk5y5tem01",
     "homePageId": "p-accounts",
     "metadata": {
-      "name": "Banking console",
-      "slug": "banking-console",
-      "description": "Accounts, deposits, transfers and transactions over the banking-services microservices.",
+      "name": "Banking System",
+      "slug": "banking-system",
+      "description": "Accounts, transactions and notifications over the banking-services microservices.",
       "prefix": "bank",
       "version": "1.0.0"
     },
@@ -15,217 +15,18 @@
         "id": "p-accounts",
         "name": "Accounts",
         "slug": "accounts",
-        "type": "table",
+        "type": "form",
         "title": "Accounts",
-        "rows": [],
-        "tableConfigId": "tbl-accounts",
-        "dataSources": []
-      },
-      {
-        "id": "p-new-account",
-        "name": "New account",
-        "slug": "new-account",
-        "type": "form",
-        "title": "New account",
         "rows": [
           {
-            "id": "p-new-account-r0",
+            "id": "p-accounts-r0",
             "fields": [
               {
-                "id": "h1",
-                "type": "heading",
-                "label": "Create account",
+                "id": "f-accounts",
+                "type": "table",
+                "label": "Accounts",
                 "required": false,
-                "content": "Create account",
-                "typographyVariant": "h2"
-              }
-            ]
-          },
-          {
-            "id": "p-new-account-r1",
-            "fields": [
-              {
-                "id": "f-owner",
-                "type": "text",
-                "label": "Owner name",
-                "required": true,
-                "fieldName": "ownerName",
-                "inputType": "text",
-                "placeholder": "Alice Johnson"
-              }
-            ]
-          },
-          {
-            "id": "p-new-account-r2",
-            "fields": [
-              {
-                "id": "f-initial",
-                "type": "text",
-                "label": "Initial balance",
-                "required": true,
-                "fieldName": "initialBalance",
-                "inputType": "number",
-                "placeholder": "1000"
-              }
-            ]
-          },
-          {
-            "id": "p-new-account-r3",
-            "fields": [
-              {
-                "id": "b-create",
-                "type": "button",
-                "label": "Create account",
-                "required": false,
-                "content": "Create account",
-                "variant": "default",
-                "submitsForm": true
-              }
-            ]
-          }
-        ],
-        "tableConfigId": null,
-        "dataSources": []
-      },
-      {
-        "id": "p-deposit",
-        "name": "Deposit",
-        "slug": "deposit",
-        "type": "form",
-        "title": "Deposit",
-        "rows": [
-          {
-            "id": "p-deposit-r0",
-            "fields": [
-              {
-                "id": "h2",
-                "type": "heading",
-                "label": "Deposit",
-                "required": false,
-                "content": "Deposit",
-                "typographyVariant": "h2"
-              }
-            ]
-          },
-          {
-            "id": "p-deposit-r1",
-            "fields": [
-              {
-                "id": "f-dep-acc",
-                "type": "text",
-                "label": "Account ID",
-                "required": true,
-                "fieldName": "accountId",
-                "inputType": "text",
-                "placeholder": ""
-              }
-            ]
-          },
-          {
-            "id": "p-deposit-r2",
-            "fields": [
-              {
-                "id": "f-dep-amount",
-                "type": "text",
-                "label": "Amount",
-                "required": true,
-                "fieldName": "amount",
-                "inputType": "number",
-                "placeholder": "200.50"
-              }
-            ]
-          },
-          {
-            "id": "p-deposit-r3",
-            "fields": [
-              {
-                "id": "b-deposit",
-                "type": "button",
-                "label": "Deposit",
-                "required": false,
-                "content": "Deposit",
-                "variant": "default",
-                "submitsForm": true
-              }
-            ]
-          }
-        ],
-        "tableConfigId": null,
-        "dataSources": []
-      },
-      {
-        "id": "p-transfer",
-        "name": "Transfer",
-        "slug": "transfer",
-        "type": "form",
-        "title": "Transfer",
-        "rows": [
-          {
-            "id": "p-transfer-r0",
-            "fields": [
-              {
-                "id": "h3",
-                "type": "heading",
-                "label": "Transfer",
-                "required": false,
-                "content": "Transfer",
-                "typographyVariant": "h2"
-              }
-            ]
-          },
-          {
-            "id": "p-transfer-r1",
-            "fields": [
-              {
-                "id": "f-from",
-                "type": "text",
-                "label": "From account ID",
-                "required": true,
-                "fieldName": "sourceAccountId",
-                "inputType": "text",
-                "placeholder": ""
-              }
-            ]
-          },
-          {
-            "id": "p-transfer-r2",
-            "fields": [
-              {
-                "id": "f-to",
-                "type": "text",
-                "label": "To account ID",
-                "required": true,
-                "fieldName": "destinationAccountId",
-                "inputType": "text",
-                "placeholder": ""
-              }
-            ]
-          },
-          {
-            "id": "p-transfer-r3",
-            "fields": [
-              {
-                "id": "f-tr-amount",
-                "type": "text",
-                "label": "Amount",
-                "required": true,
-                "fieldName": "amount",
-                "inputType": "number",
-                "placeholder": "50"
-              }
-            ]
-          },
-          {
-            "id": "p-transfer-r4",
-            "fields": [
-              {
-                "id": "b-transfer",
-                "type": "button",
-                "label": "Transfer",
-                "required": false,
-                "content": "Transfer",
-                "variant": "default",
-                "submitsForm": true
+                "tableConfigId": "tbl-accounts"
               }
             ]
           }
@@ -237,33 +38,281 @@
         "id": "p-transactions",
         "name": "Transactions",
         "slug": "transactions",
-        "type": "table",
+        "type": "form",
         "title": "Transactions",
-        "rows": [],
-        "tableConfigId": "tbl-tx",
+        "rows": [
+          {
+            "id": "p-transactions-r0",
+            "fields": [
+              {
+                "id": "f-tx",
+                "type": "table",
+                "label": "Transactions",
+                "required": false,
+                "tableConfigId": "tbl-tx"
+              }
+            ]
+          }
+        ],
+        "tableConfigId": null,
         "dataSources": []
+      },
+      {
+        "id": "p-notifications",
+        "name": "Notifications",
+        "slug": "notifications",
+        "type": "form",
+        "title": "Notifications",
+        "rows": [
+          {
+            "id": "p-notifications-r0",
+            "fields": [
+              {
+                "id": "f-empty",
+                "type": "empty-state",
+                "label": "No notifications",
+                "required": false,
+                "content": "You're all caught up. New notifications will appear here.",
+                "icon": "lucideBell",
+                "actionLabel": "Refresh",
+                "onClickWorkflowId": "wf-refresh-notifications"
+              }
+            ]
+          }
+        ],
+        "tableConfigId": null,
+        "dataSources": []
+      },
+      {
+        "id": "p-account-form",
+        "name": "Account form",
+        "slug": "account-form",
+        "type": "form",
+        "title": "Account form",
+        "rows": [
+          {
+            "id": "p-account-form-r0",
+            "fields": [
+              {
+                "id": "f-owner",
+                "type": "text",
+                "label": "Owner Name",
+                "required": true,
+                "fieldName": "ownerName",
+                "inputType": "text",
+                "placeholder": "Alice Johnson"
+              }
+            ]
+          },
+          {
+            "id": "p-account-form-r1",
+            "fields": [
+              {
+                "id": "f-initial",
+                "type": "text",
+                "label": "Initial Balance",
+                "required": true,
+                "fieldName": "initialBalance",
+                "inputType": "number",
+                "placeholder": "1000"
+              }
+            ]
+          }
+        ],
+        "tableConfigId": null,
+        "dataSources": []
+      },
+      {
+        "id": "p-deposit-form",
+        "name": "Deposit form",
+        "slug": "deposit-form",
+        "type": "form",
+        "title": "Deposit form",
+        "rows": [
+          {
+            "id": "p-deposit-form-r0",
+            "fields": [
+              {
+                "id": "f-dep-acc",
+                "type": "select",
+                "label": "Account",
+                "required": true,
+                "fieldName": "destinationAccountId",
+                "placeholder": "Choose an account",
+                "optionsEndpointId": "ep-accounts",
+                "optionsPath": "",
+                "optionLabelPath": "ownerName",
+                "optionValuePath": "accountId"
+              }
+            ]
+          },
+          {
+            "id": "p-deposit-form-r1",
+            "fields": [
+              {
+                "id": "f-dep-amount",
+                "type": "text",
+                "label": "Amount",
+                "required": true,
+                "fieldName": "amount",
+                "inputType": "number",
+                "placeholder": "200.50"
+              }
+            ]
+          }
+        ],
+        "tableConfigId": null,
+        "dataSources": []
+      },
+      {
+        "id": "p-transfer-form",
+        "name": "Transfer form",
+        "slug": "transfer-form",
+        "type": "form",
+        "title": "Transfer form",
+        "rows": [
+          {
+            "id": "p-transfer-form-r0",
+            "fields": [
+              {
+                "id": "f-src",
+                "type": "select",
+                "label": "Source Account",
+                "required": true,
+                "fieldName": "sourceAccountId",
+                "placeholder": "Choose an account",
+                "optionsEndpointId": "ep-accounts",
+                "optionsPath": "",
+                "optionLabelPath": "ownerName",
+                "optionValuePath": "accountId"
+              }
+            ]
+          },
+          {
+            "id": "p-transfer-form-r1",
+            "fields": [
+              {
+                "id": "f-dst",
+                "type": "select",
+                "label": "Destination Account",
+                "required": true,
+                "fieldName": "destinationAccountId",
+                "placeholder": "Choose an account",
+                "optionsEndpointId": "ep-accounts",
+                "optionsPath": "",
+                "optionLabelPath": "ownerName",
+                "optionValuePath": "accountId"
+              }
+            ]
+          },
+          {
+            "id": "p-transfer-form-r2",
+            "fields": [
+              {
+                "id": "f-tr-amount",
+                "type": "text",
+                "label": "Amount",
+                "required": true,
+                "fieldName": "amount",
+                "inputType": "number",
+                "placeholder": "50"
+              }
+            ]
+          }
+        ],
+        "tableConfigId": null,
+        "dataSources": []
+      },
+      {
+        "id": "p-account-detail",
+        "name": "Account detail",
+        "slug": "account-detail",
+        "type": "form",
+        "title": "Account detail",
+        "rows": [
+          {
+            "id": "p-account-detail-r0",
+            "fields": [
+              {
+                "id": "f-info",
+                "type": "description-list",
+                "label": "Account Information",
+                "required": false,
+                "options": [
+                  {
+                    "label": "Account ID",
+                    "value": "${row.accountId}"
+                  },
+                  {
+                    "label": "Owner Name",
+                    "value": "${row.ownerName}"
+                  },
+                  {
+                    "label": "Created At",
+                    "value": "${row.createdAt}"
+                  },
+                  {
+                    "label": "Current Balance",
+                    "value": "R ${account.balance}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "p-account-detail-r1",
+            "fields": [
+              {
+                "id": "f-sep",
+                "type": "separator",
+                "label": "Separator",
+                "required": false
+              }
+            ]
+          },
+          {
+            "id": "p-account-detail-r2",
+            "fields": [
+              {
+                "id": "f-h",
+                "type": "heading",
+                "label": "Transaction History",
+                "required": false,
+                "content": "Transaction History",
+                "typographyVariant": "h4"
+              }
+            ]
+          },
+          {
+            "id": "p-account-detail-r3",
+            "fields": [
+              {
+                "id": "f-hist",
+                "type": "table",
+                "label": "History",
+                "required": false,
+                "tableConfigId": "tbl-account-tx"
+              }
+            ]
+          }
+        ],
+        "tableConfigId": null,
+        "dataSources": [
+          {
+            "id": "ds-account",
+            "name": "account",
+            "endpointId": "ep-account-get"
+          }
+        ]
       }
     ],
     "notifications": [
       {
-        "id": "n-created",
+        "id": "n-account-created",
         "name": "Account created",
         "title": "Account created",
-        "description": "Owner ${ownerName}",
+        "description": "Created the account for ${ownerName}.",
         "variant": "success",
-        "duration": 6000,
-        "closeButton": true,
-        "dismissible": true,
-        "position": "default",
-        "invert": false,
-        "important": false
-      },
-      {
-        "id": "n-balance",
-        "name": "Balance",
-        "title": "Balance",
-        "description": "Account ${row.accountId}: ${balance}",
-        "variant": "info",
         "duration": 6000,
         "closeButton": true,
         "dismissible": true,
@@ -273,22 +322,9 @@
       },
       {
         "id": "n-deposit",
-        "name": "Deposit sent",
-        "title": "Deposit sent",
-        "description": "Transaction ${transactionId} is ${status}",
-        "variant": "info",
-        "duration": 6000,
-        "closeButton": true,
-        "dismissible": true,
-        "position": "default",
-        "invert": false,
-        "important": false
-      },
-      {
-        "id": "n-transfer-ok",
-        "name": "Transfer completed",
-        "title": "Transfer completed",
-        "description": "Transaction ${transactionId}",
+        "name": "Deposit created",
+        "title": "Deposit created",
+        "description": "Transaction ${transactionId} is ${status}.",
         "variant": "success",
         "duration": 6000,
         "closeButton": true,
@@ -298,11 +334,11 @@
         "important": false
       },
       {
-        "id": "n-transfer-bad",
-        "name": "Transfer failed",
-        "title": "Transfer failed",
-        "description": "Transaction ${transactionId} ended as ${status}",
-        "variant": "error",
+        "id": "n-transfer",
+        "name": "Transfer created",
+        "title": "Transfer created",
+        "description": "Transaction ${transactionId} is ${status}.",
+        "variant": "success",
         "duration": 6000,
         "closeButton": true,
         "dismissible": true,
@@ -311,10 +347,23 @@
         "important": false
       },
       {
-        "id": "n-tx-updated",
+        "id": "n-updated",
         "name": "Transaction updated",
         "title": "Transaction updated",
-        "description": "${row.transactionId} is now ${status}",
+        "description": "${row.transactionId} is now ${status}.",
+        "variant": "info",
+        "duration": 6000,
+        "closeButton": true,
+        "dismissible": true,
+        "position": "default",
+        "invert": false,
+        "important": false
+      },
+      {
+        "id": "n-none",
+        "name": "No new notifications",
+        "title": "No new notifications",
+        "description": "You're all caught up.",
         "variant": "info",
         "duration": 6000,
         "closeButton": true,
@@ -326,11 +375,40 @@
     ],
     "workflows": [
       {
-        "id": "wf-create",
+        "id": "wf-open-add-account",
+        "name": "Open: Add account",
+        "steps": [
+          {
+            "id": "s",
+            "type": "show-dialog",
+            "toastId": null,
+            "dialogId": "d-add-account",
+            "endpointId": null,
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": null,
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
+          }
+        ],
+        "variables": {},
+        "trigger": {
+          "type": "manual",
+          "pageId": null,
+          "endpointId": null
+        }
+      },
+      {
+        "id": "wf-create-account",
         "name": "Create account",
         "steps": [
           {
-            "id": "s-create",
+            "id": "s1",
             "type": "call-api",
             "toastId": null,
             "dialogId": null,
@@ -341,20 +419,15 @@
             "elseSteps": [],
             "variableName": null,
             "variableValue": null,
-            "responseMapping": [
-              {
-                "id": "m1",
-                "variable": "newAccountId",
-                "path": "accountId"
-              }
-            ],
+            "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-created",
+            "id": "s2",
             "type": "show-toast",
-            "toastId": "n-created",
+            "toastId": "n-account-created",
             "dialogId": null,
             "endpointId": null,
             "pageId": null,
@@ -365,10 +438,11 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-refresh-accounts",
+            "id": "s3",
             "type": "refresh-data",
             "toastId": null,
             "dialogId": null,
@@ -381,15 +455,16 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-go-accounts",
-            "type": "navigate",
+            "id": "s4",
+            "type": "reset-form",
             "toastId": null,
             "dialogId": null,
             "endpointId": null,
-            "pageId": "p-accounts",
+            "pageId": null,
             "condition": null,
             "thenSteps": [],
             "elseSteps": [],
@@ -397,47 +472,26 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           }
         ],
         "variables": {},
         "trigger": {
-          "type": "form-submit",
-          "pageId": "p-new-account",
+          "type": "manual",
+          "pageId": null,
           "endpointId": null
         }
       },
       {
-        "id": "wf-balance",
-        "name": "Show balance",
+        "id": "wf-view-account",
+        "name": "Open: Account details",
         "steps": [
           {
-            "id": "s-balance",
-            "type": "call-api",
+            "id": "s",
+            "type": "show-dialog",
             "toastId": null,
-            "dialogId": null,
-            "endpointId": "ep-account-balance",
-            "pageId": null,
-            "condition": null,
-            "thenSteps": [],
-            "elseSteps": [],
-            "variableName": null,
-            "variableValue": null,
-            "responseMapping": [
-              {
-                "id": "m1",
-                "variable": "balance",
-                "path": "balance"
-              }
-            ],
-            "delayMs": null,
-            "maxAttempts": null
-          },
-          {
-            "id": "s-balance-toast",
-            "type": "show-toast",
-            "toastId": "n-balance",
-            "dialogId": null,
+            "dialogId": "d-account-detail",
             "endpointId": null,
             "pageId": null,
             "condition": null,
@@ -447,7 +501,95 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": true
+          }
+        ],
+        "variables": {},
+        "trigger": {
+          "type": "manual",
+          "pageId": null,
+          "endpointId": null
+        }
+      },
+      {
+        "id": "wf-copy-account-id",
+        "name": "Copy account ID",
+        "steps": [
+          {
+            "id": "s",
+            "type": "copy-to-clipboard",
+            "toastId": null,
+            "dialogId": null,
+            "endpointId": null,
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": "${row.accountId}",
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
+          }
+        ],
+        "variables": {},
+        "trigger": {
+          "type": "manual",
+          "pageId": null,
+          "endpointId": null
+        }
+      },
+      {
+        "id": "wf-open-deposit",
+        "name": "Open: New deposit",
+        "steps": [
+          {
+            "id": "s",
+            "type": "show-dialog",
+            "toastId": null,
+            "dialogId": "d-deposit",
+            "endpointId": null,
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": null,
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
+          }
+        ],
+        "variables": {},
+        "trigger": {
+          "type": "manual",
+          "pageId": null,
+          "endpointId": null
+        }
+      },
+      {
+        "id": "wf-open-transfer",
+        "name": "Open: New transfer",
+        "steps": [
+          {
+            "id": "s",
+            "type": "show-dialog",
+            "toastId": null,
+            "dialogId": "d-transfer",
+            "endpointId": null,
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": null,
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
           }
         ],
         "variables": {},
@@ -459,10 +601,10 @@
       },
       {
         "id": "wf-deposit",
-        "name": "Make deposit",
+        "name": "Create deposit",
         "steps": [
           {
-            "id": "s-deposit",
+            "id": "s1",
             "type": "call-api",
             "toastId": null,
             "dialogId": null,
@@ -486,10 +628,11 @@
               }
             ],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-deposit-toast",
+            "id": "s2",
             "type": "show-toast",
             "toastId": "n-deposit",
             "dialogId": null,
@@ -502,10 +645,11 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-refresh-tx",
+            "id": "s3",
             "type": "refresh-data",
             "toastId": null,
             "dialogId": null,
@@ -518,22 +662,57 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
+          },
+          {
+            "id": "s4",
+            "type": "refresh-data",
+            "toastId": null,
+            "dialogId": null,
+            "endpointId": "ep-accounts",
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": null,
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
+          },
+          {
+            "id": "s5",
+            "type": "reset-form",
+            "toastId": null,
+            "dialogId": null,
+            "endpointId": null,
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": null,
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
           }
         ],
         "variables": {},
         "trigger": {
-          "type": "form-submit",
-          "pageId": "p-deposit",
+          "type": "manual",
+          "pageId": null,
           "endpointId": null
         }
       },
       {
         "id": "wf-transfer",
-        "name": "Make transfer",
+        "name": "Create transfer",
         "steps": [
           {
-            "id": "s-transfer",
+            "id": "s1",
             "type": "call-api",
             "toastId": null,
             "dialogId": null,
@@ -557,111 +736,15 @@
               }
             ],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-poll",
-            "type": "repeat-until",
-            "toastId": null,
+            "id": "s2",
+            "type": "show-toast",
+            "toastId": "n-transfer",
             "dialogId": null,
             "endpointId": null,
-            "pageId": null,
-            "condition": {
-              "variable": "status",
-              "operator": "neq",
-              "value": "PENDING"
-            },
-            "thenSteps": [
-              {
-                "id": "s-poll-get",
-                "type": "call-api",
-                "toastId": null,
-                "dialogId": null,
-                "endpointId": "ep-tx-get",
-                "pageId": null,
-                "condition": null,
-                "thenSteps": [],
-                "elseSteps": [],
-                "variableName": null,
-                "variableValue": null,
-                "responseMapping": [
-                  {
-                    "id": "m1",
-                    "variable": "status",
-                    "path": "status"
-                  }
-                ],
-                "delayMs": null,
-                "maxAttempts": null
-              }
-            ],
-            "elseSteps": [],
-            "variableName": null,
-            "variableValue": null,
-            "responseMapping": [],
-            "delayMs": 1000,
-            "maxAttempts": 10
-          },
-          {
-            "id": "s-outcome",
-            "type": "conditional",
-            "toastId": null,
-            "dialogId": null,
-            "endpointId": null,
-            "pageId": null,
-            "condition": {
-              "variable": "status",
-              "operator": "eq",
-              "value": "COMPLETED"
-            },
-            "thenSteps": [
-              {
-                "id": "s-ok",
-                "type": "show-toast",
-                "toastId": "n-transfer-ok",
-                "dialogId": null,
-                "endpointId": null,
-                "pageId": null,
-                "condition": null,
-                "thenSteps": [],
-                "elseSteps": [],
-                "variableName": null,
-                "variableValue": null,
-                "responseMapping": [],
-                "delayMs": null,
-                "maxAttempts": null
-              }
-            ],
-            "elseSteps": [
-              {
-                "id": "s-bad",
-                "type": "show-toast",
-                "toastId": "n-transfer-bad",
-                "dialogId": null,
-                "endpointId": null,
-                "pageId": null,
-                "condition": null,
-                "thenSteps": [],
-                "elseSteps": [],
-                "variableName": null,
-                "variableValue": null,
-                "responseMapping": [],
-                "delayMs": null,
-                "maxAttempts": null
-              }
-            ],
-            "variableName": null,
-            "variableValue": null,
-            "responseMapping": [],
-            "delayMs": null,
-            "maxAttempts": null
-          },
-          {
-            "id": "s-refresh-accounts2",
-            "type": "refresh-data",
-            "toastId": null,
-            "dialogId": null,
-            "endpointId": "ep-accounts",
             "pageId": null,
             "condition": null,
             "thenSteps": [],
@@ -670,10 +753,11 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-refresh-tx2",
+            "id": "s3",
             "type": "refresh-data",
             "toastId": null,
             "dialogId": null,
@@ -686,13 +770,48 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
+          },
+          {
+            "id": "s4",
+            "type": "refresh-data",
+            "toastId": null,
+            "dialogId": null,
+            "endpointId": "ep-accounts",
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": null,
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
+          },
+          {
+            "id": "s5",
+            "type": "reset-form",
+            "toastId": null,
+            "dialogId": null,
+            "endpointId": null,
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": null,
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
           }
         ],
         "variables": {},
         "trigger": {
-          "type": "form-submit",
-          "pageId": "p-transfer",
+          "type": "manual",
+          "pageId": null,
           "endpointId": null
         }
       },
@@ -701,7 +820,7 @@
         "name": "Complete transaction",
         "steps": [
           {
-            "id": "s-complete",
+            "id": "s1",
             "type": "call-api",
             "toastId": null,
             "dialogId": null,
@@ -720,12 +839,13 @@
               }
             ],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-complete-toast",
+            "id": "s2",
             "type": "show-toast",
-            "toastId": "n-tx-updated",
+            "toastId": "n-updated",
             "dialogId": null,
             "endpointId": null,
             "pageId": null,
@@ -736,10 +856,11 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-complete-refresh",
+            "id": "s3",
             "type": "refresh-data",
             "toastId": null,
             "dialogId": null,
@@ -752,7 +873,8 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           }
         ],
         "variables": {},
@@ -767,7 +889,7 @@
         "name": "Fail transaction",
         "steps": [
           {
-            "id": "s-fail",
+            "id": "s1",
             "type": "call-api",
             "toastId": null,
             "dialogId": null,
@@ -786,12 +908,13 @@
               }
             ],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-fail-toast",
+            "id": "s2",
             "type": "show-toast",
-            "toastId": "n-tx-updated",
+            "toastId": "n-updated",
             "dialogId": null,
             "endpointId": null,
             "pageId": null,
@@ -802,10 +925,11 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
           },
           {
-            "id": "s-fail-refresh",
+            "id": "s3",
             "type": "refresh-data",
             "toastId": null,
             "dialogId": null,
@@ -818,7 +942,37 @@
             "variableValue": null,
             "responseMapping": [],
             "delayMs": null,
-            "maxAttempts": null
+            "maxAttempts": null,
+            "passContext": false
+          }
+        ],
+        "variables": {},
+        "trigger": {
+          "type": "manual",
+          "pageId": null,
+          "endpointId": null
+        }
+      },
+      {
+        "id": "wf-refresh-notifications",
+        "name": "Refresh notifications",
+        "steps": [
+          {
+            "id": "s",
+            "type": "show-toast",
+            "toastId": "n-none",
+            "dialogId": null,
+            "endpointId": null,
+            "pageId": null,
+            "condition": null,
+            "thenSteps": [],
+            "elseSteps": [],
+            "variableName": null,
+            "variableValue": null,
+            "responseMapping": [],
+            "delayMs": null,
+            "maxAttempts": null,
+            "passContext": false
           }
         ],
         "variables": {},
@@ -831,12 +985,20 @@
     ],
     "tables": [
       {
+        "paginated": true,
+        "pageSize": 10,
+        "searchable": true,
+        "columnMenu": true,
+        "pageSizeSelector": true,
+        "rowCount": true,
+        "edgePageButtons": true,
+        "rowActionStyle": "menu",
+        "staticData": [],
+        "rowsPath": "",
+        "dataSourceType": "api",
         "id": "tbl-accounts",
         "name": "Accounts",
-        "dataSourceType": "api",
-        "staticData": [],
         "endpointId": "ep-accounts",
-        "rowsPath": "",
         "columns": [
           {
             "id": "c-accountId",
@@ -847,15 +1009,16 @@
             "filterable": false,
             "hidden": false,
             "width": "",
-            "linkTemplate": ""
+            "linkTemplate": "",
+            "copyable": true
           },
           {
             "id": "c-ownerName",
             "key": "ownerName",
-            "header": "Owner",
+            "header": "Owner Name",
             "type": "text",
             "sortable": true,
-            "filterable": true,
+            "filterable": false,
             "hidden": false,
             "width": "",
             "linkTemplate": ""
@@ -869,38 +1032,65 @@
             "filterable": false,
             "hidden": false,
             "width": "",
-            "linkTemplate": ""
+            "linkTemplate": "",
+            "format": "currency",
+            "currency": "ZAR",
+            "locale": "en-ZA"
           },
           {
             "id": "c-createdAt",
             "key": "createdAt",
-            "header": "Created",
+            "header": "Created At",
             "type": "date",
             "sortable": true,
             "filterable": false,
             "hidden": false,
             "width": "",
-            "linkTemplate": ""
+            "linkTemplate": "",
+            "format": "datetime",
+            "locale": "en-ZA"
           }
         ],
         "rowActions": [
           {
-            "id": "ra-balance",
-            "label": "Balance",
-            "workflowId": "wf-balance"
+            "id": "ra-view",
+            "label": "View",
+            "icon": "lucideEye",
+            "workflowId": "wf-view-account"
+          },
+          {
+            "id": "ra-copy",
+            "label": "Copy ID",
+            "icon": "lucideCopy",
+            "workflowId": "wf-copy-account-id"
           }
         ],
-        "paginated": true,
-        "pageSize": 10,
-        "searchable": true
+        "toolbarActions": [
+          {
+            "id": "ta-add",
+            "label": "Add New",
+            "icon": "lucidePlus",
+            "variant": "outline",
+            "workflowId": "wf-open-add-account"
+          }
+        ],
+        "refreshOnFocus": true
       },
       {
+        "paginated": true,
+        "pageSize": 10,
+        "searchable": true,
+        "columnMenu": true,
+        "pageSizeSelector": true,
+        "rowCount": true,
+        "edgePageButtons": true,
+        "rowActionStyle": "menu",
+        "staticData": [],
+        "rowsPath": "",
+        "dataSourceType": "api",
         "id": "tbl-tx",
         "name": "Transactions",
-        "dataSourceType": "api",
-        "staticData": [],
         "endpointId": "ep-tx-list",
-        "rowsPath": "",
         "columns": [
           {
             "id": "c-transactionId",
@@ -911,40 +1101,27 @@
             "filterable": false,
             "hidden": false,
             "width": "",
-            "linkTemplate": ""
+            "linkTemplate": "",
+            "copyable": true
           },
           {
             "id": "c-transactionType",
             "key": "transactionType",
             "header": "Type",
-            "type": "text",
-            "sortable": true,
-            "filterable": true,
-            "hidden": false,
-            "width": "",
-            "linkTemplate": ""
-          },
-          {
-            "id": "c-amount",
-            "key": "amount",
-            "header": "Amount",
-            "type": "number",
+            "type": "badge",
             "sortable": true,
             "filterable": false,
             "hidden": false,
             "width": "",
-            "linkTemplate": ""
-          },
-          {
-            "id": "c-status",
-            "key": "status",
-            "header": "Status",
-            "type": "text",
-            "sortable": true,
-            "filterable": true,
-            "hidden": false,
-            "width": "",
-            "linkTemplate": ""
+            "linkTemplate": "",
+            "badgeMap": {
+              "DEPOSIT": "info",
+              "TRANSFER": "secondary"
+            },
+            "badgeIcons": {
+              "DEPOSIT": "lucideArrowDownToLine",
+              "TRANSFER": "lucideArrowLeftRight"
+            }
           },
           {
             "id": "c-sourceAccountId",
@@ -967,32 +1144,303 @@
             "hidden": false,
             "width": "",
             "linkTemplate": ""
+          },
+          {
+            "id": "c-amount",
+            "key": "amount",
+            "header": "Amount",
+            "type": "number",
+            "sortable": true,
+            "filterable": false,
+            "hidden": false,
+            "width": "",
+            "linkTemplate": "",
+            "format": "currency",
+            "currency": "ZAR",
+            "locale": "en-ZA"
+          },
+          {
+            "id": "c-status",
+            "key": "status",
+            "header": "Status",
+            "type": "badge",
+            "sortable": true,
+            "filterable": false,
+            "hidden": false,
+            "width": "",
+            "linkTemplate": "",
+            "badgeMap": {
+              "COMPLETED": "success",
+              "PENDING": "warning",
+              "FAILED": "destructive"
+            },
+            "badgeIcons": {
+              "COMPLETED": "lucideCircleCheck",
+              "PENDING": "lucideClock",
+              "FAILED": "lucideCircleX"
+            }
+          },
+          {
+            "id": "c-createdAt",
+            "key": "createdAt",
+            "header": "Created At",
+            "type": "date",
+            "sortable": true,
+            "filterable": false,
+            "hidden": false,
+            "width": "",
+            "linkTemplate": "",
+            "format": "datetime",
+            "locale": "en-ZA"
           }
         ],
         "rowActions": [
           {
             "id": "ra-complete",
             "label": "Complete",
+            "icon": "lucideCircleCheck",
             "workflowId": "wf-complete"
           },
           {
             "id": "ra-fail",
             "label": "Fail",
+            "icon": "lucideCircleX",
             "workflowId": "wf-fail"
           }
         ],
+        "toolbarActions": [
+          {
+            "id": "ta-deposit",
+            "label": "New Deposit",
+            "icon": "lucideArrowDownToLine",
+            "variant": "outline",
+            "workflowId": "wf-open-deposit"
+          },
+          {
+            "id": "ta-transfer",
+            "label": "New Transfer",
+            "icon": "lucideArrowLeftRight",
+            "variant": "outline",
+            "workflowId": "wf-open-transfer"
+          }
+        ],
+        "filters": [
+          {
+            "id": "f-status",
+            "columnKey": "status",
+            "label": "Status",
+            "mode": "client",
+            "param": ""
+          },
+          {
+            "id": "f-type",
+            "columnKey": "transactionType",
+            "label": "Type",
+            "mode": "client",
+            "param": ""
+          }
+        ],
+        "refreshOnFocus": true,
+        "refreshSeconds": 10
+      },
+      {
         "paginated": true,
-        "pageSize": 10,
-        "searchable": true
+        "pageSize": 5,
+        "searchable": false,
+        "columnMenu": false,
+        "pageSizeSelector": false,
+        "rowCount": false,
+        "edgePageButtons": false,
+        "rowActionStyle": "menu",
+        "staticData": [],
+        "rowsPath": "",
+        "dataSourceType": "api",
+        "id": "tbl-account-tx",
+        "name": "Account transactions",
+        "endpointId": "ep-account-tx",
+        "columns": [
+          {
+            "id": "c-transactionType",
+            "key": "transactionType",
+            "header": "Type",
+            "type": "badge",
+            "sortable": true,
+            "filterable": false,
+            "hidden": false,
+            "width": "",
+            "linkTemplate": "",
+            "badgeMap": {
+              "DEPOSIT": "info",
+              "TRANSFER": "secondary"
+            },
+            "badgeIcons": {
+              "DEPOSIT": "lucideArrowDownToLine",
+              "TRANSFER": "lucideArrowLeftRight"
+            }
+          },
+          {
+            "id": "c-amount",
+            "key": "amount",
+            "header": "Amount",
+            "type": "number",
+            "sortable": true,
+            "filterable": false,
+            "hidden": false,
+            "width": "",
+            "linkTemplate": "",
+            "format": "currency",
+            "currency": "ZAR",
+            "locale": "en-ZA"
+          },
+          {
+            "id": "c-status",
+            "key": "status",
+            "header": "Status",
+            "type": "badge",
+            "sortable": true,
+            "filterable": false,
+            "hidden": false,
+            "width": "",
+            "linkTemplate": "",
+            "badgeMap": {
+              "COMPLETED": "success",
+              "PENDING": "warning",
+              "FAILED": "destructive"
+            },
+            "badgeIcons": {
+              "COMPLETED": "lucideCircleCheck",
+              "PENDING": "lucideClock",
+              "FAILED": "lucideCircleX"
+            }
+          },
+          {
+            "id": "c-createdAt",
+            "key": "createdAt",
+            "header": "Date",
+            "type": "date",
+            "sortable": true,
+            "filterable": false,
+            "hidden": false,
+            "width": "",
+            "linkTemplate": "",
+            "format": "datetime",
+            "locale": "en-ZA"
+          }
+        ],
+        "rowActions": []
       }
     ],
-    "dialogs": [],
+    "dialogs": [
+      {
+        "id": "d-add-account",
+        "name": "Add Account",
+        "title": "Add Account",
+        "description": "Create a new bank account with an initial balance.",
+        "size": "md",
+        "contentPageId": "p-account-form",
+        "actions": [
+          {
+            "id": "a-cancel",
+            "label": "Cancel",
+            "variant": "outline",
+            "action": "close"
+          },
+          {
+            "id": "a-create",
+            "label": "Create",
+            "variant": "default",
+            "action": "wf-create-account",
+            "submitsForm": true,
+            "closeWhenDone": true
+          }
+        ]
+      },
+      {
+        "id": "d-account-detail",
+        "name": "Account Details",
+        "title": "Account Details",
+        "description": "Everything about this account and its transactions.",
+        "size": "lg",
+        "contentPageId": "p-account-detail",
+        "actions": [
+          {
+            "id": "a-close",
+            "label": "Close",
+            "variant": "outline",
+            "action": "close"
+          }
+        ]
+      },
+      {
+        "id": "d-deposit",
+        "name": "New Deposit",
+        "title": "New Deposit",
+        "description": "Deposit money into an account.",
+        "size": "md",
+        "contentPageId": "p-deposit-form",
+        "actions": [
+          {
+            "id": "a-cancel",
+            "label": "Cancel",
+            "variant": "outline",
+            "action": "close"
+          },
+          {
+            "id": "a-deposit",
+            "label": "Deposit",
+            "variant": "default",
+            "action": "wf-deposit",
+            "submitsForm": true,
+            "closeWhenDone": true
+          }
+        ]
+      },
+      {
+        "id": "d-transfer",
+        "name": "New Transfer",
+        "title": "New Transfer",
+        "description": "Move money between two accounts.",
+        "size": "md",
+        "contentPageId": "p-transfer-form",
+        "actions": [
+          {
+            "id": "a-cancel",
+            "label": "Cancel",
+            "variant": "outline",
+            "action": "close"
+          },
+          {
+            "id": "a-transfer",
+            "label": "Transfer",
+            "variant": "default",
+            "action": "wf-transfer",
+            "submitsForm": true,
+            "closeWhenDone": true
+          }
+        ]
+      }
+    ],
     "apis": [
       {
         "id": "ep-accounts",
         "name": "List accounts",
         "method": "GET",
         "url": "${account_service_url}/api/accounts",
+        "description": "",
+        "headers": [],
+        "mockResponseJson": "",
+        "useMock": false,
+        "authScheme": "none",
+        "authValue": "",
+        "apiKeyHeader": "X-API-Key",
+        "requestBodyTemplate": "",
+        "queryParams": []
+      },
+      {
+        "id": "ep-account-get",
+        "name": "Get account",
+        "method": "GET",
+        "url": "${account_service_url}/api/accounts/${row.accountId}",
         "description": "",
         "headers": [],
         "mockResponseJson": "",
@@ -1019,21 +1467,6 @@
         "queryParams": []
       },
       {
-        "id": "ep-account-balance",
-        "name": "Get account balance",
-        "method": "GET",
-        "url": "${account_service_url}/api/accounts/${row.accountId}/balance",
-        "description": "",
-        "headers": [],
-        "mockResponseJson": "",
-        "useMock": false,
-        "authScheme": "none",
-        "authValue": "",
-        "apiKeyHeader": "X-API-Key",
-        "requestBodyTemplate": "",
-        "queryParams": []
-      },
-      {
         "id": "ep-tx-list",
         "name": "List transactions",
         "method": "GET",
@@ -1046,19 +1479,13 @@
         "authValue": "",
         "apiKeyHeader": "X-API-Key",
         "requestBodyTemplate": "",
-        "queryParams": [
-          {
-            "id": "q-status",
-            "key": "status",
-            "value": "${statusFilter}"
-          }
-        ]
+        "queryParams": []
       },
       {
-        "id": "ep-tx-get",
-        "name": "Get transaction",
+        "id": "ep-account-tx",
+        "name": "Transactions of an account",
         "method": "GET",
-        "url": "${transaction_service_url}/api/transactions/${transactionId}",
+        "url": "${transaction_service_url}/api/transactions/account/${row.accountId}",
         "description": "",
         "headers": [],
         "mockResponseJson": "",
@@ -1081,7 +1508,7 @@
         "authScheme": "none",
         "authValue": "",
         "apiKeyHeader": "X-API-Key",
-        "requestBodyTemplate": "{\n  \"destinationAccountId\": \"${accountId}\",\n  \"amount\": \"${amount:number}\"\n}",
+        "requestBodyTemplate": "{\n  \"destinationAccountId\": \"${destinationAccountId}\",\n  \"amount\": \"${amount:number}\"\n}",
         "queryParams": []
       },
       {
@@ -1130,7 +1557,41 @@
         "queryParams": []
       }
     ],
-    "routes": [],
+    "routes": [
+      {
+        "id": "r-acc",
+        "name": "Accounts",
+        "path": "accounts",
+        "pageId": "p-accounts",
+        "children": [],
+        "lazyLoad": false,
+        "guards": [],
+        "redirectTo": null,
+        "icon": "lucideUsersRound"
+      },
+      {
+        "id": "r-tx",
+        "name": "Transactions",
+        "path": "transactions",
+        "pageId": "p-transactions",
+        "children": [],
+        "lazyLoad": false,
+        "guards": [],
+        "redirectTo": null,
+        "icon": "lucideArrowLeftRight"
+      },
+      {
+        "id": "r-not",
+        "name": "Notifications",
+        "path": "notifications",
+        "pageId": "p-notifications",
+        "children": [],
+        "lazyLoad": false,
+        "guards": [],
+        "redirectTo": null,
+        "icon": "lucideBell"
+      }
+    ],
     "environments": [
       {
         "id": "env-local",

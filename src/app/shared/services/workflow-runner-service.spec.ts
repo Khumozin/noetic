@@ -826,4 +826,143 @@ describe('WorkflowRunner', () => {
       expect(fetchStub).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe('runForResult', () => {
+    it('should say true when the workflow ran to the end', async () => {
+      const id = toastWorkflow('W', 'done');
+
+      expect(await runner.runForResult(id)).toBe(true);
+      expect(titles()).toEqual(['done']);
+    });
+
+    it('should say false when a call failed and stopped the workflow', async () => {
+      fetchStub.mockImplementation(
+        async () => new Response('', { status: 500, statusText: 'Boom' }),
+      );
+      const endpoint = apis.addApi({
+        name: 'Users',
+        url: 'https://api.example.com/users',
+        useMock: false,
+      });
+      const id = workflows.addWorkflow({ name: 'W' });
+      addCallStep(id, endpoint);
+
+      expect(await runner.runForResult(id)).toBe(false);
+    });
+
+    it('should say false for a workflow that does not exist', async () => {
+      expect(await runner.runForResult('gone')).toBe(false);
+    });
+
+    it('should say false when the run is cancelled while waiting', async () => {
+      vi.useFakeTimers();
+      TestBed.tick();
+      const id = workflows.addWorkflow({ name: 'Slow' });
+      workflows.updateStepById(id, workflows.addStep(id, 'delay'), {
+        delayMs: 20_000,
+      });
+      const result = runner.runForResult(id);
+
+      TestBed.inject(AppService).createApp('Other');
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(await result).toBe(false);
+      vi.useRealTimers();
+    });
+
+    it('should hand the seed to the workflow', async () => {
+      const id = toastWorkflow('W', 'hi ${row.name}');
+
+      await runner.runForResult(id, { 'row.name': 'Ada' });
+
+      expect(titles()).toEqual(['hi Ada']);
+    });
+  });
+
+  describe('validateForm', () => {
+    let pageId: string;
+    beforeEach(() => {
+      pageId = pages.addPage({
+        name: 'F',
+        rows: [
+          {
+            id: 'r',
+            fields: [{ id: 'f', type: 'text', label: 'Name', required: true }],
+          },
+        ],
+      });
+    });
+
+    it('should say false and show the problems when a required field is empty', () => {
+      expect(runner.validateForm(pageId)).toBe(false);
+      expect(TestBed.inject(FormStateService).errors()).toEqual({
+        name: 'Name is required.',
+      });
+    });
+
+    it('should say true, and clear old problems, once it is filled in', () => {
+      runner.validateForm(pageId);
+      TestBed.inject(FormStateService).set('name', 'Ada');
+
+      expect(runner.validateForm(pageId)).toBe(true);
+      expect(TestBed.inject(FormStateService).errors()).toEqual({});
+    });
+
+    it('should not start any workflow', () => {
+      toastWorkflow('on submit', 'wrong', trigger('form-submit', { pageId }));
+      TestBed.inject(FormStateService).set('name', 'Ada');
+
+      runner.validateForm(pageId);
+
+      expect(titles()).toEqual([]);
+    });
+
+    it('should say false for a page that does not exist', () => {
+      expect(runner.validateForm('gone')).toBe(false);
+    });
+  });
+
+  describe('server messages', () => {
+    it('should give an api-error workflow the server’s message', async () => {
+      fetchStub.mockImplementation(
+        async () =>
+          new Response('{"message":"Insufficient funds"}', {
+            status: 400,
+            statusText: 'Bad Request',
+          }),
+      );
+      const endpoint = apis.addApi({
+        name: 'Pay',
+        url: 'https://api.example.com/pay',
+        useMock: false,
+      });
+      const caller = workflows.addWorkflow({ name: 'Caller' });
+      addCallStep(caller, endpoint);
+      toastWorkflow(
+        'on fail',
+        'Failed: ${apiMessage}',
+        trigger('api-error', { endpointId: endpoint }),
+      );
+
+      await runner.runById(caller);
+
+      expect(titles()).toContain('Failed: Insufficient funds');
+    });
+  });
+
+  describe('reset-form step', () => {
+    it('should clear what was typed', async () => {
+      const forms = TestBed.inject(FormStateService);
+      forms.set('a', '1');
+      forms.setErrors({ a: 'x' });
+      const id = workflows.addWorkflow({ name: 'W' });
+      workflows.addStep(id, 'reset-form');
+
+      await runner.runById(id);
+
+      expect(forms.values()).toEqual({});
+      expect(forms.errors()).toEqual({});
+    });
+  });
 });

@@ -1,4 +1,5 @@
 import {
+  columnFormatSchema,
   storedTableColumnSchema,
   storedTableConfigSchema,
   tableColumnSchema,
@@ -161,5 +162,131 @@ describe('API-backed tables', () => {
       storedTableConfigSchema.parse({ ...base, dataSourceType: 'graphql' })
         .dataSourceType,
     ).toBe('static');
+  });
+});
+
+describe('table display options', () => {
+  const base = { id: 't', name: 'T' };
+
+  it('should leave every new option unset for an older stored table', () => {
+    const parsed = storedTableConfigSchema.parse(base);
+
+    expect(parsed.columnMenu).toBeUndefined();
+    expect(parsed.toolbarActions).toBeUndefined();
+    expect(parsed.filters).toBeUndefined();
+    expect(parsed.rowActionStyle).toBeUndefined();
+    expect(parsed.refreshSeconds).toBeUndefined();
+  });
+
+  it('should keep options as stored', () => {
+    const parsed = storedTableConfigSchema.parse({
+      ...base,
+      columnMenu: true,
+      pageSizeSelector: true,
+      rowCount: true,
+      edgePageButtons: true,
+      refreshOnFocus: true,
+      refreshSeconds: 30,
+      rowActionStyle: 'menu',
+      toolbarActions: [
+        {
+          id: 'a',
+          label: 'Add',
+          workflowId: 'w',
+          icon: 'lucidePlus',
+          variant: 'default',
+        },
+      ],
+      filters: [
+        {
+          id: 'f',
+          columnKey: 'status',
+          label: 'Status',
+          mode: 'server',
+          param: 'status',
+        },
+      ],
+    });
+
+    expect(parsed).toMatchObject({
+      columnMenu: true,
+      rowActionStyle: 'menu',
+      refreshSeconds: 30,
+      toolbarActions: [{ label: 'Add' }],
+      filters: [{ mode: 'server', param: 'status' }],
+    });
+  });
+
+  it('should repair an unknown row action style and a bad refresh time', () => {
+    const parsed = storedTableConfigSchema.parse({
+      ...base,
+      rowActionStyle: 'floating',
+      refreshSeconds: 'soon',
+    });
+
+    expect(parsed.rowActionStyle).toBeUndefined();
+    expect(parsed.refreshSeconds).toBeUndefined();
+  });
+
+  describe('column formats', () => {
+    const column = { id: 'c', key: 'k', header: 'K', type: 'text' };
+
+    it('should leave a stored column unformatted', () => {
+      const parsed = storedTableColumnSchema.parse(column);
+
+      expect(parsed.format).toBeUndefined();
+      expect(parsed.copyable).toBeUndefined();
+    });
+
+    it('should keep a format with its details', () => {
+      expect(
+        storedTableColumnSchema.parse({
+          ...column,
+          format: 'currency',
+          currency: 'ZAR',
+          locale: 'en-ZA',
+          dateStyle: 'long',
+          copyable: true,
+        }),
+      ).toMatchObject({
+        format: 'currency',
+        currency: 'ZAR',
+        locale: 'en-ZA',
+        dateStyle: 'long',
+        copyable: true,
+      });
+    });
+
+    it('should drop an unknown format or date style', () => {
+      const parsed = storedTableColumnSchema.parse({
+        ...column,
+        format: 'bitcoin',
+        dateStyle: 'epic',
+      });
+
+      expect(parsed.format).toBeUndefined();
+      expect(parsed.dateStyle).toBeUndefined();
+    });
+
+    it('should keep badge colours and icons', () => {
+      expect(
+        storedTableColumnSchema.parse({
+          ...column,
+          type: 'badge',
+          badgeMap: { A: 'success' },
+          badgeIcons: { A: 'lucideCheck' },
+        }),
+      ).toMatchObject({
+        badgeMap: { A: 'success' },
+        badgeIcons: { A: 'lucideCheck' },
+      });
+    });
+
+    it.each(['none', 'currency', 'number', 'percent', 'date', 'datetime'])(
+      'should know the %s format',
+      f => {
+        expect(columnFormatSchema.parse(f)).toBe(f);
+      },
+    );
   });
 });

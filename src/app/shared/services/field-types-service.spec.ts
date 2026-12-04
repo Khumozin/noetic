@@ -41,6 +41,13 @@ const BUILT_IN_TYPES = [
   'button',
   'submit',
   'reset',
+  'table',
+  'card',
+  'description-list',
+  'badge',
+  'empty-state',
+  'icon',
+  'separator',
 ];
 
 const BUILT_IN_GROUPS = [
@@ -49,6 +56,7 @@ const BUILT_IN_GROUPS = [
   'selection',
   'datetime',
   'button',
+  'display',
 ];
 
 function createService(...plugins: ReturnType<typeof provideFieldPlugin>[]) {
@@ -142,6 +150,15 @@ describe('FieldTypesService', () => {
 
       expect(keys('button')).toEqual(['button', 'submit', 'reset']);
       expect(keys('datetime')).toEqual(['date']);
+      expect(keys('display')).toEqual([
+        'table',
+        'card',
+        'description-list',
+        'badge',
+        'empty-state',
+        'icon',
+        'separator',
+      ]);
       expect(keys('typography')).toEqual([
         'heading',
         'paragraph',

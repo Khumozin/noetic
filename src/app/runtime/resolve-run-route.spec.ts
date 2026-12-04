@@ -158,6 +158,27 @@ describe('resolveRunPath', () => {
       });
     });
 
+    it('should report the route that reaches the home page as the current one', () => {
+      const app = makeApp({
+        pages,
+        routes: [
+          route({
+            id: 'r-home',
+            name: 'Home',
+            path: 'overview',
+            pageId: 'home',
+          }),
+        ],
+      });
+
+      expect(resolveRunPath(app, '', false)).toEqual({
+        kind: 'page',
+        pageId: 'home',
+        path: 'overview',
+        trail: [{ name: 'Home', path: 'overview' }],
+      });
+    });
+
     it('should open the first routed page at the root when there is no home page', () => {
       const app = { ...tree(), homePageId: null };
 

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input, output } from '@angular/core';
 import { HlmAccordionImports } from '@neotic/helm/accordion';
 import { HlmHoverCardImports } from '@neotic/helm/hover-card';
@@ -12,12 +13,15 @@ import {
   lucideAlignRight,
   lucideMonitorSmartphone,
 } from '@ng-icons/lucide';
+import { APP_ICON_OPTIONS } from '../../../../shared/models/app-icons';
 import {
   FieldGroupSettingsDefinition,
   FieldSettingsDefinition,
   FormField,
 } from '../../../../shared/models/field';
+import { ApisService } from '../../../../shared/services/apis-service';
 import { PagesService } from '../../../../shared/services/pages-service';
+import { TablesService } from '../../../../shared/services/tables-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
 import { isResponsiveValue } from '../../../../shared/utils/responsive-helpers';
 import { DynamicOptions } from '../dynamic-options/dynamic-options';
@@ -49,6 +53,7 @@ const RESPONSIVE_DEFAULTS: Record<string, unknown> = {
     HlmTextareaImports,
     HlmToggleGroupImports,
     NgIcon,
+    NgTemplateOutlet,
   ],
   providers: [
     provideIcons({
@@ -61,6 +66,33 @@ const RESPONSIVE_DEFAULTS: Record<string, unknown> = {
   selector: 'app-field-settings-panel',
   styles: ``,
   template: `
+    <!-- one dropdown for every setting that picks something from a list of
+         {id, name}: an endpoint, a table, an icon -->
+    <ng-template
+      #picker
+      let-setting="setting"
+      let-items="items"
+      let-label="label">
+      <hlm-select
+        [value]="$any(valueOf(setting.key)) ?? ''"
+        [itemToString]="label"
+        (valueChange)="emit(setting.key, $event || undefined)"
+        class="min-w-0 flex-1">
+        <hlm-select-trigger
+          [buttonId]="'setting-' + setting.key"
+          [attr.data-cy]="'setting-' + setting.key"
+          class="w-full">
+          <hlm-select-value class="truncate" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal class="max-h-60">
+          <hlm-select-item value="">None</hlm-select-item>
+          @for (item of items; track item.id) {
+            <hlm-select-item [value]="item.id">{{ item.name }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </ng-template>
+
     <div hlmAccordionItem [isOpened]="true">
       <hlm-accordion-trigger
         class="text-sm font-semibold"
@@ -73,7 +105,10 @@ const RESPONSIVE_DEFAULTS: Record<string, unknown> = {
             @if (
               setting.type === 'dynamic-options' ||
               setting.type === 'dynamic-validations' ||
-              setting.type === 'workflow'
+              setting.type === 'workflow' ||
+              setting.type === 'endpoint' ||
+              setting.type === 'table' ||
+              setting.type === 'icon'
             ) {
               @switch (setting.type) {
                 @case ('dynamic-options') {
@@ -85,6 +120,39 @@ const RESPONSIVE_DEFAULTS: Record<string, unknown> = {
                   <app-dynamic-validations
                     [validations]="$any(valueOf(setting.key)) ?? []"
                     (validationsChange)="emit(setting.key, $event)" />
+                }
+                @case ('endpoint') {
+                  <ng-container
+                    *ngTemplateOutlet="
+                      picker;
+                      context: {
+                        setting: setting,
+                        items: endpointItems(),
+                        label: endpointLabel,
+                      }
+                    " />
+                }
+                @case ('table') {
+                  <ng-container
+                    *ngTemplateOutlet="
+                      picker;
+                      context: {
+                        setting: setting,
+                        items: tableItems(),
+                        label: tableLabel,
+                      }
+                    " />
+                }
+                @case ('icon') {
+                  <ng-container
+                    *ngTemplateOutlet="
+                      picker;
+                      context: {
+                        setting: setting,
+                        items: iconItems,
+                        label: iconLabel,
+                      }
+                    " />
                 }
                 @case ('workflow') {
                   <hlm-select
@@ -293,6 +361,31 @@ export class FieldSettingsPanel {
     return (value: unknown) =>
       setting.options?.find(o => o.value === value)?.label ?? String(value);
   }
+
+  private readonly _apis = inject(ApisService);
+  private readonly _tables = inject(TablesService);
+
+  protected readonly iconItems = APP_ICON_OPTIONS.map(i => ({
+    id: i.name,
+    name: i.label,
+  }));
+
+  protected endpointItems() {
+    return this._apis.apis().map(a => ({ id: a.id, name: a.name }));
+  }
+
+  protected tableItems() {
+    return this._tables.tables().map(t => ({ id: t.id, name: t.name }));
+  }
+
+  protected readonly endpointLabel = (id: string) =>
+    id ? (this._apis.apis().find(a => a.id === id)?.name ?? 'None') : 'None';
+  protected readonly tableLabel = (id: string) =>
+    id
+      ? (this._tables.tables().find(t => t.id === id)?.name ?? 'None')
+      : 'None';
+  protected readonly iconLabel = (name: string) =>
+    APP_ICON_OPTIONS.find(i => i.name === name)?.label ?? 'None';
 
   protected readonly workflowLabel = (id: string) => {
     if (!id) return 'None';

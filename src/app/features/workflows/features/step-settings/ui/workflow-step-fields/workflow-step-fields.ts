@@ -1,8 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input, output } from '@angular/core';
 import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmCheckboxImports } from '@neotic/helm/checkbox';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
+import { HlmLabelImports } from '@neotic/helm/label';
 import { HlmSelectImports } from '@neotic/helm/select';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
@@ -35,8 +37,10 @@ import {
 @Component({
   imports: [
     HlmButtonImports,
+    HlmCheckboxImports,
     HlmFieldImports,
     HlmInputImports,
+    HlmLabelImports,
     HlmSelectImports,
     NgIcon,
     NgTemplateOutlet,
@@ -177,6 +181,45 @@ import {
               </hlm-select-content>
             </hlm-select>
           </div>
+          <div class="flex items-center gap-3">
+            <hlm-checkbox
+              [inputId]="'step-pass-context-' + step().id"
+              [attr.data-cy]="'step-pass-context-' + step().id"
+              [checked]="step().passContext ?? false"
+              (checkedChange)="update.emit({ passContext: $event })" />
+            <label hlmLabel [for]="'step-pass-context-' + step().id">
+              Pass the clicked row to the dialog
+            </label>
+          </div>
+          <p class="text-muted-foreground text-xs">
+            The dialog can then use {{ '\${row.accountId}' }} (or any column) in
+            its text, data and actions.
+          </p>
+        }
+        @case ('copy-to-clipboard') {
+          <div hlmField>
+            <label hlmFieldLabel [attr.for]="'step-copy-text-' + step().id">
+              Text to copy
+            </label>
+            <input
+              hlmInput
+              placeholder="\${row.accountId}"
+              autocomplete="off"
+              [id]="'step-copy-text-' + step().id"
+              [attr.data-cy]="'step-copy-text-' + step().id"
+              [value]="step().variableValue ?? ''"
+              (input)="
+                update.emit({
+                  variableValue: $any($event.target).value || null,
+                })
+              " />
+          </div>
+        }
+        @case ('reset-form') {
+          <p class="text-muted-foreground text-xs">
+            Clears everything typed into the app's forms, and any errors shown
+            under the fields.
+          </p>
         }
         @case ('call-api') {
           <div hlmField>
@@ -325,7 +368,7 @@ import {
             </label>
             <input
               hlmInput
-              placeholder="value"
+              placeholder="value or \${other}"
               autocomplete="off"
               [id]="'step-variable-value-' + step().id"
               [attr.data-cy]="'step-variable-value-' + step().id"

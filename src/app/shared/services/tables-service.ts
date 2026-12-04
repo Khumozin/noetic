@@ -2,7 +2,9 @@ import { computed, inject, Service, signal } from '@angular/core';
 import {
   TableColumn,
   TableConfig,
+  TableFilter,
   TableRowAction,
+  TableToolbarAction,
 } from '../models/table.schema';
 import { AppService } from './app-service';
 
@@ -165,6 +167,107 @@ export class TablesService {
         a.id === actionId ? { ...a, ...data } : a,
       ),
     }));
+  }
+
+  addToolbarAction(tableId: string): void {
+    const action: TableToolbarAction = {
+      id: crypto.randomUUID(),
+      label: 'Action',
+      workflowId: null,
+    };
+    this._mapTable(tableId, t => ({
+      ...t,
+      toolbarActions: [...(t.toolbarActions ?? []), action],
+    }));
+  }
+
+  updateToolbarAction(
+    tableId: string,
+    actionId: string,
+    data: Partial<Omit<TableToolbarAction, 'id'>>,
+  ): void {
+    this._mapTable(tableId, t => ({
+      ...t,
+      toolbarActions: (t.toolbarActions ?? []).map(a =>
+        a.id === actionId ? { ...a, ...data } : a,
+      ),
+    }));
+  }
+
+  removeToolbarAction(tableId: string, actionId: string): void {
+    this._mapTable(tableId, t => ({
+      ...t,
+      toolbarActions: (t.toolbarActions ?? []).filter(a => a.id !== actionId),
+    }));
+  }
+
+  addFilter(tableId: string): void {
+    const filter: TableFilter = {
+      id: crypto.randomUUID(),
+      columnKey: '',
+      label: 'Filter',
+      mode: 'client',
+      param: '',
+    };
+    this._mapTable(tableId, t => ({
+      ...t,
+      filters: [...(t.filters ?? []), filter],
+    }));
+  }
+
+  updateFilter(
+    tableId: string,
+    filterId: string,
+    data: Partial<Omit<TableFilter, 'id'>>,
+  ): void {
+    this._mapTable(tableId, t => ({
+      ...t,
+      filters: (t.filters ?? []).map(f =>
+        f.id === filterId ? { ...f, ...data } : f,
+      ),
+    }));
+  }
+
+  removeFilter(tableId: string, filterId: string): void {
+    this._mapTable(tableId, t => ({
+      ...t,
+      filters: (t.filters ?? []).filter(f => f.id !== filterId),
+    }));
+  }
+
+  /** Sets how one value of a badge column looks: its variant and icon. */
+  setBadge(
+    tableId: string,
+    columnId: string,
+    value: string,
+    look: { variant: string; icon: string },
+  ): void {
+    this.updateColumn(tableId, columnId, {
+      badgeMap: {
+        ...this.tables()
+          .find(t => t.id === tableId)
+          ?.columns.find(c => c.id === columnId)?.badgeMap,
+        [value]: look.variant,
+      },
+      badgeIcons: {
+        ...this.tables()
+          .find(t => t.id === tableId)
+          ?.columns.find(c => c.id === columnId)?.badgeIcons,
+        [value]: look.icon,
+      },
+    });
+  }
+
+  removeBadge(tableId: string, columnId: string, value: string): void {
+    const column = this.tables()
+      .find(t => t.id === tableId)
+      ?.columns.find(c => c.id === columnId);
+    if (!column) return;
+    const badgeMap = { ...column.badgeMap };
+    const badgeIcons = { ...column.badgeIcons };
+    delete badgeMap[value];
+    delete badgeIcons[value];
+    this.updateColumn(tableId, columnId, { badgeMap, badgeIcons });
   }
 
   removeRowAction(tableId: string, actionId: string): void {

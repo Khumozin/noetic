@@ -261,4 +261,101 @@ describe('ApiDataService', () => {
       expect(data.entry(id)?.status).toBe('ready');
     });
   });
+
+  describe('with extra variables (what a dialog was opened for)', () => {
+    const rowEndpoint = () =>
+      apis.addApi({
+        name: 'History',
+        url: 'https://api.test/accounts/${row.id}/history',
+        useMock: false,
+      });
+
+    it('should send them to the endpoint', async () => {
+      const id = rowEndpoint();
+
+      await data.load(id, false, { 'row.id': 'a1' });
+
+      expect(fetchStub.mock.calls[0][0]).toBe(
+        'https://api.test/accounts/a1/history',
+      );
+    });
+
+    it('should keep one response per set of variables', async () => {
+      const id = rowEndpoint();
+      fetchStub.mockImplementationOnce(async () => json({ for: 'a1' }));
+      fetchStub.mockImplementationOnce(async () => json({ for: 'a2' }));
+
+      await data.load(id, false, { 'row.id': 'a1' });
+      await data.load(id, false, { 'row.id': 'a2' });
+
+      expect(data.entry(id, { 'row.id': 'a1' })?.data).toEqual({ for: 'a1' });
+      expect(data.entry(id, { 'row.id': 'a2' })?.data).toEqual({ for: 'a2' });
+      expect(data.entry(id)).toBeUndefined();
+    });
+
+    it('should not load again for the same variables', async () => {
+      const id = rowEndpoint();
+
+      await data.load(id, false, { 'row.id': 'a1' });
+      await data.load(id, false, { 'row.id': 'a1' });
+
+      expect(fetchStub).toHaveBeenCalledOnce();
+    });
+
+    it('should treat the order of the variables as irrelevant', async () => {
+      const id = rowEndpoint();
+
+      await data.load(id, false, { a: '1', b: '2' });
+      await data.load(id, false, { b: '2', a: '1' });
+
+      expect(fetchStub).toHaveBeenCalledOnce();
+    });
+
+    it('should let them win over a form value of the same name', async () => {
+      TestBed.inject(FormStateService).set('row.id', 'from-form');
+      const id = rowEndpoint();
+
+      await data.load(id, false, { 'row.id': 'from-dialog' });
+
+      expect(fetchStub.mock.calls[0][0]).toContain('from-dialog');
+    });
+  });
+
+  describe('reload', () => {
+    it('should fetch every variant of an endpoint again', async () => {
+      const id = apis.addApi({
+        name: 'H',
+        url: 'https://api.test/${row.id}',
+        useMock: false,
+      });
+      await data.load(id, false, { 'row.id': 'a1' });
+      await data.load(id, false, { 'row.id': 'a2' });
+      fetchStub.mockClear();
+
+      await data.reload(id);
+
+      expect(fetchStub).toHaveBeenCalledTimes(2);
+    });
+
+    it('should fetch an endpoint that was never loaded', async () => {
+      const id = real();
+
+      await data.reload(id);
+
+      expect(fetchStub).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('error messages', () => {
+    it('should use what the server said', async () => {
+      const id = real();
+      fetchStub.mockImplementation(async () =>
+        json({ message: 'Account locked' }, 423),
+      );
+
+      await data.load(id);
+
+      expect(data.entry(id)?.error).toBe('Account locked');
+    });
+  });
 });

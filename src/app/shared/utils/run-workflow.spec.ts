@@ -141,7 +141,7 @@ describe('runWorkflow', () => {
 
       runWorkflow(workflow, [], openDialog);
 
-      expect(openDialog).toHaveBeenCalledWith('d1');
+      expect(openDialog).toHaveBeenCalledWith('d1', undefined);
     });
 
     it('does nothing if no openDialog callback is given', () => {
@@ -1556,6 +1556,389 @@ describe('runWorkflow', () => {
 
         expect(runWorkflow(workflow, [], undefined, [])).toBeInstanceOf(
           Promise,
+        );
+      });
+    });
+  });
+
+  describe('steps added for apps that run on their own', () => {
+    const wfWith = (...steps: WorkflowStep[]) =>
+      makeWorkflow({ id: 'w', name: 'W', steps });
+    const cfg = (title: string): ToastConfig =>
+      ({
+        id: 't',
+        name: 't',
+        title,
+        description: '',
+        variant: 'info',
+        duration: 4000,
+        closeButton: false,
+        dismissible: true,
+        invert: false,
+        important: false,
+        position: 'default',
+      }) as ToastConfig;
+    const toastStep = () =>
+      makeStep({ id: 'show', type: 'show-toast', toastId: 't' });
+
+    describe('set-variable', () => {
+      it('should fill ${...} in its value from the variables so far', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = wfWith(
+          makeStep({
+            id: 'a',
+            type: 'set-variable',
+            variableName: 'first',
+            variableValue: 'Ada',
+          }),
+          makeStep({
+            id: 'b',
+            type: 'set-variable',
+            variableName: 'greeting',
+            variableValue: 'Hi ${first}!',
+          }),
+          toastStep(),
+        );
+
+        runWorkflow(workflow, [cfg('${greeting}')]);
+
+        expect(info).toHaveBeenCalledWith('Hi Ada!', expect.anything());
+      });
+
+      it('should read a seeded row value', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = wfWith(
+          makeStep({
+            id: 'a',
+            type: 'set-variable',
+            variableName: 'who',
+            variableValue: '${row.name}',
+          }),
+          toastStep(),
+        );
+
+        runWorkflow(workflow, [cfg('${who}')], undefined, [], undefined, {
+          seed: { 'row.name': 'Bob' },
+        });
+
+        expect(info).toHaveBeenCalledWith('Bob', expect.anything());
+      });
+
+      it('should make an unknown name empty and keep plain text as it is', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = wfWith(
+          makeStep({
+            id: 'a',
+            type: 'set-variable',
+            variableName: 'x',
+            variableValue: '[${nope}] $5',
+          }),
+          toastStep(),
+        );
+
+        runWorkflow(workflow, [cfg('${x}')]);
+
+        expect(info).toHaveBeenCalledWith('[] $5', expect.anything());
+      });
+    });
+
+    describe('reset-form', () => {
+      it('should clear the forms', () => {
+        const resetForm = vi.fn();
+
+        runWorkflow(
+          wfWith(makeStep({ id: 'r', type: 'reset-form' })),
+          [],
+          undefined,
+          [],
+          undefined,
+          {
+            resetForm,
+          },
+        );
+
+        expect(resetForm).toHaveBeenCalledOnce();
+      });
+
+      it('should carry on when nothing can clear forms', () => {
+        const info = vi.spyOn(toast, 'info');
+
+        runWorkflow(
+          wfWith(makeStep({ id: 'r', type: 'reset-form' }), toastStep()),
+          [cfg('after')],
+        );
+
+        expect(info).toHaveBeenCalledWith('after', expect.anything());
+      });
+    });
+
+    describe('copy-to-clipboard', () => {
+      const copyStep = (text: string | null) =>
+        makeStep({ id: 'c', type: 'copy-to-clipboard', variableValue: text });
+
+      it('should copy the text, with ${...} filled in', async () => {
+        const copyToClipboard = vi.fn(async () => undefined);
+
+        await runWorkflow(
+          wfWith(copyStep('id=${row.id}')),
+          [],
+          undefined,
+          [],
+          undefined,
+          {
+            copyToClipboard,
+            seed: { 'row.id': '42' },
+          },
+        );
+
+        expect(copyToClipboard).toHaveBeenCalledWith('id=42');
+      });
+
+      it('should confirm with a toast and carry on', async () => {
+        const success = vi.spyOn(toast, 'success');
+        const info = vi.spyOn(toast, 'info');
+
+        await runWorkflow(
+          wfWith(copyStep('x'), toastStep()),
+          [cfg('after')],
+          undefined,
+          [],
+          undefined,
+          {
+            copyToClipboard: async () => undefined,
+          },
+        );
+
+        expect(success).toHaveBeenCalledWith('Copied to clipboard');
+        expect(info).toHaveBeenCalledWith('after', expect.anything());
+      });
+
+      it('should say so, and carry on, when the browser refuses', async () => {
+        const error = vi.spyOn(toast, 'error');
+        const info = vi.spyOn(toast, 'info');
+
+        await runWorkflow(
+          wfWith(copyStep('x'), toastStep()),
+          [cfg('after')],
+          undefined,
+          [],
+          undefined,
+          {
+            copyToClipboard: async () => {
+              throw new Error('denied');
+            },
+          },
+        );
+
+        expect(error).toHaveBeenCalledWith('Could not copy', expect.anything());
+        expect(info).toHaveBeenCalledWith('after', expect.anything());
+      });
+
+      it('should use the browser’s clipboard by default', async () => {
+        const writeText = vi.fn(async () => undefined);
+        vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+        await runWorkflow(wfWith(copyStep('hello')), []);
+
+        expect(writeText).toHaveBeenCalledWith('hello');
+        vi.unstubAllGlobals();
+      });
+    });
+
+    describe('show-dialog with the clicked row', () => {
+      const dialogStep = (passContext: boolean) =>
+        makeStep({ id: 'd', type: 'show-dialog', dialogId: 'd1', passContext });
+
+      it('should hand the run’s variables to the dialog when asked', () => {
+        const openDialog = vi.fn();
+
+        runWorkflow(wfWith(dialogStep(true)), [], openDialog, [], undefined, {
+          seed: { 'row.accountId': 'a1', 'row.owner': 'Ada' },
+        });
+
+        expect(openDialog).toHaveBeenCalledWith('d1', {
+          'row.accountId': 'a1',
+          'row.owner': 'Ada',
+        });
+      });
+
+      it('should pass nothing otherwise', () => {
+        const openDialog = vi.fn();
+
+        runWorkflow(wfWith(dialogStep(false)), [], openDialog, [], undefined, {
+          seed: { 'row.accountId': 'a1' },
+        });
+
+        expect(openDialog).toHaveBeenCalledWith('d1', undefined);
+      });
+
+      it('should pass a copy, so the dialog cannot change the run', () => {
+        const openDialog = vi.fn(
+          (_id: string, context?: Record<string, string>) => {
+            if (context) context['row.accountId'] = 'changed';
+          },
+        );
+        const info = vi.spyOn(toast, 'info');
+
+        runWorkflow(
+          wfWith(dialogStep(true), toastStep()),
+          [cfg('${row.accountId}')],
+          openDialog,
+          [],
+          undefined,
+          { seed: { 'row.accountId': 'a1' } },
+        );
+
+        expect(info).toHaveBeenCalledWith('a1', expect.anything());
+      });
+    });
+
+    describe('onDone', () => {
+      it('should say true when the workflow ran to the end', () => {
+        const onDone = vi.fn();
+
+        runWorkflow(wfWith(toastStep()), [cfg('x')], undefined, [], undefined, {
+          onDone,
+        });
+
+        expect(onDone).toHaveBeenCalledExactlyOnceWith(true);
+      });
+
+      it('should say true after waiting for a real call', async () => {
+        const onDone = vi.fn();
+        const api = {
+          id: 'e1',
+          name: 'A',
+          method: 'GET' as const,
+          url: 'https://x.test/',
+          description: '',
+          headers: [],
+          mockResponseJson: '',
+          useMock: false,
+          authScheme: 'none' as const,
+          authValue: '',
+          apiKeyHeader: 'X-API-Key',
+          requestBodyTemplate: '',
+          queryParams: [],
+        };
+
+        await runWorkflow(
+          wfWith(makeStep({ id: 'c', type: 'call-api', endpointId: 'e1' })),
+          [],
+          undefined,
+          [api],
+          undefined,
+          {
+            onDone,
+            callApi: async () => ({
+              ok: true,
+              status: 200,
+              statusText: 'OK',
+              data: {},
+              error: null,
+              mock: false,
+            }),
+          },
+        );
+
+        expect(onDone).toHaveBeenCalledExactlyOnceWith(true);
+      });
+
+      it('should say false when a call failed and the workflow stopped', async () => {
+        const onDone = vi.fn();
+        const api = {
+          id: 'e1',
+          name: 'A',
+          method: 'GET' as const,
+          url: 'https://x.test/',
+          description: '',
+          headers: [],
+          mockResponseJson: '',
+          useMock: false,
+          authScheme: 'none' as const,
+          authValue: '',
+          apiKeyHeader: 'X-API-Key',
+          requestBodyTemplate: '',
+          queryParams: [],
+        };
+
+        await runWorkflow(
+          wfWith(makeStep({ id: 'c', type: 'call-api', endpointId: 'e1' })),
+          [],
+          undefined,
+          [api],
+          undefined,
+          {
+            onDone,
+            callApi: async () => ({
+              ok: false,
+              status: 400,
+              statusText: '',
+              data: null,
+              error: '400',
+              mock: false,
+            }),
+          },
+        );
+
+        expect(onDone).toHaveBeenCalledExactlyOnceWith(false);
+      });
+
+      it('should say false when the run was cancelled', () => {
+        const onDone = vi.fn();
+        const controller = new AbortController();
+        controller.abort();
+
+        runWorkflow(wfWith(toastStep()), [cfg('x')], undefined, [], undefined, {
+          onDone,
+          signal: controller.signal,
+        });
+
+        expect(onDone).toHaveBeenCalledExactlyOnceWith(false);
+      });
+    });
+
+    describe('a failed call’s toast', () => {
+      it('should show what the server said', async () => {
+        const error = vi.spyOn(toast, 'error');
+        const api = {
+          id: 'e1',
+          name: 'Transfer',
+          method: 'POST' as const,
+          url: 'https://x.test/',
+          description: '',
+          headers: [],
+          mockResponseJson: '',
+          useMock: false,
+          authScheme: 'none' as const,
+          authValue: '',
+          apiKeyHeader: 'X-API-Key',
+          requestBodyTemplate: '',
+          queryParams: [],
+        };
+
+        await runWorkflow(
+          wfWith(makeStep({ id: 'c', type: 'call-api', endpointId: 'e1' })),
+          [],
+          undefined,
+          [api],
+          undefined,
+          {
+            callApi: async () => ({
+              ok: false,
+              status: 400,
+              statusText: 'Bad Request',
+              data: null,
+              error: '400 Bad Request',
+              message: 'Insufficient funds',
+              mock: false,
+            }),
+          },
+        );
+
+        expect(error).toHaveBeenCalledWith(
+          'Transfer failed',
+          expect.objectContaining({ description: 'Insufficient funds' }),
         );
       });
     });

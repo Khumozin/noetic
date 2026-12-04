@@ -219,6 +219,8 @@ describe('Run route', () => {
 
     it('leaves the saved app exactly as it was', () => {
       open('/run/banking-console');
+      // read once the app is on screen, after the builder has settled its storage
+      cy.get('app-table-preview').should('exist');
       cy.window().then(win => {
         const before = win.localStorage.getItem('noetic-apps');
         cy.get('[data-cy=run-sidebar]').contains('a', 'Transfer').click();

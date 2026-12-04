@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core';
-import { getByPath, Lookup, valueToString } from '../utils/api-call';
+import { getByPath, Lookup, valueToString, Variables } from '../utils/api-call';
 import { ApiDataService } from './api-data-service';
 import { EnvironmentsService } from './environments-service';
 import { FormStateService } from './form-state-service';
@@ -23,7 +23,11 @@ export class PageContextService {
   private readonly _environments = inject(EnvironmentsService);
 
   /** Fetches the page's data sources (again, with `force`). */
-  async loadPage(pageId: string, force = false): Promise<void> {
+  async loadPage(
+    pageId: string,
+    force = false,
+    variables?: Variables,
+  ): Promise<void> {
     const page = this._pages.pages().find(p => p.id === pageId);
     if (!page) return;
     const ids = new Set(
@@ -31,14 +35,16 @@ export class PageContextService {
         .map(s => s.endpointId)
         .filter((id): id is string => !!id),
     );
-    await Promise.all([...ids].map(id => this._data.load(id, force)));
+    await Promise.all(
+      [...ids].map(id => this._data.load(id, force, variables)),
+    );
   }
 
   /** Reads loading/error state across the page's data sources. */
-  status(pageId: string | null): PageDataStatus {
+  status(pageId: string | null, variables?: Variables): PageDataStatus {
     const page = this._pages.pages().find(p => p.id === pageId);
     const entries = (page?.dataSources ?? [])
-      .map(s => this._data.entry(s.endpointId))
+      .map(s => this._data.entry(s.endpointId, variables))
       .filter(e => e !== undefined);
     if (entries.length === 0) return { state: 'idle', error: null };
 
@@ -51,15 +57,17 @@ export class PageContextService {
   }
 
   /** Looks a `${name}` up for the given page; undefined when nothing has it. */
-  lookup(pageId: string | null): Lookup {
+  lookup(pageId: string | null, variables?: Variables): Lookup {
     return name => {
+      // what the surface was opened with (a dialog's row) comes first
+      if (variables && Object.hasOwn(variables, name)) return variables[name];
       const dot = name.indexOf('.');
       if (dot > 0) {
         const page = this._pages.pages().find(p => p.id === pageId);
         const source = page?.dataSources.find(
           s => s.name === name.slice(0, dot) && s.endpointId,
         );
-        const entry = this._data.entry(source?.endpointId);
+        const entry = this._data.entry(source?.endpointId, variables);
         if (entry && entry.data !== null && entry.data !== undefined) {
           return valueToString(getByPath(entry.data, name.slice(dot + 1)));
         }

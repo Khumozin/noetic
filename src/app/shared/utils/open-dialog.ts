@@ -9,8 +9,9 @@ import { HlmDialogService } from '@neotic/helm/dialog';
 export function openDialogById(
   dialogService: HlmDialogService,
   dialogId: string,
+  variables?: Record<string, string>,
 ): void {
   import('../ui/dialog-renderer/dialog-renderer').then(({ DialogRenderer }) => {
-    dialogService.open(DialogRenderer, { context: { dialogId } });
+    dialogService.open(DialogRenderer, { context: { dialogId, variables } });
   });
 }
