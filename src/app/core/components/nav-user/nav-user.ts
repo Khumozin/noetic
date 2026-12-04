@@ -49,7 +49,9 @@ interface User {
             [class.px-1]="_hlmSidebarService.open()">
             <hlm-avatar class="h-8 w-8 rounded-lg">
               <img [src]="user()?.avatar" [alt]="user()?.name" hlmAvatarImage />
-              <span class="bg-brand rounded-lg text-white" hlmAvatarFallback>
+              <span
+                class="bg-primary text-primary-foreground rounded-lg"
+                hlmAvatarFallback>
                 KM
               </span>
             </hlm-avatar>
@@ -71,7 +73,9 @@ interface User {
           <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
             <hlm-avatar class="h-8 w-8 rounded-lg">
               <img [src]="user()?.avatar" [alt]="user()?.name" hlmAvatarImage />
-              <span class="bg-brand rounded-lg text-white" hlmAvatarFallback>
+              <span
+                class="bg-primary text-primary-foreground rounded-lg"
+                hlmAvatarFallback>
                 KM
               </span>
             </hlm-avatar>

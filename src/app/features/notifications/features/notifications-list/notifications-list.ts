@@ -24,9 +24,9 @@ const VARIANT_ICON: Record<ToastVariant, string> = {
 };
 
 const VARIANT_MEDIA_CLASS: Record<ToastVariant, string> = {
-  success: 'bg-emerald-500/10 text-emerald-600',
+  success: 'bg-success/10 text-success',
   error: 'bg-destructive/10 text-destructive',
-  warning: 'bg-amber-500/10 text-amber-600',
+  warning: 'bg-warning/10 text-warning',
   info: 'bg-primary/5 text-primary',
 };
 

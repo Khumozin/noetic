@@ -142,7 +142,7 @@ function plural(count: number, noun: string): string {
           <div
             hlmAlert
             role="status"
-            class="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+            class="border-warning/40 bg-warning/10 text-warning"
             data-cy="import-issues">
             <ng-icon name="lucideTriangleAlert" aria-hidden="true" />
             <div hlmAlertDescription class="text-current">

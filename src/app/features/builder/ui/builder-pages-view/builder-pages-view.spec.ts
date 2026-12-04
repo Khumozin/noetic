@@ -39,4 +39,14 @@ describe('BuilderPagesView', () => {
     expect(section?.querySelector('app-builder-canvas')).toBeTruthy();
     expect(aside?.nextElementSibling).toBe(section);
   });
+
+  describe('landmarks', () => {
+    it('should give the two side panels distinct names', () => {
+      const names = Array.from(el.querySelectorAll('aside')).map(a =>
+        a.getAttribute('aria-label'),
+      );
+
+      expect(names).toEqual(['Elements and pages', 'Field settings']);
+    });
+  });
 });

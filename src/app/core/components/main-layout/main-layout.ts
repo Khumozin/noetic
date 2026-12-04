@@ -22,15 +22,17 @@ import {
 } from '../../../shared/services/app-export-service';
 import { AppService } from '../../../shared/services/app-service';
 import { HistoryService } from '../../../shared/services/history-service';
-import { Breadcrumb } from '../breadcrumb/breadcrumb';
+import { Breadcrumb, BreadcrumbService } from '../breadcrumb/breadcrumb';
 import { ImportDialog } from '../import-dialog/import-dialog';
 import { Sidebar } from '../sidebar/sidebar';
+import { ThemeToggle } from '../theme-toggle/theme-toggle';
 
 @Component({
   imports: [
     Breadcrumb,
     Sidebar,
     NgIcon,
+    ThemeToggle,
     RouterOutlet,
     HlmSidebarImports,
     HlmSidebarImports,
@@ -61,6 +63,9 @@ import { Sidebar } from '../sidebar/sidebar';
             <button hlmSidebarTrigger class="-ml-1">
               <span class="sr-only"></span>
             </button>
+            <!-- the visible page title is the breadcrumb; this names the
+                 page for assistive tech and gives it a level-one heading -->
+            <h1 class="sr-only" data-cy="page-title">{{ pageTitle() }}</h1>
             <app-breadcrumb />
           </div>
 
@@ -113,13 +118,14 @@ import { Sidebar } from '../sidebar/sidebar';
               (click)="openImport()">
               <ng-icon name="lucideUpload" aria-hidden="true" />
             </button>
+            <app-theme-toggle />
           </div>
         </header>
 
         <div class="flex-1 overflow-hidden">
-          <main class="bg-background flex h-full" cdkDropListGroup>
+          <div class="bg-background flex h-full" cdkDropListGroup>
             <router-outlet />
-          </main>
+          </div>
         </div>
       </main>
     </div>
@@ -131,6 +137,12 @@ export default class MainLayout {
   private readonly _exportService = inject(AppExportService);
   protected readonly _appService = inject(AppService);
   protected readonly _history = inject(HistoryService);
+  private readonly _breadcrumbs = inject(BreadcrumbService);
+
+  /** The current page, e.g. "Workflows"; the app name before routing settles. */
+  protected readonly pageTitle = computed(
+    () => this._breadcrumbs.breadcrumbs().at(-1)?.label ?? 'Noetic',
+  );
 
   private readonly _isMac = /Mac|iPhone|iPad/.test(
     this._document.defaultView?.navigator.platform ?? '',

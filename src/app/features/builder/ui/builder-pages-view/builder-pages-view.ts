@@ -10,13 +10,17 @@ import { BuilderRightPanel } from '../builder-right-panel/builder-right-panel';
   selector: 'app-builder-pages-view',
   styles: ``,
   template: `
-    <aside class="border-border h-full w-72 shrink-0 overflow-hidden border-r">
+    <aside
+      aria-label="Elements and pages"
+      class="border-border h-full w-72 shrink-0 overflow-hidden border-r">
       <app-builder-left-panel />
     </aside>
     <section class="h-full min-w-0 flex-1 overflow-y-auto">
       <app-builder-canvas />
     </section>
-    <aside class="border-border h-full w-80 shrink-0 overflow-y-auto border-l">
+    <aside
+      aria-label="Field settings"
+      class="border-border h-full w-80 shrink-0 overflow-y-auto border-l">
       <app-builder-right-panel />
     </aside>
   `,
