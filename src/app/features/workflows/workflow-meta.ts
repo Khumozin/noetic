@@ -70,7 +70,8 @@ export const UNARY_OPERATORS: readonly ConditionOperator[] = [
 ];
 
 export function triggerTypeLabel(value: WorkflowTriggerType): string {
-  return capitalize(value.replace('-', ' '));
+  // "api" is an acronym: "API success", not "Api success"
+  return capitalize(value.replace('-', ' ')).replace(/^Api\b/, 'API');
 }
 
 // derived from the schema so a new trigger type only needs adding there

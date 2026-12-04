@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
+import { ApisService } from '../../../../../../shared/services/apis-service';
 import { PagesService } from '../../../../../../shared/services/pages-service';
 import { WorkflowsService } from '../../../../../../shared/services/workflows-service';
 import { WorkflowTriggerCard } from './workflow-trigger-card';
@@ -94,6 +95,73 @@ describe('WorkflowTriggerCard', () => {
     expect(service.workflows()[0].trigger).toEqual({
       type: 'page-enter',
       pageId,
+      endpointId: null,
+    });
+  });
+
+  describe('API triggers', () => {
+    const endpointTrigger = () =>
+      el.querySelector<HTMLElement>('#workflow-trigger-endpoint');
+
+    it('should not show the endpoint picker for other triggers', () => {
+      expect(endpointTrigger()).toBeNull();
+    });
+
+    it.each([
+      ['API success', 'api-success'],
+      ['API error', 'api-error'],
+    ])(
+      'should offer the %s trigger with an endpoint picker',
+      async (label, type) => {
+        await choose(typeTrigger(), label);
+
+        expect(service.workflows()[0].trigger.type).toBe(type);
+        expect(endpointTrigger()).not.toBeNull();
+      },
+    );
+
+    it('should store the picked endpoint on the trigger', async () => {
+      const endpointId = TestBed.inject(ApisService).addApi({ name: 'Users' });
+      await choose(typeTrigger(), 'API success');
+
+      await choose(endpointTrigger()!, 'Users');
+
+      expect(service.workflows()[0].trigger).toEqual({
+        type: 'api-success',
+        pageId: null,
+        endpointId,
+      });
+    });
+
+    it('should clear the endpoint when None is picked', async () => {
+      TestBed.inject(ApisService).addApi({ name: 'Users' });
+      await choose(typeTrigger(), 'API error');
+      await choose(endpointTrigger()!, 'Users');
+
+      await choose(endpointTrigger()!, 'None');
+
+      expect(service.workflows()[0].trigger.endpointId).toBeNull();
+    });
+
+    it('should explain which variables the workflow can read', async () => {
+      await choose(typeTrigger(), 'API error');
+
+      expect(el.textContent).toContain('${apiStatus}');
+      expect(el.textContent).toContain('${apiError}');
+    });
+
+    it('should only mention apiError for failures', async () => {
+      await choose(typeTrigger(), 'API success');
+
+      expect(el.textContent).toContain('${apiStatus}');
+      expect(el.textContent).not.toContain('${apiError}');
+    });
+
+    it('should hide the endpoint picker again for a manual trigger', async () => {
+      await choose(typeTrigger(), 'API success');
+      await choose(typeTrigger(), 'Manual');
+
+      expect(endpointTrigger()).toBeNull();
     });
   });
 });

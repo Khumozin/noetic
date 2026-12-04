@@ -1,0 +1,595 @@
+import { ApiEndpoint } from '../models/api.schema';
+import {
+  ApiCallResult,
+  applyResponseMapping,
+  buildApiRequest,
+  failedResult,
+  getByPath,
+  interpolate,
+  mockApiResult,
+} from './api-call';
+
+function endpoint(overrides: Partial<ApiEndpoint> = {}): ApiEndpoint {
+  return {
+    id: 'e1',
+    name: 'Users',
+    method: 'GET',
+    url: 'https://api.example.com/users',
+    description: '',
+    headers: [],
+    mockResponseJson: '',
+    useMock: false,
+    authScheme: 'none',
+    authValue: '',
+    apiKeyHeader: 'X-API-Key',
+    requestBodyTemplate: '',
+    ...overrides,
+  };
+}
+
+const ok = (data: unknown, status = 200): ApiCallResult => ({
+  ok: true,
+  status,
+  statusText: 'OK',
+  data,
+  error: null,
+  mock: false,
+});
+
+describe('interpolate', () => {
+  it('should fill a placeholder from a variable', () => {
+    expect(interpolate('Hello ${name}!', { name: 'Ada' })).toBe('Hello Ada!');
+  });
+
+  it('should fill several, including the same one twice', () => {
+    expect(interpolate('${a}-${b}-${a}', { a: '1', b: '2' })).toBe('1-2-1');
+  });
+
+  it('should tolerate spaces inside the braces', () => {
+    expect(interpolate('${ name }', { name: 'Ada' })).toBe('Ada');
+  });
+
+  it('should make an unknown variable empty', () => {
+    expect(interpolate('[${nope}]', {})).toBe('[]');
+  });
+
+  it('should leave text without placeholders alone', () => {
+    expect(interpolate('plain $ { text }', {})).toBe('plain $ { text }');
+  });
+
+  it('should not re-expand a value that itself looks like a placeholder', () => {
+    expect(interpolate('${a}', { a: '${b}', b: 'secret' })).toBe('${b}');
+  });
+
+  it('should URL-encode values when asked', () => {
+    expect(interpolate('/q?x=${v}', { v: 'a b&c/d' }, true)).toBe(
+      '/q?x=a%20b%26c%2Fd',
+    );
+  });
+
+  it('should not encode by default', () => {
+    expect(interpolate('${v}', { v: 'a b&c' })).toBe('a b&c');
+  });
+
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])(
+    'should not read the prototype through the name "%s"',
+    name => {
+      expect(interpolate('${' + name + '}', {})).toBe('');
+    },
+  );
+
+  it('should allow names with dots and dashes', () => {
+    expect(
+      interpolate('${user.id}/${a-b}', { 'user.id': '7', 'a-b': 'x' }),
+    ).toBe('7/x');
+  });
+});
+
+describe('getByPath', () => {
+  const data = {
+    user: { name: 'Ada', tags: ['a', 'b'] },
+    items: [{ id: 1 }, { id: 2 }],
+    zero: 0,
+    no: false,
+    nothing: null,
+  };
+
+  it('should read nested properties', () => {
+    expect(getByPath(data, 'user.name')).toBe('Ada');
+  });
+
+  it('should read array items by index', () => {
+    expect(getByPath(data, 'items.1.id')).toBe(2);
+    expect(getByPath(data, 'user.tags.0')).toBe('a');
+  });
+
+  it('should return the whole value for an empty path', () => {
+    expect(getByPath(data, '')).toBe(data);
+    expect(getByPath(data, '   ')).toBe(data);
+  });
+
+  it('should keep falsy values rather than treating them as missing', () => {
+    expect(getByPath(data, 'zero')).toBe(0);
+    expect(getByPath(data, 'no')).toBe(false);
+    expect(getByPath(data, 'nothing')).toBeNull();
+  });
+
+  it.each([
+    'missing',
+    'user.missing',
+    'items.9',
+    'items.x',
+    'user.name.deeper',
+  ])('should give undefined for %j', path => {
+    expect(getByPath(data, path)).toBeUndefined();
+  });
+
+  it('should give undefined for a non-object', () => {
+    expect(getByPath('text', 'length')).toBeUndefined();
+    expect(getByPath(null, 'a')).toBeUndefined();
+    expect(getByPath(undefined, 'a')).toBeUndefined();
+  });
+
+  it.each([
+    '__proto__',
+    'constructor',
+    'prototype',
+    'user.__proto__',
+    'user.constructor.name',
+    'items.constructor',
+  ])('should never follow the prototype chain (%j)', path => {
+    expect(getByPath(data, path)).toBeUndefined();
+  });
+
+  it('should not read inherited properties of a plain object', () => {
+    expect(getByPath({}, 'toString')).toBeUndefined();
+  });
+});
+
+describe('applyResponseMapping', () => {
+  const map = (
+    pairs: [string, string][],
+    result: ApiCallResult,
+    variables: Record<string, string> = {},
+  ) => {
+    applyResponseMapping(
+      pairs.map(([variable, path], i) => ({ id: String(i), variable, path })),
+      result,
+      variables,
+    );
+    return variables;
+  };
+
+  it('should copy a value into a variable', () => {
+    expect(map([['n', 'user.name']], ok({ user: { name: 'Ada' } }))).toEqual({
+      n: 'Ada',
+    });
+  });
+
+  it('should write numbers and booleans as text', () => {
+    expect(
+      map(
+        [
+          ['a', 'n'],
+          ['b', 'f'],
+        ],
+        ok({ n: 42, f: false }),
+      ),
+    ).toEqual({ a: '42', b: 'false' });
+  });
+
+  it('should write objects and arrays as JSON text', () => {
+    expect(map([['o', 'user']], ok({ user: { a: 1 } }))).toEqual({
+      o: '{"a":1}',
+    });
+    expect(map([['l', 'list']], ok({ list: [1, 2] }))).toEqual({ l: '[1,2]' });
+  });
+
+  it('should write the whole response for an empty path', () => {
+    expect(map([['all', '']], ok({ a: 1 }))).toEqual({ all: '{"a":1}' });
+  });
+
+  it('should write plain-text responses as they are', () => {
+    expect(map([['t', '']], ok('hello'))).toEqual({ t: 'hello' });
+  });
+
+  it('should write an empty value for a path that is not there', () => {
+    expect(map([['x', 'nope']], ok({}))).toEqual({ x: '' });
+  });
+
+  it('should write an empty value for null', () => {
+    expect(map([['x', 'a']], ok({ a: null }))).toEqual({ x: '' });
+  });
+
+  it('should expose the outcome through $status, $ok and $error', () => {
+    const failed = failedResult('boom', 503, 'Unavailable');
+
+    expect(
+      map(
+        [
+          ['s', '$status'],
+          ['k', '$ok'],
+          ['e', '$error'],
+        ],
+        failed,
+      ),
+    ).toEqual({ s: '503', k: 'false', e: 'boom' });
+    expect(map([['k', '$ok']], ok({}))).toEqual({ k: 'true' });
+  });
+
+  it('should write several mappings in order, later ones winning on a clash', () => {
+    expect(
+      map(
+        [
+          ['v', 'a'],
+          ['v', 'b'],
+        ],
+        ok({ a: '1', b: '2' }),
+      ),
+    ).toEqual({ v: '2' });
+  });
+
+  it('should skip a mapping with no variable name', () => {
+    expect(
+      map(
+        [
+          ['', 'a'],
+          ['  ', 'a'],
+        ],
+        ok({ a: 1 }),
+      ),
+    ).toEqual({});
+  });
+
+  it('should trim the variable name and the path', () => {
+    expect(map([['  n  ', '  a  ']], ok({ a: 'x' }))).toEqual({ n: 'x' });
+  });
+
+  it('should leave other variables alone', () => {
+    expect(map([['n', 'a']], ok({ a: 'x' }), { keep: 'me' })).toEqual({
+      keep: 'me',
+      n: 'x',
+    });
+  });
+
+  it('should not read the prototype through a hostile path', () => {
+    expect(map([['x', '__proto__.polluted']], ok({}))).toEqual({ x: '' });
+    expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+  });
+});
+
+describe('mockApiResult', () => {
+  it('should return the mock body as parsed JSON', () => {
+    expect(mockApiResult(endpoint({ mockResponseJson: '{"a":1}' }))).toEqual({
+      ok: true,
+      status: 200,
+      statusText: 'OK (mock)',
+      data: { a: 1 },
+      error: null,
+      mock: true,
+    });
+  });
+
+  it('should return the raw text when the mock is not JSON', () => {
+    expect(mockApiResult(endpoint({ mockResponseJson: 'plain' })).data).toBe(
+      'plain',
+    );
+  });
+
+  it('should return null data for an empty mock', () => {
+    expect(mockApiResult(endpoint({ mockResponseJson: '  ' })).data).toBeNull();
+  });
+});
+
+describe('buildApiRequest', () => {
+  const build = (overrides: Partial<ApiEndpoint> = {}, vars = {}) =>
+    buildApiRequest(endpoint(overrides), vars);
+
+  const built = (overrides: Partial<ApiEndpoint> = {}, vars = {}) => {
+    const request = build(overrides, vars);
+    if (!request.ok) throw new Error(request.error);
+    return request;
+  };
+
+  const failure = (overrides: Partial<ApiEndpoint> = {}, vars = {}) => {
+    const request = build(overrides, vars);
+    if (request.ok) throw new Error('expected a failure');
+    return request.error;
+  };
+
+  const headers = (overrides: Partial<ApiEndpoint> = {}, vars = {}) =>
+    built(overrides, vars).init.headers as Record<string, string>;
+
+  describe('the URL', () => {
+    it('should accept https and http', () => {
+      expect(built({ url: 'https://a.example/x' }).url).toBe(
+        'https://a.example/x',
+      );
+      expect(built({ url: 'http://a.example/x' }).url).toBe(
+        'http://a.example/x',
+      );
+    });
+
+    it('should trim it', () => {
+      expect(built({ url: '  https://a.example/x  ' }).url).toBe(
+        'https://a.example/x',
+      );
+    });
+
+    it.each(['', '/relative/path', 'a.example/x', 'not a url'])(
+      'should refuse %j as not a complete address',
+      url => {
+        expect(failure({ url })).toContain('complete address');
+      },
+    );
+
+    it.each([
+      'javascript:alert(1)',
+      'file:///etc/passwd',
+      'ftp://a.example',
+      'data:text/plain,hi',
+      'blob:https://a.example/x',
+    ])('should refuse the scheme of %j', url => {
+      expect(failure({ url })).toMatch(/Only http|complete address/);
+    });
+
+    it('should fill ${var} placeholders, URL-encoded', () => {
+      const request = built(
+        { url: 'https://a.example/users/${id}?q=${q}' },
+        { id: '7', q: 'a b&c' },
+      );
+
+      expect(request.url).toBe('https://a.example/users/7?q=a%20b%26c');
+    });
+
+    it('should not let a variable change the host', () => {
+      const request = built(
+        { url: 'https://a.example/${path}' },
+        { path: '@evil.example/x' },
+      );
+
+      expect(new URL(request.url).host).toBe('a.example');
+    });
+
+    it('should not let a variable add path or query structure', () => {
+      const request = built(
+        { url: 'https://a.example/x?a=${v}' },
+        { v: '1&admin=true#frag' },
+      );
+
+      expect(new URL(request.url).searchParams.get('admin')).toBeNull();
+      expect(new URL(request.url).hash).toBe('');
+    });
+  });
+
+  describe('the method and defaults', () => {
+    it('should use the endpoint method', () => {
+      expect(built({ method: 'DELETE' }).init.method).toBe('DELETE');
+    });
+
+    it('should never send cookies or the builder address', () => {
+      const init = built().init;
+
+      expect(init.credentials).toBe('omit');
+      expect(init.referrerPolicy).toBe('no-referrer');
+    });
+  });
+
+  describe('headers', () => {
+    it('should send the configured headers', () => {
+      expect(
+        headers({
+          headers: [
+            { id: '1', key: 'Accept', value: 'application/json' },
+            { id: '2', key: 'X-Trace', value: 'abc' },
+          ],
+        }),
+      ).toEqual({ Accept: 'application/json', 'X-Trace': 'abc' });
+    });
+
+    it('should skip a header with no name', () => {
+      expect(
+        headers({ headers: [{ id: '1', key: '  ', value: 'x' }] }),
+      ).toEqual({});
+    });
+
+    it('should fill ${var} placeholders in values', () => {
+      expect(
+        headers(
+          { headers: [{ id: '1', key: 'X-User', value: 'user-${id}' }] },
+          { id: '9' },
+        ),
+      ).toEqual({ 'X-User': 'user-9' });
+    });
+
+    it.each(['bad name', 'bad:name', 'new\nline', 'é'])(
+      'should refuse the header name %j',
+      key => {
+        expect(failure({ headers: [{ id: '1', key, value: 'x' }] })).toContain(
+          'not a valid header name',
+        );
+      },
+    );
+  });
+
+  describe('auth', () => {
+    it('should add nothing for none', () => {
+      expect(headers({ authScheme: 'none', authValue: 'ignored' })).toEqual({});
+    });
+
+    it('should send a bearer token', () => {
+      expect(headers({ authScheme: 'bearer', authValue: 'tok123' })).toEqual({
+        Authorization: 'Bearer tok123',
+      });
+    });
+
+    it('should send basic credentials base64-encoded', () => {
+      expect(headers({ authScheme: 'basic', authValue: 'ada:s3cret' })).toEqual(
+        { Authorization: `Basic ${btoa('ada:s3cret')}` },
+      );
+    });
+
+    it('should encode non-Latin-1 basic credentials as UTF-8', () => {
+      const header = headers({
+        authScheme: 'basic',
+        authValue: 'ädä:pässwörd',
+      })['Authorization'];
+
+      const decoded = new TextDecoder().decode(
+        Uint8Array.from(atob(header.replace('Basic ', '')), c =>
+          c.charCodeAt(0),
+        ),
+      );
+      expect(decoded).toBe('ädä:pässwörd');
+    });
+
+    it('should send an API key in the configured header', () => {
+      expect(
+        headers({
+          authScheme: 'api-key',
+          authValue: 'k1',
+          apiKeyHeader: 'X-Token',
+        }),
+      ).toEqual({ 'X-Token': 'k1' });
+    });
+
+    it('should default the API key header name when blank', () => {
+      expect(
+        headers({ authScheme: 'api-key', authValue: 'k1', apiKeyHeader: '  ' }),
+      ).toEqual({ 'X-API-Key': 'k1' });
+    });
+
+    it('should refuse an invalid API key header name', () => {
+      expect(
+        failure({
+          authScheme: 'api-key',
+          authValue: 'k',
+          apiKeyHeader: 'bad name',
+        }),
+      ).toContain('not a valid header name');
+    });
+
+    it.each([
+      ['bearer', 'Bearer auth needs a token.'],
+      ['basic', 'Basic auth needs user:password.'],
+      ['api-key', 'API key auth needs a key.'],
+    ] as const)(
+      'should refuse %s auth with no secret',
+      (authScheme, message) => {
+        expect(failure({ authScheme, authValue: '' })).toBe(message);
+      },
+    );
+
+    it('should let the auth scheme win over a header of the same name, whatever its case', () => {
+      const result = headers({
+        authScheme: 'bearer',
+        authValue: 'real',
+        headers: [{ id: '1', key: 'authorization', value: 'Bearer stale' }],
+      });
+
+      expect(result).toEqual({ Authorization: 'Bearer real' });
+    });
+
+    it('should not fill ${var} placeholders in the secret', () => {
+      expect(
+        headers({ authScheme: 'bearer', authValue: 'a${x}b' }, { x: 'LEAK' }),
+      ).toEqual({ Authorization: 'Bearer a${x}b' });
+    });
+  });
+
+  describe('the body', () => {
+    const post = (
+      template: string,
+      vars = {},
+      extra: Partial<ApiEndpoint> = {},
+    ) =>
+      built({ method: 'POST', requestBodyTemplate: template, ...extra }, vars);
+
+    it.each(['POST', 'PUT', 'PATCH'] as const)(
+      'should send a body for %s',
+      method => {
+        expect(
+          built({ method, requestBodyTemplate: '{"a":1}' }).init.body,
+        ).toBe('{"a":1}');
+      },
+    );
+
+    it.each(['GET', 'DELETE'] as const)(
+      'should not send a body for %s',
+      method => {
+        const request = built({ method, requestBodyTemplate: '{"a":1}' });
+
+        expect(request.init.body).toBeUndefined();
+        expect(
+          (request.init.headers as Record<string, string>)['Content-Type'],
+        ).toBeUndefined();
+      },
+    );
+
+    it('should send no body when the template is empty', () => {
+      expect(post('   ').init.body).toBeUndefined();
+    });
+
+    it('should send JSON with a content type', () => {
+      const request = post('{"a":1}');
+
+      expect(
+        (request.init.headers as Record<string, string>)['Content-Type'],
+      ).toBe('application/json');
+    });
+
+    it('should keep a content type the user set', () => {
+      const request = post(
+        '{"a":1}',
+        {},
+        {
+          headers: [
+            { id: '1', key: 'content-type', value: 'application/vnd.api+json' },
+          ],
+        },
+      );
+
+      expect(request.init.headers).toEqual({
+        'content-type': 'application/vnd.api+json',
+      });
+    });
+
+    it('should normalize the JSON', () => {
+      expect(post('{ "a" :  1 }').init.body).toBe('{"a":1}');
+    });
+
+    it('should fill ${var} placeholders inside string values', () => {
+      expect(post('{"name":"${who}","n":1}', { who: 'Ada' }).init.body).toBe(
+        '{"name":"Ada","n":1}',
+      );
+    });
+
+    it('should fill placeholders in nested objects and arrays', () => {
+      expect(
+        post('{"a":{"b":["${x}",{"c":"${x}"}]}}', { x: '1' }).init.body,
+      ).toBe('{"a":{"b":["1",{"c":"1"}]}}');
+    });
+
+    it('should keep a variable value from breaking out of the JSON', () => {
+      const body = post('{"name":"${who}"}', {
+        who: '","admin":true,"x":"',
+      }).init.body as string;
+
+      expect(JSON.parse(body)).toEqual({ name: '","admin":true,"x":"' });
+    });
+
+    it('should leave non-string values alone', () => {
+      expect(post('{"n":1,"b":true,"z":null}').init.body).toBe(
+        '{"n":1,"b":true,"z":null}',
+      );
+    });
+
+    it('should not fill placeholders in object keys', () => {
+      expect(post('{"${k}":1}', { k: 'x' }).init.body).toBe('{"${k}":1}');
+    });
+
+    it('should refuse a template that is not valid JSON', () => {
+      expect(() => post('{"a": ${x}}')).toThrow('not valid JSON');
+    });
+  });
+});

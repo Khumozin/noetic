@@ -13,8 +13,13 @@ function seedBuilder() {
 // drag before it settles reads mid-transition (stale) coordinates.
 const VIEW_TRANSITION_SETTLE_MS = 500;
 
-function dragPaletteFieldOnto(fieldType: string, dropzone = 'app-builder-canvas [data-cy=row-dropzone]') {
-  cy.get(`[data-cy=palette-field-${fieldType}]`).scrollIntoView().dragTo(dropzone);
+function dragPaletteFieldOnto(
+  fieldType: string,
+  dropzone = 'app-builder-canvas [data-cy=row-dropzone]',
+) {
+  cy.get(`[data-cy=palette-field-${fieldType}]`)
+    .scrollIntoView()
+    .dragTo(dropzone);
   cy.wait(VIEW_TRANSITION_SETTLE_MS);
 }
 
@@ -49,7 +54,10 @@ describe('Builder drag-and-drop', () => {
     dragPaletteFieldOnto('checkbox');
     cy.get('[data-cy=canvas-field-checkbox]').should('exist');
 
-    cy.get('[data-cy=row-dropzone]').first().children().should('have.length.at.least', 3);
+    cy.get('[data-cy=row-dropzone]')
+      .first()
+      .children()
+      .should('have.length.at.least', 3);
   });
 
   it('deletes a field from the canvas', () => {

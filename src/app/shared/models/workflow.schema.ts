@@ -35,7 +35,10 @@ export type WorkflowTriggerType = z.infer<typeof workflowTriggerTypeSchema>;
 
 export const workflowTriggerSchema = z.object({
   type: workflowTriggerTypeSchema,
+  /** For `page-enter`: the page that starts the workflow. */
   pageId: z.string().nullable(),
+  /** For `api-success` / `api-error`: the endpoint whose outcome starts it. */
+  endpointId: z.string().nullable(),
 });
 
 export type WorkflowTrigger = z.infer<typeof workflowTriggerSchema>;
@@ -52,6 +55,21 @@ export type WorkflowCondition = z.infer<typeof workflowConditionSchema>;
  * Recursive: a `conditional` step holds its own branch step lists, so both the
  * TS type and its zod schema are declared via `z.lazy()` rather than `z.infer`.
  */
+/** Copies one value from an API response into a workflow variable. */
+export const responseMappingSchema = z.object({
+  id: z.string(),
+  /** The workflow variable to write. */
+  variable: z.string(),
+  /**
+   * Where to read in the response: a dot path such as `user.name` or
+   * `items.0.id`, or `$status` / `$ok` / `$error` for the call's outcome.
+   * Empty means the whole response.
+   */
+  path: z.string(),
+});
+
+export type ResponseMapping = z.infer<typeof responseMappingSchema>;
+
 export interface WorkflowStep {
   id: string;
   type: WorkflowStepType;
@@ -64,6 +82,8 @@ export interface WorkflowStep {
   elseSteps: WorkflowStep[];
   variableName: string | null;
   variableValue: string | null;
+  /** For `call-api`: response values to save into variables. */
+  responseMapping: ResponseMapping[];
 }
 
 export const workflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
@@ -79,6 +99,7 @@ export const workflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
     elseSteps: z.array(workflowStepSchema),
     variableName: z.string().nullable(),
     variableValue: z.string().nullable(),
+    responseMapping: z.array(responseMappingSchema),
   }),
 );
 
@@ -123,12 +144,14 @@ export const storedWorkflowStepSchema: z.ZodType<WorkflowStep> = z.lazy(() =>
     elseSteps: z.array(storedWorkflowStepSchema).default([]),
     variableName: z.string().nullable().catch(null),
     variableValue: z.string().nullable().catch(null),
+    responseMapping: z.array(responseMappingSchema).default([]),
   }),
 );
 
 export const storedWorkflowTriggerSchema = workflowTriggerSchema.extend({
   type: workflowTriggerTypeSchema.catch('manual'),
   pageId: z.string().nullable().catch(null),
+  endpointId: z.string().nullable().catch(null),
 });
 
 export const storedWorkflowSchema = workflowSchema.extend({
@@ -137,5 +160,6 @@ export const storedWorkflowSchema = workflowSchema.extend({
   trigger: storedWorkflowTriggerSchema.default({
     type: 'manual',
     pageId: null,
+    endpointId: null,
   }),
 });

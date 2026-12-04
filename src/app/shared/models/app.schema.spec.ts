@@ -153,7 +153,7 @@ describe('storedAppsSchema', () => {
         id: 'w1',
         name: 'Greeting',
         variables: {},
-        trigger: { type: 'manual', pageId: null },
+        trigger: { type: 'manual', pageId: null, endpointId: null },
         steps: [
           {
             id: 's1',
@@ -167,6 +167,7 @@ describe('storedAppsSchema', () => {
             elseSteps: [],
             variableName: null,
             variableValue: null,
+            responseMapping: [],
           },
           {
             id: 's2',
@@ -180,6 +181,7 @@ describe('storedAppsSchema', () => {
             elseSteps: [],
             variableName: null,
             variableValue: null,
+            responseMapping: [],
           },
           {
             id: 's3',
@@ -193,6 +195,7 @@ describe('storedAppsSchema', () => {
             elseSteps: [],
             variableName: null,
             variableValue: null,
+            responseMapping: [],
           },
         ],
       },
@@ -210,6 +213,7 @@ describe('storedAppsSchema', () => {
     expect(result[0].workflows[0].trigger).toEqual({
       type: 'manual',
       pageId: null,
+      endpointId: null,
     });
   });
 
@@ -222,7 +226,7 @@ describe('storedAppsSchema', () => {
             id: 'w1',
             name: 'Greeting',
             steps: [],
-            trigger: { type: 'unknown', pageId: 'p1' },
+            trigger: { type: 'unknown', pageId: 'p1', endpointId: null },
           },
         ],
       },
@@ -231,6 +235,7 @@ describe('storedAppsSchema', () => {
     expect(result[0].workflows[0].trigger).toEqual({
       type: 'manual',
       pageId: 'p1',
+      endpointId: null,
     });
   });
 
@@ -410,6 +415,12 @@ describe('storedAppsSchema', () => {
         description: '',
         headers: [{ id: 'h1', key: 'Authorization', value: 'Bearer x' }],
         mockResponseJson: '[]',
+        // saved before real calls existed: still mocked, no auth, no body
+        useMock: true,
+        authScheme: 'none',
+        authValue: '',
+        apiKeyHeader: 'X-API-Key',
+        requestBodyTemplate: '',
       },
     ]);
   });

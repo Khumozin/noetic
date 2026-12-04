@@ -80,6 +80,11 @@ describe('ApisService', () => {
         description: '',
         headers: [],
         mockResponseJson: '',
+        useMock: true,
+        authScheme: 'none',
+        authValue: '',
+        apiKeyHeader: 'X-API-Key',
+        requestBodyTemplate: '',
       });
     });
 

@@ -19,6 +19,7 @@ function createStep(type: WorkflowStepType = 'show-toast'): WorkflowStep {
     elseSteps: [],
     variableName: null,
     variableValue: null,
+    responseMapping: [],
   };
 }
 
@@ -95,7 +96,7 @@ export class WorkflowsService {
       name: 'New Workflow',
       steps: [],
       variables: {},
-      trigger: { type: 'manual', pageId: null },
+      trigger: { type: 'manual', pageId: null, endpointId: null },
       ...data,
       id,
     };

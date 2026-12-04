@@ -21,6 +21,7 @@ function makeStep(patch: Partial<WorkflowStep> = {}): WorkflowStep {
     elseSteps: [],
     variableName: null,
     variableValue: null,
+    responseMapping: [],
     ...patch,
   };
 }

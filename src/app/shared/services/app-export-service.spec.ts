@@ -4,7 +4,7 @@ import { AngularApp } from '../models/app.schema';
 import { ApisService } from './apis-service';
 import {
   AppExportService,
-  countRedactedHeaders,
+  countRedactedSecrets,
   redactSecrets,
 } from './app-export-service';
 import { AppService } from './app-service';
@@ -115,7 +115,7 @@ describe('AppExportService', () => {
     });
   });
 
-  describe('countRedactedHeaders', () => {
+  describe('countRedactedSecrets', () => {
     it('should count only sensitive headers that have a value', () => {
       const app = withHeaders([
         header('Authorization', 'Bearer abc'),
@@ -124,24 +124,89 @@ describe('AppExportService', () => {
         header('Accept', 'application/json'),
       ]);
 
-      expect(countRedactedHeaders(app)).toBe(2);
+      expect(countRedactedSecrets(app)).toBe(2);
     });
 
     it('should be zero when no API has headers', () => {
-      expect(countRedactedHeaders(apps.activeApp())).toBe(0);
+      expect(countRedactedSecrets(apps.activeApp())).toBe(0);
     });
 
     it('should count across several endpoints', () => {
       apis.addApi({ name: 'A', headers: [header('Authorization', 'a')] });
       apis.addApi({ name: 'B', headers: [header('X-Auth-Token', 'b')] });
 
-      expect(countRedactedHeaders(apps.activeApp())).toBe(2);
+      expect(countRedactedSecrets(apps.activeApp())).toBe(2);
     });
 
     it('should agree with what redactSecrets blanks', () => {
       const app = withHeaders([header('Authorization', 'x')]);
 
-      expect(countRedactedHeaders(redactSecrets(app))).toBe(0);
+      expect(countRedactedSecrets(redactSecrets(app))).toBe(0);
+    });
+  });
+
+  describe('auth secrets', () => {
+    const withAuth = (authValue: string) => {
+      apis.addApi({ name: 'Secure', authScheme: 'bearer', authValue });
+      return apps.activeApp();
+    };
+
+    it('should blank the auth secret but keep the scheme and header name', () => {
+      apis.addApi({
+        name: 'Keyed',
+        authScheme: 'api-key',
+        authValue: 'k-123',
+        apiKeyHeader: 'X-Token-Name',
+      });
+
+      const [api] = redactSecrets(apps.activeApp()).apis;
+
+      expect(api).toMatchObject({
+        authScheme: 'api-key',
+        authValue: '',
+        apiKeyHeader: 'X-Token-Name',
+      });
+    });
+
+    it('should leave the auth secret out of the serialized text entirely', () => {
+      expect(service.serialize(withAuth('super-secret-456'))).not.toContain(
+        'super-secret-456',
+      );
+    });
+
+    it('should count a filled auth secret', () => {
+      expect(countRedactedSecrets(withAuth('abc'))).toBe(1);
+    });
+
+    it('should not count an empty auth secret', () => {
+      expect(countRedactedSecrets(withAuth(''))).toBe(0);
+    });
+
+    it('should count a header secret and an auth secret together', () => {
+      apis.addApi({
+        name: 'Both',
+        authScheme: 'bearer',
+        authValue: 'a',
+        headers: [header('Cookie', 'c')],
+      });
+
+      expect(countRedactedSecrets(apps.activeApp())).toBe(2);
+    });
+
+    it('should keep the request body template and mock settings', () => {
+      apis.addApi({
+        name: 'Body',
+        method: 'POST',
+        requestBodyTemplate: '{"a":"${x}"}',
+        useMock: false,
+      });
+
+      const [api] = redactSecrets(apps.activeApp()).apis;
+
+      expect(api).toMatchObject({
+        requestBodyTemplate: '{"a":"${x}"}',
+        useMock: false,
+      });
     });
   });
 

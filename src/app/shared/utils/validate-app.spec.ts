@@ -154,7 +154,7 @@ describe('validateApp', () => {
     it('should report a page-enter trigger on a deleted page', () => {
       const pageId = pages.addPage({ name: 'P' });
       workflows.updateWorkflow(wf, {
-        trigger: { type: 'page-enter', pageId },
+        trigger: { type: 'page-enter', pageId, endpointId: null },
       });
       pages.deletePage(pageId);
 
@@ -163,9 +163,48 @@ describe('validateApp', () => {
       ]);
     });
 
+    it('should report an api trigger on a deleted endpoint', () => {
+      for (const type of ['api-success', 'api-error'] as const) {
+        const endpointId = apis.addApi({ name: 'Users' });
+        workflows.updateWorkflow(wf, {
+          trigger: { type, pageId: null, endpointId },
+        });
+        apis.deleteApi(endpointId);
+
+        expect(messages()).toEqual([
+          'The trigger of workflow "Flow" points to an API endpoint that no longer exists.',
+        ]);
+      }
+    });
+
+    it('should accept an api trigger on an existing endpoint', () => {
+      const endpointId = apis.addApi({ name: 'Users' });
+      workflows.updateWorkflow(wf, {
+        trigger: { type: 'api-success', pageId: null, endpointId },
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should not treat an api trigger with no endpoint as dangling', () => {
+      workflows.updateWorkflow(wf, {
+        trigger: { type: 'api-error', pageId: null, endpointId: null },
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
+    it('should ignore a stale trigger endpoint when the trigger is not an api one', () => {
+      workflows.updateWorkflow(wf, {
+        trigger: { type: 'manual', pageId: null, endpointId: 'stale' },
+      });
+
+      expect(issues()).toEqual([]);
+    });
+
     it('should ignore a stale trigger page when the trigger is not page-enter', () => {
       workflows.updateWorkflow(wf, {
-        trigger: { type: 'manual', pageId: 'stale' },
+        trigger: { type: 'manual', pageId: 'stale', endpointId: null },
       });
 
       expect(issues()).toEqual([]);
@@ -173,10 +212,10 @@ describe('validateApp', () => {
 
     it('should report each kind of missing step target, numbering the steps', () => {
       const steps = [
-        ['show-toast', { toastId: 'x' }, 'notification'],
-        ['show-dialog', { dialogId: 'x' }, 'dialog'],
-        ['call-api', { endpointId: 'x' }, 'API endpoint'],
-        ['navigate', { pageId: 'x' }, 'page'],
+        ['show-toast', { toastId: 'x' }, 'a notification'],
+        ['show-dialog', { dialogId: 'x' }, 'a dialog'],
+        ['call-api', { endpointId: 'x' }, 'an API endpoint'],
+        ['navigate', { pageId: 'x' }, 'a page'],
       ] as const;
       for (const [type, patch] of steps) {
         workflows.updateStepById(wf, workflows.addStep(wf, type), patch);
@@ -185,7 +224,7 @@ describe('validateApp', () => {
       expect(messages()).toEqual(
         steps.map(
           ([, , label], i) =>
-            `Workflow "Flow", step ${i + 1} points to a ${label} that no longer exists.`,
+            `Workflow "Flow", step ${i + 1} points to ${label} that no longer exists.`,
         ),
       );
     });

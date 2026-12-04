@@ -1,5 +1,9 @@
 import { computed, inject, Service, signal } from '@angular/core';
-import { ApiEndpoint, ApiHeader } from '../models/api.schema';
+import {
+  ApiEndpoint,
+  ApiHeader,
+  DEFAULT_API_KEY_HEADER,
+} from '../models/api.schema';
 import { AppService } from './app-service';
 
 @Service()
@@ -34,6 +38,11 @@ export class ApisService {
       description: '',
       headers: [],
       mockResponseJson: '',
+      useMock: true,
+      authScheme: 'none',
+      authValue: '',
+      apiKeyHeader: DEFAULT_API_KEY_HEADER,
+      requestBodyTemplate: '',
       ...data,
       id,
     };

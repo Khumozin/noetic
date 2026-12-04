@@ -10,13 +10,14 @@ export interface AppIssue {
   message: string;
 }
 
+// with the article, so "an API endpoint" reads right ("a API" does not)
 const KIND_LABEL: Record<AppIssueKind, string> = {
-  page: 'page',
-  table: 'table',
-  workflow: 'workflow',
-  notification: 'notification',
-  dialog: 'dialog',
-  api: 'API endpoint',
+  page: 'a page',
+  table: 'a table',
+  workflow: 'a workflow',
+  notification: 'a notification',
+  dialog: 'a dialog',
+  api: 'an API endpoint',
 };
 
 // dialog actions are either one of these or the id of a workflow to run
@@ -47,7 +48,7 @@ export function validateApp(app: AngularApp): AppIssue[] {
     if (!id || known[kind].has(id)) return;
     issues.push({
       kind,
-      message: `${where} points to a ${KIND_LABEL[kind]} that no longer exists.`,
+      message: `${where} points to ${KIND_LABEL[kind]} that no longer exists.`,
     });
   };
 
@@ -89,12 +90,14 @@ export function validateApp(app: AngularApp): AppIssue[] {
   }
 
   for (const workflow of app.workflows) {
+    const where = `The trigger of workflow "${workflow.name}"`;
     if (workflow.trigger.type === 'page-enter') {
-      check(
-        'page',
-        workflow.trigger.pageId,
-        `The trigger of workflow "${workflow.name}"`,
-      );
+      check('page', workflow.trigger.pageId, where);
+    } else if (
+      workflow.trigger.type === 'api-success' ||
+      workflow.trigger.type === 'api-error'
+    ) {
+      check('api', workflow.trigger.endpointId, where);
     }
     checkSteps(workflow.steps, `Workflow "${workflow.name}"`, check);
   }

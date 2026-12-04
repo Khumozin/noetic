@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { ApiEndpoint } from '../models/api.schema';
 import { ToastConfig } from '../models/notification.schema';
 import { Workflow, WorkflowStep } from '../models/workflow.schema';
+import { ApiCallResult } from './api-call';
 import { runWorkflow } from './run-workflow';
 
 function makeStep(
@@ -18,6 +19,7 @@ function makeStep(
     elseSteps: [],
     variableName: null,
     variableValue: null,
+    responseMapping: [],
     ...overrides,
   };
 }
@@ -28,7 +30,7 @@ function makeWorkflow(
   return {
     steps: [],
     variables: {},
-    trigger: { type: 'manual', pageId: null },
+    trigger: { type: 'manual', pageId: null, endpointId: null },
     ...overrides,
   };
 }
@@ -165,6 +167,11 @@ describe('runWorkflow', () => {
       description: '',
       headers: [],
       mockResponseJson: '[]',
+      useMock: true,
+      authScheme: 'none',
+      authValue: '',
+      apiKeyHeader: 'X-API-Key',
+      requestBodyTemplate: '',
     };
 
     it('fires a toast naming the configured endpoint', () => {
@@ -434,6 +441,602 @@ describe('runWorkflow', () => {
       runWorkflow(workflow, []);
 
       expect(workflow.variables['count']).toBe('1');
+    });
+  });
+
+  describe('call-api steps with real calls, mapping and triggers', () => {
+    const api = (overrides: Partial<ApiEndpoint> = {}): ApiEndpoint => ({
+      id: 'e1',
+      name: 'Users',
+      method: 'GET',
+      url: 'https://api.example.com/users',
+      description: '',
+      headers: [],
+      mockResponseJson: '{"user":{"name":"Ada"},"count":3}',
+      useMock: true,
+      authScheme: 'none',
+      authValue: '',
+      apiKeyHeader: 'X-API-Key',
+      requestBodyTemplate: '',
+      ...overrides,
+    });
+
+    const okResult = (data: unknown, status = 200): ApiCallResult => ({
+      ok: true,
+      status,
+      statusText: 'OK',
+      data,
+      error: null,
+      mock: false,
+    });
+
+    const callStep = (overrides: Partial<WorkflowStep> = {}) =>
+      makeStep({
+        id: 'call',
+        type: 'call-api',
+        endpointId: 'e1',
+        ...overrides,
+      });
+
+    const mapping = (variable: string, path: string, id = variable) => ({
+      id,
+      variable,
+      path,
+    });
+
+    const toastStep = (id = 't1') =>
+      makeStep({ id: `s-${id}`, type: 'show-toast', toastId: id });
+
+    const notification = (id: string, title: string): ToastConfig =>
+      ({
+        id,
+        name: id,
+        title,
+        description: 'desc ${n}',
+        variant: 'info',
+        duration: 4000,
+        closeButton: false,
+        dismissible: true,
+        invert: false,
+        important: false,
+        position: 'default',
+      }) as ToastConfig;
+
+    describe('a mocked call', () => {
+      it('should save mapped response values into variables for later steps', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [
+            callStep({ responseMapping: [mapping('who', 'user.name')] }),
+            toastStep(),
+          ],
+        });
+
+        runWorkflow(workflow, [notification('t1', 'Hi ${who}')], undefined, [
+          api(),
+        ]);
+
+        expect(info).toHaveBeenLastCalledWith(
+          'Hi Ada',
+          expect.objectContaining({ description: 'desc ' }),
+        );
+      });
+
+      it('should expose $status for a mocked call', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [
+            callStep({ responseMapping: [mapping('code', '$status')] }),
+            toastStep(),
+          ],
+        });
+
+        runWorkflow(
+          workflow,
+          [notification('t1', 'Status ${code}')],
+          undefined,
+          [api()],
+        );
+
+        expect(info).toHaveBeenLastCalledWith('Status 200', expect.anything());
+      });
+
+      it('should finish synchronously, with nothing to await', () => {
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [callStep(), toastStep()],
+        });
+
+        const returned = runWorkflow(
+          workflow,
+          [notification('t1', 'x')],
+          undefined,
+          [api()],
+        );
+
+        expect(returned).toBeUndefined();
+      });
+
+      it('should report the result to onApiResult', () => {
+        const onApiResult = vi.fn();
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [callStep()],
+        });
+
+        runWorkflow(workflow, [], undefined, [api()], undefined, {
+          onApiResult,
+        });
+
+        expect(onApiResult).toHaveBeenCalledOnce();
+        expect(onApiResult.mock.calls[0][0].id).toBe('e1');
+        expect(onApiResult.mock.calls[0][1]).toMatchObject({
+          ok: true,
+          mock: true,
+        });
+      });
+
+      it('should not send anything even when a caller supplies callApi', () => {
+        const callApi = vi.fn();
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [callStep()],
+        });
+
+        runWorkflow(
+          workflow,
+          [],
+          undefined,
+          [api({ useMock: true })],
+          undefined,
+          { callApi },
+        );
+
+        expect(callApi).not.toHaveBeenCalled();
+      });
+
+      it('should mock an endpoint set to real when no caller can send it', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [callStep()],
+        });
+
+        runWorkflow(workflow, [], undefined, [api({ useMock: false })]);
+
+        expect(info).toHaveBeenCalledWith(
+          'Users called',
+          expect.objectContaining({
+            description: 'GET https://api.example.com/users',
+          }),
+        );
+      });
+    });
+
+    describe('a real call', () => {
+      const real = () => api({ useMock: false });
+
+      it('should call the supplied callApi with the endpoint and current variables', async () => {
+        const callApi = vi.fn(async () => okResult({}));
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          variables: { saved: 'yes' },
+          steps: [
+            makeStep({
+              id: 'v',
+              type: 'set-variable',
+              variableName: 'id',
+              variableValue: '7',
+            }),
+            callStep(),
+          ],
+        });
+
+        await runWorkflow(workflow, [], undefined, [real()], undefined, {
+          callApi,
+        });
+
+        expect(callApi).toHaveBeenCalledOnce();
+        const [calledApi, variables] = callApi.mock.calls[0] as unknown as [
+          ApiEndpoint,
+          Record<string, string>,
+        ];
+        expect(calledApi.id).toBe('e1');
+        expect(variables).toEqual({ saved: 'yes', id: '7' });
+      });
+
+      it('should return a promise that settles when the workflow is done', async () => {
+        const order: string[] = [];
+        vi.spyOn(toast, 'info').mockImplementation((message: unknown) => {
+          order.push(String(message));
+          return 1;
+        });
+        const callApi = vi.fn(async () => {
+          order.push('network');
+          return okResult({});
+        });
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [toastStep('before'), callStep(), toastStep('after')],
+        });
+
+        const returned = runWorkflow(
+          workflow,
+          [notification('before', 'before'), notification('after', 'after')],
+          undefined,
+          [real()],
+          undefined,
+          { callApi },
+        );
+
+        expect(returned).toBeInstanceOf(Promise);
+        expect(order).toEqual(['before', 'network']); // the step before ran at once
+        await returned;
+        expect(order).toEqual(['before', 'network', 'Users called', 'after']);
+      });
+
+      it('should map the response into variables for the next steps', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const callApi = async () => okResult({ user: { name: 'Grace' } });
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [
+            callStep({ responseMapping: [mapping('who', 'user.name')] }),
+            toastStep(),
+          ],
+        });
+
+        await runWorkflow(
+          workflow,
+          [notification('t1', 'Hi ${who}')],
+          undefined,
+          [real()],
+          undefined,
+          { callApi },
+        );
+
+        expect(info).toHaveBeenLastCalledWith('Hi Grace', expect.anything());
+      });
+
+      it('should toast the status of a successful call', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [callStep()],
+        });
+
+        await runWorkflow(workflow, [], undefined, [real()], undefined, {
+          callApi: async () => okResult({}, 201),
+        });
+
+        expect(info).toHaveBeenCalledWith(
+          'Users called',
+          expect.objectContaining({
+            description: 'GET https://api.example.com/users → 201 OK',
+          }),
+        );
+      });
+
+      it('should continue past a successful call', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [callStep(), toastStep()],
+        });
+
+        await runWorkflow(
+          workflow,
+          [notification('t1', 'after')],
+          undefined,
+          [real()],
+          undefined,
+          { callApi: async () => okResult({}) },
+        );
+
+        expect(info).toHaveBeenLastCalledWith('after', expect.anything());
+      });
+
+      describe('that fails', () => {
+        const failing = async (): Promise<ApiCallResult> => ({
+          ok: false,
+          status: 500,
+          statusText: 'Server Error',
+          data: { detail: 'x' },
+          error: '500 Server Error',
+          mock: false,
+        });
+
+        it('should toast the error', async () => {
+          const error = vi.spyOn(toast, 'error');
+          const workflow = makeWorkflow({
+            id: 'w',
+            name: 'W',
+            steps: [callStep()],
+          });
+
+          await runWorkflow(workflow, [], undefined, [real()], undefined, {
+            callApi: failing,
+          });
+
+          expect(error).toHaveBeenCalledWith(
+            'Users failed',
+            expect.objectContaining({ description: '500 Server Error' }),
+          );
+        });
+
+        it('should stop the workflow, since later steps depend on it', async () => {
+          const info = vi.spyOn(toast, 'info');
+          const workflow = makeWorkflow({
+            id: 'w',
+            name: 'W',
+            steps: [callStep(), toastStep()],
+          });
+
+          await runWorkflow(
+            workflow,
+            [notification('t1', 'should not show')],
+            undefined,
+            [real()],
+            undefined,
+            { callApi: failing },
+          );
+
+          expect(info).not.toHaveBeenCalledWith(
+            'should not show',
+            expect.anything(),
+          );
+        });
+
+        it('should not save the response mapping', async () => {
+          const workflow = makeWorkflow({
+            id: 'w',
+            name: 'W',
+            steps: [
+              callStep({ responseMapping: [mapping('x', 'detail')] }),
+              toastStep(),
+            ],
+          });
+          const info = vi.spyOn(toast, 'info');
+
+          await runWorkflow(
+            workflow,
+            [notification('t1', '[${x}]')],
+            undefined,
+            [real()],
+            undefined,
+            { callApi: failing },
+          );
+
+          expect(info).not.toHaveBeenCalledWith('[]', expect.anything());
+        });
+
+        it('should still report the failure to onApiResult', async () => {
+          const onApiResult = vi.fn();
+          const workflow = makeWorkflow({
+            id: 'w',
+            name: 'W',
+            steps: [callStep()],
+          });
+
+          await runWorkflow(workflow, [], undefined, [real()], undefined, {
+            callApi: failing,
+            onApiResult,
+          });
+
+          expect(onApiResult.mock.calls[0][1]).toMatchObject({
+            ok: false,
+            status: 500,
+          });
+        });
+
+        it('should stop the enclosing steps when a call inside a branch fails', async () => {
+          const info = vi.spyOn(toast, 'info');
+          const workflow = makeWorkflow({
+            id: 'w',
+            name: 'W',
+            variables: { go: '1' },
+            steps: [
+              makeStep({
+                id: 'c',
+                type: 'conditional',
+                condition: { variable: 'go', operator: 'truthy', value: '' },
+                thenSteps: [callStep({ id: 'inner' })],
+              }),
+              toastStep(),
+            ],
+          });
+
+          await runWorkflow(
+            workflow,
+            [notification('t1', 'after the branch')],
+            undefined,
+            [real()],
+            undefined,
+            { callApi: failing },
+          );
+
+          expect(info).not.toHaveBeenCalledWith(
+            'after the branch',
+            expect.anything(),
+          );
+        });
+      });
+
+      it('should continue after a successful call inside a branch', async () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          variables: { go: '1' },
+          steps: [
+            makeStep({
+              id: 'c',
+              type: 'conditional',
+              condition: { variable: 'go', operator: 'truthy', value: '' },
+              thenSteps: [callStep({ id: 'inner' })],
+            }),
+            toastStep(),
+          ],
+        });
+
+        await runWorkflow(
+          workflow,
+          [notification('t1', 'after the branch')],
+          undefined,
+          [real()],
+          undefined,
+          { callApi: async () => okResult({}) },
+        );
+
+        expect(info).toHaveBeenLastCalledWith(
+          'after the branch',
+          expect.anything(),
+        );
+      });
+
+      it('should run several calls one after another', async () => {
+        const order: string[] = [];
+        const callApi = vi.fn(async (a: ApiEndpoint) => {
+          order.push(`start ${a.id}`);
+          await Promise.resolve();
+          order.push(`end ${a.id}`);
+          return okResult({});
+        });
+        const second = { ...real(), id: 'e2', name: 'Second' };
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [callStep(), callStep({ id: 'c2', endpointId: 'e2' })],
+        });
+
+        await runWorkflow(
+          workflow,
+          [],
+          undefined,
+          [real(), second],
+          undefined,
+          { callApi },
+        );
+
+        expect(order).toEqual(['start e1', 'end e1', 'start e2', 'end e2']);
+      });
+    });
+
+    describe('seeded variables', () => {
+      it('should start the run with the seed', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [toastStep()],
+        });
+
+        runWorkflow(
+          workflow,
+          [notification('t1', 'status ${apiStatus}')],
+          undefined,
+          [],
+          undefined,
+          { seed: { apiStatus: '500' } },
+        );
+
+        expect(info).toHaveBeenCalledWith('status 500', expect.anything());
+      });
+
+      it('should let the seed override a saved variable', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          variables: { v: 'saved' },
+          steps: [toastStep()],
+        });
+
+        runWorkflow(
+          workflow,
+          [notification('t1', '${v}')],
+          undefined,
+          [],
+          undefined,
+          { seed: { v: 'seeded' } },
+        );
+
+        expect(info).toHaveBeenCalledWith('seeded', expect.anything());
+      });
+
+      it('should not change the workflow it ran', () => {
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          variables: { a: '1' },
+        });
+
+        runWorkflow(workflow, [], undefined, [], undefined, {
+          seed: { b: '2' },
+        });
+
+        expect(workflow.variables).toEqual({ a: '1' });
+      });
+    });
+
+    describe('variables in notifications', () => {
+      it('should fill ${var} in the title and the description', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [
+            makeStep({
+              id: 'v',
+              type: 'set-variable',
+              variableName: 'n',
+              variableValue: '3',
+            }),
+            toastStep(),
+          ],
+        });
+
+        runWorkflow(workflow, [notification('t1', '${n} new')], undefined, []);
+
+        expect(info).toHaveBeenCalledWith(
+          '3 new',
+          expect.objectContaining({ description: 'desc 3' }),
+        );
+      });
+
+      it('should leave a notification without placeholders exactly as written', () => {
+        const info = vi.spyOn(toast, 'info');
+        const workflow = makeWorkflow({
+          id: 'w',
+          name: 'W',
+          steps: [toastStep()],
+        });
+
+        runWorkflow(
+          workflow,
+          [{ ...notification('t1', 'Plain'), description: 'Text' }],
+          undefined,
+          [],
+        );
+
+        expect(info).toHaveBeenCalledWith(
+          'Plain',
+          expect.objectContaining({ description: 'Text' }),
+        );
+      });
     });
   });
 });

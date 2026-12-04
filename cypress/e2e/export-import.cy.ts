@@ -110,7 +110,7 @@ describe('Export / import', () => {
         expect(text).to.contain('application/json');
         expect(text).to.contain('Authorization');
       });
-      cy.contains('1 credential header value left blank.').should('be.visible');
+      cy.contains('1 credential left blank.').should('be.visible');
     });
   });
 

@@ -18,6 +18,12 @@ export const apiHeaderSchema = z.object({
 
 export type ApiHeader = z.infer<typeof apiHeaderSchema>;
 
+export const authSchemeSchema = z.enum(['none', 'bearer', 'api-key', 'basic']);
+
+export type AuthScheme = z.infer<typeof authSchemeSchema>;
+
+export const DEFAULT_API_KEY_HEADER = 'X-API-Key';
+
 export const apiEndpointSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -25,8 +31,26 @@ export const apiEndpointSchema = z.object({
   url: z.string(),
   description: z.string(),
   headers: z.array(apiHeaderSchema),
-  /** User-authored mock response body, edited as raw JSON text (no live backend to call). */
+  /** User-authored mock response body, edited as raw JSON text. Returned instead of a network call while `useMock` is on. */
   mockResponseJson: z.string(),
+  /**
+   * On: calls never touch the network and return `mockResponseJson`, so the
+   * builder's Preview stays offline-safe. Off: calls are sent for real.
+   */
+  useMock: z.boolean(),
+  authScheme: authSchemeSchema,
+  /**
+   * The secret for `authScheme`: a token for `bearer`, the key for `api-key`,
+   * or `user:password` for `basic`. Blanked when an app is exported.
+   */
+  authValue: z.string(),
+  /** For `api-key`: the header the key is sent in. */
+  apiKeyHeader: z.string(),
+  /**
+   * JSON text sent as the body of POST/PUT/PATCH requests. `${name}`
+   * placeholders inside its string values are filled from workflow variables.
+   */
+  requestBodyTemplate: z.string(),
 });
 
 export type ApiEndpoint = z.infer<typeof apiEndpointSchema>;
@@ -53,4 +77,11 @@ export const storedApiEndpointSchema = apiEndpointSchema.extend({
   description: z.string().catch(''),
   headers: z.array(storedApiHeaderSchema).default([]),
   mockResponseJson: z.string().catch(''),
+  // endpoints saved before real calls existed keep behaving as they did:
+  // mocked, unauthenticated, no body
+  useMock: z.boolean().default(true),
+  authScheme: authSchemeSchema.catch('none'),
+  authValue: z.string().default(''),
+  apiKeyHeader: z.string().default(DEFAULT_API_KEY_HEADER),
+  requestBodyTemplate: z.string().default(''),
 });

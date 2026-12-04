@@ -151,7 +151,7 @@ describe('MainLayout', () => {
       button('export-app').click();
 
       expect(success).toHaveBeenCalledWith(expect.any(String), {
-        description: '1 credential header value left blank.',
+        description: '1 credential left blank.',
       });
     });
 

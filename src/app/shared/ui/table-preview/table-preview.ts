@@ -1,6 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { HlmButtonImports } from '@neotic/helm/button';
-import { HlmDialogService } from '@neotic/helm/dialog';
 import { HlmInputImports } from '@neotic/helm/input';
 import { HlmTableImports } from '@neotic/helm/table';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -12,13 +11,8 @@ import {
   lucideChevronRight,
 } from '@ng-icons/lucide';
 import { TableColumn, TableConfig } from '../../models/table.schema';
-import { ApisService } from '../../services/apis-service';
-import { NotificationsService } from '../../services/notifications-service';
-import { PagesService } from '../../services/pages-service';
-import { WorkflowsService } from '../../services/workflows-service';
+import { WorkflowRunner } from '../../services/workflow-runner-service';
 import { generateFakeRows } from '../../utils/fake-table-data';
-import { openDialogById } from '../../utils/open-dialog';
-import { runWorkflow } from '../../utils/run-workflow';
 import { cellText, columnWidth, resolveLinkHref } from '../../utils/table-cell';
 
 interface SortState {
@@ -180,11 +174,7 @@ interface SortState {
   `,
 })
 export class TablePreview {
-  private readonly _workflowsService = inject(WorkflowsService);
-  private readonly _notificationsService = inject(NotificationsService);
-  private readonly _apisService = inject(ApisService);
-  private readonly _pagesService = inject(PagesService);
-  private readonly _dialogService = inject(HlmDialogService);
+  private readonly _runner = inject(WorkflowRunner);
 
   table = input.required<TableConfig>();
 
@@ -315,17 +305,6 @@ export class TablePreview {
   }
 
   protected runRowAction(workflowId: string | null): void {
-    if (!workflowId) return;
-    const workflow = this._workflowsService
-      .workflows()
-      .find(w => w.id === workflowId);
-    if (!workflow) return;
-    runWorkflow(
-      workflow,
-      this._notificationsService.notifications(),
-      id => openDialogById(this._dialogService, id),
-      this._apisService.apis(),
-      pageId => this._pagesService.selectPage(pageId),
-    );
+    if (workflowId) this._runner.runById(workflowId);
   }
 }

@@ -12,7 +12,6 @@ import {
   validateStandardSchema,
 } from '@angular/forms/signals';
 import { HlmButtonImports } from '@neotic/helm/button';
-import { HlmDialogService } from '@neotic/helm/dialog';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlay, lucideWorkflow, lucideZap } from '@ng-icons/lucide';
 import {
@@ -20,12 +19,8 @@ import {
   workflowMetadataSchema,
   WorkflowStepType,
 } from '../../../../shared/models/workflow.schema';
-import { ApisService } from '../../../../shared/services/apis-service';
-import { NotificationsService } from '../../../../shared/services/notifications-service';
-import { PagesService } from '../../../../shared/services/pages-service';
+import { WorkflowRunner } from '../../../../shared/services/workflow-runner-service';
 import { WorkflowsService } from '../../../../shared/services/workflows-service';
-import { openDialogById } from '../../../../shared/utils/open-dialog';
-import { runWorkflow } from '../../../../shared/utils/run-workflow';
 import { BRANCH_STEP_TYPES, STEP_TYPES } from '../../workflow-meta';
 import { WorkflowAddStep } from './ui/workflow-add-step/workflow-add-step';
 import { WorkflowStepCard } from './ui/workflow-step-card/workflow-step-card';
@@ -186,10 +181,7 @@ const EMPTY_WORKFLOW: WorkflowMetadata = { name: '' };
 })
 export class WorkflowCanvas {
   protected readonly _workflowsService = inject(WorkflowsService);
-  private readonly _notificationsService = inject(NotificationsService);
-  private readonly _apisService = inject(ApisService);
-  private readonly _pagesService = inject(PagesService);
-  private readonly _dialogService = inject(HlmDialogService);
+  private readonly _runner = inject(WorkflowRunner);
 
   protected readonly stepTypes = STEP_TYPES;
   protected readonly branchStepTypes = BRANCH_STEP_TYPES;
@@ -256,16 +248,6 @@ export class WorkflowCanvas {
   }
 
   protected run(workflowId: string): void {
-    const workflow = this._workflowsService
-      .workflows()
-      .find(w => w.id === workflowId);
-    if (!workflow) return;
-    runWorkflow(
-      workflow,
-      this._notificationsService.notifications(),
-      id => openDialogById(this._dialogService, id),
-      this._apisService.apis(),
-      pageId => this._pagesService.selectPage(pageId),
-    );
+    this._runner.runById(workflowId);
   }
 }

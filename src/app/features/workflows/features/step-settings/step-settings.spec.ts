@@ -174,6 +174,90 @@ describe('StepSettings', () => {
     });
   });
 
+  describe('call-api response mapping', () => {
+    let id: string;
+    const rows = () =>
+      el.querySelectorAll('[data-cy^="mapping-variable-"]').length;
+
+    beforeEach(async () => {
+      id = service.addStep(wfId, 'call-api');
+      await selectStep(id);
+    });
+
+    const mappings = () => service.workflows()[0].steps[0].responseMapping;
+
+    it('should show the editor with no rows for a call-api step', () => {
+      expect(byCy('response-mapping')).not.toBeNull();
+      expect(rows()).toBe(0);
+    });
+
+    it('should not show the editor for other step types', async () => {
+      const other = service.addStep(wfId, 'navigate');
+      await selectStep(other);
+
+      expect(el.querySelector('[data-cy="response-mapping"]')).toBeNull();
+    });
+
+    it('should add an empty mapping', async () => {
+      byCy('add-response-mapping').click();
+      await fixture.whenStable();
+
+      expect(mappings()).toEqual([
+        { id: expect.any(String), variable: '', path: '' },
+      ]);
+      expect(rows()).toBe(1);
+    });
+
+    it('should edit the variable and the path', async () => {
+      byCy('add-response-mapping').click();
+      await fixture.whenStable();
+      const mappingId = mappings()[0].id;
+
+      await typeInto(
+        byCy(`mapping-variable-${mappingId}`) as HTMLInputElement,
+        'who',
+      );
+      await typeInto(
+        byCy(`mapping-path-${mappingId}`) as HTMLInputElement,
+        'user.name',
+      );
+
+      expect(mappings()[0]).toEqual({
+        id: mappingId,
+        variable: 'who',
+        path: 'user.name',
+      });
+    });
+
+    it('should keep several mappings apart', async () => {
+      byCy('add-response-mapping').click();
+      await fixture.whenStable();
+      byCy('add-response-mapping').click();
+      await fixture.whenStable();
+      const [first, second] = mappings();
+
+      await typeInto(
+        byCy(`mapping-variable-${second.id}`) as HTMLInputElement,
+        'b',
+      );
+
+      expect(mappings().find(m => m.id === first.id)?.variable).toBe('');
+      expect(mappings().find(m => m.id === second.id)?.variable).toBe('b');
+    });
+
+    it('should remove a mapping', async () => {
+      byCy('add-response-mapping').click();
+      await fixture.whenStable();
+      const mappingId = mappings()[0].id;
+
+      byCy(`remove-response-mapping-${mappingId}`).click();
+      await fixture.whenStable();
+
+      expect(mappings()).toEqual([]);
+      expect(rows()).toBe(0);
+    });
+  });
+
   describe('conditional step', () => {
     let id: string;
 
