@@ -1,3 +1,9 @@
+# [1.1.0-staging.18](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.17...v1.1.0-staging.18) (2026-12-04)
+
+### Features
+
+- **theme:** add light/dark/system theme ([#25](https://github.com/Khumozin/noetic/issues/25)) ([f52e18e](https://github.com/Khumozin/noetic/commit/f52e18e9f638989d1c21a82e5240ded031394576))
+
 # [1.1.0-staging.17](https://github.com/Khumozin/noetic/compare/v1.1.0-staging.16...v1.1.0-staging.17) (2026-12-03)
 
 ### Features
