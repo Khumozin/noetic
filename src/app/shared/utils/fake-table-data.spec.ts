@@ -8,6 +8,10 @@ function makeColumn(overrides: Partial<TableColumn> = {}): TableColumn {
     header: 'Value',
     type: 'text',
     sortable: false,
+    filterable: false,
+    hidden: false,
+    width: '',
+    linkTemplate: '',
     ...overrides,
   };
 }
@@ -98,5 +102,37 @@ describe('generateFakeRows', () => {
     );
 
     expect(rows[0]['name']).not.toBe(rows[0]['city']);
+  });
+
+  describe('link columns', () => {
+    it('should generate a distinct https URL per row', () => {
+      const rows = generateFakeRows(
+        [makeColumn({ key: 'website', type: 'link' })],
+        3,
+      );
+
+      expect(rows.map(r => r['website'])).toEqual([
+        'https://example.com/website/1',
+        'https://example.com/website/2',
+        'https://example.com/website/3',
+      ]);
+    });
+
+    it('should make a safe slug from an awkward key', () => {
+      const rows = generateFakeRows(
+        [makeColumn({ key: 'My Site!', type: 'link' })],
+        1,
+      );
+
+      expect(rows[0]['My Site!']).toBe('https://example.com/my-site-/1');
+    });
+
+    it('should be deterministic', () => {
+      const column = makeColumn({ key: 'site', type: 'link' });
+
+      expect(generateFakeRows([column], 4)).toEqual(
+        generateFakeRows([column], 4),
+      );
+    });
   });
 });

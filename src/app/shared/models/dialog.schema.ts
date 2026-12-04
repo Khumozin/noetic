@@ -23,6 +23,20 @@ export const dialogActionSchema = z.object({
 
 export type DialogAction = z.infer<typeof dialogActionSchema>;
 
+/**
+ * What `DialogAction.action` means. The field is a plain string so stored
+ * apps stay valid: `'close'` closes the dialog, and so does the older
+ * `'submit'` (there is no form to submit, so it never did more); anything
+ * else is the id of a Workflow to run.
+ */
+export const CLOSE_DIALOG_ACTIONS: readonly string[] = ['close', 'submit'];
+
+export type DialogActionKind = 'close' | 'workflow';
+
+export function dialogActionKind(action: string): DialogActionKind {
+  return CLOSE_DIALOG_ACTIONS.includes(action) ? 'close' : 'workflow';
+}
+
 export const appDialogSchema = z.object({
   id: z.string(),
   name: z.string(),

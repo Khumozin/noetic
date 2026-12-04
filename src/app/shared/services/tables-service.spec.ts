@@ -237,4 +237,42 @@ describe('TablesService', () => {
       expect(service.tables()[0].rowActions).toEqual([second]);
     });
   });
+
+  describe('new column defaults', () => {
+    it('should start visible, unfiltered, auto-width and without a link template', () => {
+      const id = service.addTable();
+
+      service.addColumn(id);
+
+      expect(service.tables()[0].columns[0]).toMatchObject({
+        sortable: false,
+        filterable: false,
+        hidden: false,
+        width: '',
+        linkTemplate: '',
+      });
+    });
+
+    it('should update the new column settings', () => {
+      const id = service.addTable();
+      service.addColumn(id);
+      const columnId = service.tables()[0].columns[0].id;
+
+      service.updateColumn(id, columnId, {
+        type: 'link',
+        filterable: true,
+        hidden: true,
+        width: '120px',
+        linkTemplate: '/u/{{id}}',
+      });
+
+      expect(service.tables()[0].columns[0]).toMatchObject({
+        type: 'link',
+        filterable: true,
+        hidden: true,
+        width: '120px',
+        linkTemplate: '/u/{{id}}',
+      });
+    });
+  });
 });

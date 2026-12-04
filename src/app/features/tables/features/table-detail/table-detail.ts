@@ -209,102 +209,186 @@ const EMPTY_TABLE: TableMetadata = { name: '' };
 
           <div class="mt-3 flex flex-col gap-2">
             @for (column of table.columns; track column.id; let i = $index) {
-              <div
-                class="bg-card flex flex-wrap items-center gap-2 rounded-md border p-2">
-                <input
-                  hlmInput
-                  placeholder="Key"
-                  class="w-28 text-xs"
-                  [value]="column.key"
-                  (input)="
-                    _tablesService.updateColumn(table.id, column.id, {
-                      key: $any($event.target).value,
-                    })
-                  " />
-                <input
-                  hlmInput
-                  placeholder="Header"
-                  class="w-28 text-xs"
-                  [value]="column.header"
-                  (input)="
-                    _tablesService.updateColumn(table.id, column.id, {
-                      header: $any($event.target).value,
-                    })
-                  " />
-                <hlm-select
-                  [value]="column.type"
-                  [itemToString]="columnTypeLabel"
-                  (valueChange)="
-                    _tablesService.updateColumn(table.id, column.id, {
-                      type: $any($event),
-                    })
-                  "
-                  class="w-28">
-                  <hlm-select-trigger
-                    [buttonId]="'column-type-' + column.id"
-                    class="w-full">
-                    <hlm-select-value />
-                  </hlm-select-trigger>
-                  <hlm-select-content *hlmSelectPortal>
-                    @for (option of columnTypes; track option.value) {
-                      <hlm-select-item [value]="option.value">
-                        {{ option.label }}
-                      </hlm-select-item>
-                    }
-                  </hlm-select-content>
-                </hlm-select>
-                <div class="flex items-center gap-1.5">
-                  <hlm-checkbox
-                    [inputId]="'column-sortable-' + column.id"
-                    [checked]="column.sortable"
-                    (checkedChange)="
+              <div class="bg-card flex flex-col gap-2 rounded-md border p-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <input
+                    hlmInput
+                    placeholder="Key"
+                    class="min-w-0 text-xs"
+                    [value]="column.key"
+                    (input)="
                       _tablesService.updateColumn(table.id, column.id, {
-                        sortable: $event,
+                        key: $any($event.target).value,
                       })
                     " />
-                  <label
-                    hlmLabel
-                    [for]="'column-sortable-' + column.id"
-                    class="text-xs">
-                    Sortable
-                  </label>
+                  <input
+                    hlmInput
+                    placeholder="Header"
+                    class="min-w-0 text-xs"
+                    [value]="column.header"
+                    (input)="
+                      _tablesService.updateColumn(table.id, column.id, {
+                        header: $any($event.target).value,
+                      })
+                    " />
                 </div>
-                <div class="ms-auto flex gap-1">
-                  <button
-                    hlmBtn
-                    variant="ghost"
-                    size="icon"
-                    class="size-7"
-                    [attr.data-cy]="'move-column-up-' + column.id"
-                    [disabled]="i === 0"
-                    [attr.aria-label]="'Move column ' + (i + 1) + ' up'"
-                    (click)="_tablesService.moveColumnUp(table.id, column.id)">
-                    <ng-icon hlm name="lucideChevronUp" aria-hidden="true" />
-                  </button>
-                  <button
-                    hlmBtn
-                    variant="ghost"
-                    size="icon"
-                    class="size-7"
-                    [attr.data-cy]="'move-column-down-' + column.id"
-                    [disabled]="i === table.columns.length - 1"
-                    [attr.aria-label]="'Move column ' + (i + 1) + ' down'"
-                    (click)="
-                      _tablesService.moveColumnDown(table.id, column.id)
-                    ">
-                    <ng-icon hlm name="lucideChevronDown" aria-hidden="true" />
-                  </button>
-                  <button
-                    hlmBtn
-                    variant="ghost"
-                    size="icon"
-                    class="text-muted-foreground hover:text-destructive size-7"
-                    data-cy="remove-column"
-                    [attr.aria-label]="'Remove column ' + (i + 1)"
-                    (click)="_tablesService.removeColumn(table.id, column.id)">
-                    <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
-                  </button>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <hlm-select
+                    [value]="column.type"
+                    [itemToString]="columnTypeLabel"
+                    (valueChange)="
+                      _tablesService.updateColumn(table.id, column.id, {
+                        type: $any($event),
+                      })
+                    "
+                    class="min-w-0">
+                    <hlm-select-trigger
+                      [buttonId]="'column-type-' + column.id"
+                      class="w-full">
+                      <hlm-select-value />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      @for (option of columnTypes; track option.value) {
+                        <hlm-select-item [value]="option.value">
+                          {{ option.label }}
+                        </hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
+                  <input
+                    hlmInput
+                    placeholder="Width (120px)"
+                    class="min-w-0 text-xs"
+                    [attr.aria-label]="'Width of column ' + (i + 1)"
+                    [attr.data-cy]="'column-width-' + column.id"
+                    [value]="column.width"
+                    (input)="
+                      _tablesService.updateColumn(table.id, column.id, {
+                        width: $any($event.target).value,
+                      })
+                    " />
                 </div>
+
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <div class="flex items-center gap-1.5">
+                    <hlm-checkbox
+                      [inputId]="'column-sortable-' + column.id"
+                      [checked]="column.sortable"
+                      (checkedChange)="
+                        _tablesService.updateColumn(table.id, column.id, {
+                          sortable: $event,
+                        })
+                      " />
+                    <label
+                      hlmLabel
+                      [for]="'column-sortable-' + column.id"
+                      class="text-xs">
+                      Sortable
+                    </label>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <hlm-checkbox
+                      [inputId]="'column-filterable-' + column.id"
+                      [checked]="column.filterable"
+                      (checkedChange)="
+                        _tablesService.updateColumn(table.id, column.id, {
+                          filterable: $event,
+                        })
+                      " />
+                    <label
+                      hlmLabel
+                      [for]="'column-filterable-' + column.id"
+                      class="text-xs">
+                      Filterable
+                    </label>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <hlm-checkbox
+                      [inputId]="'column-hidden-' + column.id"
+                      [checked]="column.hidden"
+                      (checkedChange)="
+                        _tablesService.updateColumn(table.id, column.id, {
+                          hidden: $event,
+                        })
+                      " />
+                    <label
+                      hlmLabel
+                      [for]="'column-hidden-' + column.id"
+                      class="text-xs">
+                      Hidden
+                    </label>
+                  </div>
+                  <div class="ms-auto flex gap-1">
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      size="icon"
+                      class="size-7"
+                      [attr.data-cy]="'move-column-up-' + column.id"
+                      [disabled]="i === 0"
+                      [attr.aria-label]="'Move column ' + (i + 1) + ' up'"
+                      (click)="
+                        _tablesService.moveColumnUp(table.id, column.id)
+                      ">
+                      <ng-icon hlm name="lucideChevronUp" aria-hidden="true" />
+                    </button>
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      size="icon"
+                      class="size-7"
+                      [attr.data-cy]="'move-column-down-' + column.id"
+                      [disabled]="i === table.columns.length - 1"
+                      [attr.aria-label]="'Move column ' + (i + 1) + ' down'"
+                      (click)="
+                        _tablesService.moveColumnDown(table.id, column.id)
+                      ">
+                      <ng-icon
+                        hlm
+                        name="lucideChevronDown"
+                        aria-hidden="true" />
+                    </button>
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      size="icon"
+                      class="text-muted-foreground hover:text-destructive size-7"
+                      data-cy="remove-column"
+                      [attr.aria-label]="'Remove column ' + (i + 1)"
+                      (click)="
+                        _tablesService.removeColumn(table.id, column.id)
+                      ">
+                      <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                @if (column.type === 'link') {
+                  <div class="flex flex-col gap-1">
+                    <input
+                      hlmInput
+                      placeholder="https://example.com/users/{{
+                        '{{'
+                      }}id{{ '}}' }}"
+                      class="w-full text-xs"
+                      [attr.aria-label]="'Link template of column ' + (i + 1)"
+                      [aria-describedby]="'link-hint-' + column.id"
+                      [attr.data-cy]="'column-link-template-' + column.id"
+                      [value]="column.linkTemplate"
+                      (input)="
+                        _tablesService.updateColumn(table.id, column.id, {
+                          linkTemplate: $any($event.target).value,
+                        })
+                      " />
+                    <p
+                      class="text-muted-foreground text-xs"
+                      [id]="'link-hint-' + column.id">
+                      Use {{ '{{' }}key{{ '}}' }} for a value from the row.
+                      Leave empty to use the cell's own value as the link.
+                    </p>
+                  </div>
+                }
               </div>
             }
           </div>

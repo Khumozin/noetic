@@ -10,6 +10,7 @@ export const tableColumnTypeSchema = z.enum([
   'date',
   'boolean',
   'badge',
+  'link',
 ]);
 
 export type TableColumnType = z.infer<typeof tableColumnTypeSchema>;
@@ -29,6 +30,17 @@ export const tableColumnSchema = z.object({
   header: z.string(),
   type: tableColumnTypeSchema,
   sortable: z.boolean(),
+  /** Show a filter box under the column header. */
+  filterable: z.boolean(),
+  /** Keep the column's data but don't show it. */
+  hidden: z.boolean(),
+  /** A CSS length such as `120px` or `20%`; a bare number means pixels. Empty = automatic. */
+  width: z.string(),
+  /**
+   * For `link` columns: where the cell links to. `{{key}}` is replaced with
+   * that key's value from the row. Empty = the cell's own value is the URL.
+   */
+  linkTemplate: z.string(),
   badgeMap: z.record(z.string(), z.string()).optional(),
 });
 
@@ -66,6 +78,11 @@ export type TableMetadata = z.infer<typeof tableMetadataSchema>;
 export const storedTableColumnSchema = tableColumnSchema.extend({
   type: tableColumnTypeSchema.catch('text'),
   sortable: z.boolean().default(false),
+  // columns saved before these existed get the old behaviour
+  filterable: z.boolean().default(false),
+  hidden: z.boolean().default(false),
+  width: z.string().default(''),
+  linkTemplate: z.string().default(''),
 });
 
 export const storedTableRowActionSchema = tableRowActionSchema.extend({

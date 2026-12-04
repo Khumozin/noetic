@@ -15,6 +15,10 @@ function fakeValueForColumn(column: TableColumn, rowIndex: number): unknown {
     const date = new Date(2024, 0, rowIndex + 1);
     return date.toISOString().slice(0, 10);
   }
+  if (column.type === 'link') {
+    const slug = column.key.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'item';
+    return `https://example.com/${slug}/${rowIndex + 1}`;
+  }
   if (column.type === 'badge') {
     const options = column.badgeMap ? Object.keys(column.badgeMap) : STATUSES;
     return options[rowIndex % options.length];
