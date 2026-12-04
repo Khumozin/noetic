@@ -61,4 +61,47 @@ describe('fireToast', () => {
       expect.objectContaining({ position: undefined }),
     );
   });
+
+  describe('variables', () => {
+    it('should fill ${name} placeholders in the title and the description', () => {
+      const spy = vi.spyOn(toast, 'success');
+
+      fireToast(
+        { ...baseConfig, title: 'Hi ${who}', description: '${n} new items' },
+        { who: 'Ada', n: '3' },
+      );
+
+      expect(spy).toHaveBeenCalledWith(
+        'Hi Ada',
+        expect.objectContaining({ description: '3 new items' }),
+      );
+    });
+
+    it('should make an unknown variable empty', () => {
+      const spy = vi.spyOn(toast, 'success');
+
+      fireToast({ ...baseConfig, title: '[${nope}]' }, {});
+
+      expect(spy).toHaveBeenCalledWith('[]', expect.anything());
+    });
+
+    it('should leave a notification without placeholders exactly as written', () => {
+      const spy = vi.spyOn(toast, 'success');
+
+      fireToast(baseConfig, { who: 'Ada' });
+
+      expect(spy).toHaveBeenCalledWith(
+        'Saved successfully',
+        expect.objectContaining({ description: 'Your changes were saved.' }),
+      );
+    });
+
+    it('should work with no variables passed', () => {
+      const spy = vi.spyOn(toast, 'success');
+
+      fireToast({ ...baseConfig, title: 'Hi ${who}' });
+
+      expect(spy).toHaveBeenCalledWith('Hi ', expect.anything());
+    });
+  });
 });

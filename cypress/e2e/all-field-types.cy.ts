@@ -43,8 +43,13 @@ function seedBuilder() {
   });
 }
 
-function dragPaletteFieldOnto(fieldType: string, dropzone = '[data-cy=row-dropzone]') {
-  cy.get(`[data-cy=palette-field-${fieldType}]`).scrollIntoView().dragTo(dropzone);
+function dragPaletteFieldOnto(
+  fieldType: string,
+  dropzone = '[data-cy=row-dropzone]',
+) {
+  cy.get(`[data-cy=palette-field-${fieldType}]`)
+    .scrollIntoView()
+    .dragTo(dropzone);
   // row/field insertion animates via the View Transitions API; a drag
   // started before it settles would read mid-transition (stale) coordinates
   cy.wait(500);
@@ -98,7 +103,10 @@ describe('Field settings — text-like fields (Placeholder, Input Type, Required
     cy.get('[data-cy=canvas-field-textarea]').click();
 
     cy.get('[data-cy=setting-placeholder]').type('Tell us more');
-    cy.get('[data-cy=setting-placeholder]').should('have.value', 'Tell us more');
+    cy.get('[data-cy=setting-placeholder]').should(
+      'have.value',
+      'Tell us more',
+    );
   });
 });
 
@@ -171,11 +179,17 @@ describe('Field settings — date, otp, buttons', () => {
 
     cy.get('[data-cy=setting-otpLength]').click();
     cy.get('[data-cy=setting-otpLength-option-4]').click();
-    cy.get('[data-cy=canvas-field-otp] hlm-input-otp-slot').should('have.length', 4);
+    cy.get('[data-cy=canvas-field-otp] hlm-input-otp-slot').should(
+      'have.length',
+      4,
+    );
 
     cy.get('[data-cy=setting-otpSeparator]').click();
     cy.get('[data-cy=setting-otpSeparator-option-middle]').click();
-    cy.get('[data-cy=canvas-field-otp] hlm-input-otp-separator').should('have.length', 1);
+    cy.get('[data-cy=canvas-field-otp] hlm-input-otp-separator').should(
+      'have.length',
+      1,
+    );
   });
 
   (['button', 'submit', 'reset'] as const).forEach(type => {
@@ -185,27 +199,28 @@ describe('Field settings — date, otp, buttons', () => {
       cy.get(`[data-cy=canvas-field-${type}]`).click();
 
       cy.get('[data-cy=setting-content]').clear().type('Click me');
-      cy.get(`[data-cy=canvas-field-${type}] button:not([data-cy=remove-field])`).should(
-        'contain.text',
-        'Click me',
-      );
+      cy.get(
+        `[data-cy=canvas-field-${type}] button:not([data-cy=remove-field])`,
+      ).should('contain.text', 'Click me');
     });
   });
 });
 
 describe('Field settings — typography fields', () => {
-  (['heading', 'paragraph', 'text-block', 'typography'] as const).forEach(type => {
-    it(`${type}: content and style settings render`, () => {
-      seedBuilder();
-      dragPaletteFieldOnto(type);
-      cy.get(`[data-cy=canvas-field-${type}]`).last().click();
+  (['heading', 'paragraph', 'text-block', 'typography'] as const).forEach(
+    type => {
+      it(`${type}: content and style settings render`, () => {
+        seedBuilder();
+        dragPaletteFieldOnto(type);
+        cy.get(`[data-cy=canvas-field-${type}]`).last().click();
 
-      // every one of these exposes a typographyVariant select plus a
-      // text/textarea content field, though the exact setting key for the
-      // content field is always "content"
-      cy.get('[data-cy=setting-content]').should('exist');
-    });
-  });
+        // every one of these exposes a typographyVariant select plus a
+        // text/textarea content field, though the exact setting key for the
+        // content field is always "content"
+        cy.get('[data-cy=setting-content]').should('exist');
+      });
+    },
+  );
 
   it('list: Select Options and Style settings both work', () => {
     seedBuilder();

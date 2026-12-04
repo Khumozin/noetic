@@ -12,8 +12,10 @@ import {
   validateStandardSchema,
 } from '@angular/forms/signals';
 import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmCheckboxImports } from '@neotic/helm/checkbox';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
+import { HlmLabelImports } from '@neotic/helm/label';
 import { HlmSelectImports } from '@neotic/helm/select';
 import { HlmTextareaImports } from '@neotic/helm/textarea';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -22,12 +24,37 @@ import { toast } from '@spartan-ng/brain/sonner';
 import {
   ApiEndpointMetadata,
   apiEndpointMetadataSchema,
+  AuthScheme,
+  authSchemeSchema,
   HttpMethod,
   httpMethodSchema,
 } from '../../../../shared/models/api.schema';
 import { ApisService } from '../../../../shared/services/apis-service';
 
 const METHODS: HttpMethod[] = [...httpMethodSchema.options];
+
+const AUTH_SCHEME_LABELS: Record<AuthScheme, string> = {
+  none: 'None',
+  bearer: 'Bearer token',
+  'api-key': 'API key',
+  basic: 'Basic (user:password)',
+};
+
+// derived from the schema, so a new scheme can't be left out of the menu
+const AUTH_SCHEMES: { value: AuthScheme; label: string }[] =
+  authSchemeSchema.options.map(value => ({
+    value,
+    label: AUTH_SCHEME_LABELS[value],
+  }));
+
+const AUTH_VALUE_LABELS: Record<AuthScheme, string> = {
+  none: '',
+  bearer: 'Token',
+  'api-key': 'Key',
+  basic: 'user:password',
+};
+
+const METHODS_WITH_BODY: HttpMethod[] = ['POST', 'PUT', 'PATCH'];
 
 const EMPTY_API: ApiEndpointMetadata = {
   name: '',
@@ -40,8 +67,10 @@ const EMPTY_API: ApiEndpointMetadata = {
   imports: [
     FormField,
     HlmButtonImports,
+    HlmCheckboxImports,
     HlmFieldImports,
     HlmInputImports,
+    HlmLabelImports,
     HlmSelectImports,
     HlmTextareaImports,
     NgIcon,
@@ -201,30 +230,153 @@ const EMPTY_API: ApiEndpointMetadata = {
             }
           </div>
 
-          <div class="mt-5 flex flex-col gap-2 border-t pt-3">
-            <label hlmFieldLabel for="api-mock-response">
-              Mock response (JSON)
-              <span class="text-muted-foreground text-xs font-normal">
-                — no live backend to call, so this is what the endpoint
-                "returns" in Preview
-              </span>
-            </label>
-            <textarea
-              hlmTextarea
-              id="api-mock-response"
-              data-cy="setting-mockResponseJson"
-              rows="6"
-              class="font-mono text-xs"
-              [value]="api.mockResponseJson"
-              (input)="
-                _apisService.updateApi(api.id, {
-                  mockResponseJson: $any($event.target).value,
-                })
-              "></textarea>
-            @if (mockResponseError(); as error) {
-              <hlm-field-error class="text-xs" data-cy="mock-response-error">
-                {{ error }}
-              </hlm-field-error>
+          <div class="border-border mt-5 flex flex-col gap-3 border-t pt-3">
+            <span
+              class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+              Authentication
+            </span>
+
+            <div hlmField>
+              <label hlmFieldLabel for="api-auth-scheme">Scheme</label>
+              <hlm-select
+                [value]="api.authScheme"
+                [itemToString]="authSchemeLabel"
+                (valueChange)="
+                  _apisService.updateApi(api.id, { authScheme: $any($event) })
+                ">
+                <hlm-select-trigger
+                  buttonId="api-auth-scheme"
+                  data-cy="setting-authScheme"
+                  class="w-full">
+                  <hlm-select-value />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  @for (option of authSchemes; track option.value) {
+                    <hlm-select-item [value]="option.value">
+                      {{ option.label }}
+                    </hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select>
+            </div>
+
+            @if (api.authScheme === 'api-key') {
+              <div hlmField>
+                <label hlmFieldLabel for="api-key-header">Header name</label>
+                <input
+                  hlmInput
+                  id="api-key-header"
+                  data-cy="setting-apiKeyHeader"
+                  autocomplete="off"
+                  placeholder="X-API-Key"
+                  [value]="api.apiKeyHeader"
+                  (input)="
+                    _apisService.updateApi(api.id, {
+                      apiKeyHeader: $any($event.target).value,
+                    })
+                  " />
+              </div>
+            }
+
+            @if (api.authScheme !== 'none') {
+              <div hlmField>
+                <label hlmFieldLabel for="api-auth-value">
+                  {{ authValueLabel(api.authScheme) }}
+                </label>
+                <input
+                  hlmInput
+                  type="password"
+                  id="api-auth-value"
+                  data-cy="setting-authValue"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [value]="api.authValue"
+                  (input)="
+                    _apisService.updateApi(api.id, {
+                      authValue: $any($event.target).value,
+                    })
+                  " />
+                <p class="text-muted-foreground text-xs">
+                  Saved in this browser only, and left blank when you export the
+                  app.
+                </p>
+              </div>
+            }
+          </div>
+
+          @if (hasBody(api.method)) {
+            <div class="border-border mt-5 flex flex-col gap-2 border-t pt-3">
+              <label hlmFieldLabel for="api-request-body">
+                Request body (JSON)
+                <span class="text-muted-foreground text-xs font-normal">
+                  — use {{ '\${name}' }} for a workflow variable
+                </span>
+              </label>
+              <textarea
+                hlmTextarea
+                id="api-request-body"
+                data-cy="setting-requestBodyTemplate"
+                rows="5"
+                spellcheck="false"
+                class="font-mono text-xs"
+                [value]="api.requestBodyTemplate"
+                (input)="
+                  _apisService.updateApi(api.id, {
+                    requestBodyTemplate: $any($event.target).value,
+                  })
+                "></textarea>
+              @if (requestBodyError(); as error) {
+                <hlm-field-error class="text-xs" data-cy="request-body-error">
+                  {{ error }}
+                </hlm-field-error>
+              }
+            </div>
+          }
+
+          <div class="border-border mt-5 flex flex-col gap-2 border-t pt-3">
+            <div class="flex items-center gap-3">
+              <hlm-checkbox
+                inputId="api-use-mock"
+                data-cy="setting-useMock"
+                [checked]="api.useMock"
+                (checkedChange)="
+                  _apisService.updateApi(api.id, { useMock: $event })
+                " />
+              <label hlmLabel for="api-use-mock">
+                Use the mock response (don't call the network)
+              </label>
+            </div>
+
+            @if (api.useMock) {
+              <label hlmFieldLabel for="api-mock-response">
+                Mock response (JSON)
+                <span class="text-muted-foreground text-xs font-normal">
+                  — what the endpoint "returns" while mocking is on
+                </span>
+              </label>
+              <textarea
+                hlmTextarea
+                id="api-mock-response"
+                data-cy="setting-mockResponseJson"
+                rows="6"
+                class="font-mono text-xs"
+                [value]="api.mockResponseJson"
+                (input)="
+                  _apisService.updateApi(api.id, {
+                    mockResponseJson: $any($event.target).value,
+                  })
+                "></textarea>
+              @if (mockResponseError(); as error) {
+                <hlm-field-error class="text-xs" data-cy="mock-response-error">
+                  {{ error }}
+                </hlm-field-error>
+              }
+            } @else {
+              <p class="text-muted-foreground text-xs" data-cy="real-call-note">
+                Calls are sent for real, from this browser, to the URL above.
+                Sending your credentials there is your call: only use endpoints
+                you trust.
+              </p>
             }
           </div>
         </div>
@@ -241,6 +393,7 @@ export default class ApiDetail {
   protected readonly _apisService = inject(ApisService);
 
   protected readonly methods = METHODS;
+  protected readonly authSchemes = AUTH_SCHEMES;
 
   // last saved name/method/url/description for the selected endpoint
   private readonly _saved = computed<ApiEndpointMetadata>(() => {
@@ -272,6 +425,23 @@ export default class ApiDetail {
   });
 
   protected readonly methodLabel = (value: HttpMethod) => value;
+  protected readonly authSchemeLabel = (value: AuthScheme) =>
+    AUTH_SCHEME_LABELS[value];
+  protected readonly authValueLabel = (scheme: AuthScheme) =>
+    AUTH_VALUE_LABELS[scheme];
+  protected readonly hasBody = (method: HttpMethod) =>
+    METHODS_WITH_BODY.includes(method);
+
+  protected readonly requestBodyError = computed(() => {
+    const raw = this._apisService.activeApi()?.requestBodyTemplate.trim();
+    if (!raw) return null;
+    try {
+      JSON.parse(raw);
+      return null;
+    } catch {
+      return 'Not valid JSON.';
+    }
+  });
 
   protected readonly mockResponseError = computed(() => {
     const raw = this._apisService.activeApi()?.mockResponseJson.trim();

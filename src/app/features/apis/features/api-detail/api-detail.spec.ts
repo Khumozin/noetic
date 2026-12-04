@@ -175,5 +175,141 @@ describe('ApiDetail', () => {
       expect(input('api-name').value).toBe('Other');
       expect(service.apis()[0].name).toBe('List users');
     });
+
+    describe('authentication', () => {
+      it('should default to no auth with no secret fields', () => {
+        expect(input('api-auth-scheme').textContent).toContain('None');
+        expect(input('api-auth-value')).toBeNull();
+        expect(input('api-key-header')).toBeNull();
+      });
+
+      it('should save the chosen scheme', async () => {
+        await choose(input('api-auth-scheme'), 'Bearer token');
+
+        expect(service.apis()[0].authScheme).toBe('bearer');
+      });
+
+      it('should show a masked secret field once a scheme is chosen', async () => {
+        await choose(input('api-auth-scheme'), 'Bearer token');
+
+        expect(input('api-auth-value').type).toBe('password');
+      });
+
+      it('should save the secret as it is typed', async () => {
+        await choose(input('api-auth-scheme'), 'Bearer token');
+        await type(input('api-auth-value'), 'tok-123');
+
+        expect(service.apis()[0].authValue).toBe('tok-123');
+      });
+
+      it('should only ask for a header name with an API key', async () => {
+        await choose(input('api-auth-scheme'), 'Bearer token');
+        expect(input('api-key-header')).toBeNull();
+
+        await choose(input('api-auth-scheme'), 'API key');
+        expect(input('api-key-header').value).toBe('X-API-Key');
+      });
+
+      it('should save a custom API key header name', async () => {
+        await choose(input('api-auth-scheme'), 'API key');
+        await type(input('api-key-header'), 'X-Token');
+
+        expect(service.apis()[0].apiKeyHeader).toBe('X-Token');
+      });
+
+      it('should say the secret is blanked on export', async () => {
+        await choose(input('api-auth-scheme'), 'Bearer token');
+
+        expect(el.textContent).toContain('left blank when you export');
+      });
+
+      it('should hide the secret fields again when switched back to none', async () => {
+        await choose(input('api-auth-scheme'), 'Bearer token');
+        await choose(input('api-auth-scheme'), 'None');
+
+        expect(input('api-auth-value')).toBeNull();
+      });
+    });
+
+    describe('request body', () => {
+      it('should not offer a body for GET', () => {
+        expect(textarea('api-request-body')).toBeNull();
+      });
+
+      it.each(['POST', 'PUT', 'PATCH'])(
+        'should offer a body for %s',
+        async method => {
+          service.updateApi(id, { method: method as 'POST' });
+          await fixture.whenStable();
+
+          expect(textarea('api-request-body')).not.toBeNull();
+        },
+      );
+
+      it('should not offer a body for DELETE', async () => {
+        service.updateApi(id, { method: 'DELETE' });
+        await fixture.whenStable();
+
+        expect(textarea('api-request-body')).toBeNull();
+      });
+
+      describe('on a POST endpoint', () => {
+        beforeEach(async () => {
+          service.updateApi(id, { method: 'POST' });
+          await fixture.whenStable();
+        });
+
+        it('should save the template as it is typed', async () => {
+          await type(textarea('api-request-body'), '{"id":"${uid}"}');
+
+          expect(service.apis()[0].requestBodyTemplate).toBe('{"id":"${uid}"}');
+          expect(dataCy('request-body-error')).toBeNull();
+        });
+
+        it('should flag a template that is not JSON', async () => {
+          await type(textarea('api-request-body'), '{nope');
+
+          expect(dataCy('request-body-error').textContent).toContain(
+            'Not valid JSON.',
+          );
+        });
+
+        it('should not flag an empty template', async () => {
+          await type(textarea('api-request-body'), '');
+
+          expect(dataCy('request-body-error')).toBeNull();
+        });
+      });
+    });
+
+    describe('mock switch', () => {
+      const checkbox = () => el.querySelector<HTMLElement>('#api-use-mock')!;
+
+      it('should default to mocking with the mock response editable', () => {
+        expect(textarea('api-mock-response')).not.toBeNull();
+        expect(dataCy('real-call-note')).toBeNull();
+      });
+
+      it('should switch to real calls and say so', async () => {
+        await click(checkbox());
+
+        expect(service.apis()[0].useMock).toBe(false);
+        expect(dataCy('real-call-note').textContent).toContain('sent for real');
+      });
+
+      it('should hide the mock response while real calls are on', async () => {
+        await click(checkbox());
+
+        expect(textarea('api-mock-response')).toBeNull();
+      });
+
+      it('should switch back to mocking', async () => {
+        await click(checkbox());
+        await click(checkbox());
+
+        expect(service.apis()[0].useMock).toBe(true);
+        expect(textarea('api-mock-response')).not.toBeNull();
+      });
+    });
   });
 });

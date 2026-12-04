@@ -11,15 +11,18 @@ const SENSITIVE_HEADER =
   /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|apikey)$|token|secret|password|passwd|credential/i;
 
 /**
- * Blanks the values of credential-looking API headers so an exported file
- * can be shared or committed without leaking secrets. The header rows stay,
- * so the importer sees which headers to fill in again.
+ * Blanks the secrets in an app so an exported file can be shared or
+ * committed without leaking them: the value of every credential-looking API
+ * header, and every endpoint's auth token/key/password. The rows and the
+ * chosen auth scheme stay, so the importer sees what to fill in again.
  */
-/** How many header values `redactSecrets` would blank. */
-export function countRedactedHeaders(app: AngularApp): number {
-  return app.apis
+/** How many secrets (header values and API credentials) `redactSecrets` would blank. */
+export function countRedactedSecrets(app: AngularApp): number {
+  const headers = app.apis
     .flatMap(api => api.headers)
     .filter(h => h.value !== '' && SENSITIVE_HEADER.test(h.key.trim())).length;
+  const credentials = app.apis.filter(api => api.authValue !== '').length;
+  return headers + credentials;
 }
 
 export function redactSecrets(app: AngularApp): AngularApp {
@@ -27,6 +30,7 @@ export function redactSecrets(app: AngularApp): AngularApp {
     ...app,
     apis: app.apis.map(api => ({
       ...api,
+      authValue: '',
       headers: api.headers.map(header =>
         SENSITIVE_HEADER.test(header.key.trim())
           ? { ...header, value: '' }

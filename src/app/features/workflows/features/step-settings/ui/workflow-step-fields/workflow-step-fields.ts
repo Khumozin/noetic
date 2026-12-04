@@ -1,8 +1,12 @@
 import { Component, inject, input, output } from '@angular/core';
+import { HlmButtonImports } from '@neotic/helm/button';
 import { HlmFieldImports } from '@neotic/helm/field';
 import { HlmInputImports } from '@neotic/helm/input';
 import { HlmSelectImports } from '@neotic/helm/select';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import {
+  ResponseMapping,
   WorkflowCondition,
   WorkflowStep,
   WorkflowStepType,
@@ -24,7 +28,14 @@ import {
  * needs. Emits only the patch; the caller decides how to apply it.
  */
 @Component({
-  imports: [HlmFieldImports, HlmInputImports, HlmSelectImports],
+  imports: [
+    HlmButtonImports,
+    HlmFieldImports,
+    HlmInputImports,
+    HlmSelectImports,
+    NgIcon,
+  ],
+  providers: [provideIcons({ lucidePlus, lucideTrash2 })],
   selector: 'app-workflow-step-fields',
   styles: ``,
   template: `
@@ -133,6 +144,75 @@ import {
                 }
               </hlm-select-content>
             </hlm-select>
+          </div>
+          <div class="flex flex-col gap-2" data-cy="response-mapping">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-medium">
+                Save response to variables
+              </span>
+              <button
+                hlmBtn
+                type="button"
+                size="sm"
+                variant="outline"
+                data-cy="add-response-mapping"
+                (click)="addMapping()">
+                <ng-icon hlm name="lucidePlus" aria-hidden="true" />
+                Add
+              </button>
+            </div>
+
+            @for (
+              mapping of step().responseMapping;
+              track mapping.id;
+              let i = $index
+            ) {
+              <div class="flex items-center gap-1.5">
+                <input
+                  hlmInput
+                  placeholder="variable"
+                  autocomplete="off"
+                  class="min-w-0 flex-1 text-xs"
+                  [attr.aria-label]="'Variable for mapping ' + (i + 1)"
+                  [attr.data-cy]="'mapping-variable-' + mapping.id"
+                  [value]="mapping.variable"
+                  (input)="
+                    updateMapping(mapping.id, {
+                      variable: $any($event.target).value,
+                    })
+                  " />
+                <input
+                  hlmInput
+                  placeholder="user.name"
+                  autocomplete="off"
+                  class="min-w-0 flex-1 text-xs"
+                  [attr.aria-label]="'Response path for mapping ' + (i + 1)"
+                  [attr.data-cy]="'mapping-path-' + mapping.id"
+                  [value]="mapping.path"
+                  (input)="
+                    updateMapping(mapping.id, {
+                      path: $any($event.target).value,
+                    })
+                  " />
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  class="text-muted-foreground hover:text-destructive size-7 shrink-0"
+                  [attr.aria-label]="'Remove mapping ' + (i + 1)"
+                  [attr.data-cy]="'remove-response-mapping-' + mapping.id"
+                  (click)="removeMapping(mapping.id)">
+                  <ng-icon hlm name="lucideTrash2" aria-hidden="true" />
+                </button>
+              </div>
+            }
+
+            <p class="text-muted-foreground text-xs">
+              A path reads into the response, like user.name or items.0.id.
+              $status gives the HTTP status. Later steps can use
+              {{ '\${variable}' }} in a URL, request body or notification.
+            </p>
           </div>
         }
         @case ('navigate') {
@@ -301,6 +381,29 @@ export class WorkflowStepFields {
   protected needsValue(): boolean {
     const operator = this.step().condition?.operator ?? 'eq';
     return !UNARY_OPERATORS.includes(operator);
+  }
+
+  protected addMapping(): void {
+    this.update.emit({
+      responseMapping: [
+        ...this.step().responseMapping,
+        { id: crypto.randomUUID(), variable: '', path: '' },
+      ],
+    });
+  }
+
+  protected updateMapping(id: string, patch: Partial<ResponseMapping>): void {
+    this.update.emit({
+      responseMapping: this.step().responseMapping.map(m =>
+        m.id === id ? { ...m, ...patch } : m,
+      ),
+    });
+  }
+
+  protected removeMapping(id: string): void {
+    this.update.emit({
+      responseMapping: this.step().responseMapping.filter(m => m.id !== id),
+    });
   }
 
   protected updateCondition(patch: Partial<WorkflowCondition>): void {

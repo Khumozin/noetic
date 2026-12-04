@@ -18,7 +18,7 @@ import {
 import { toast } from '@spartan-ng/brain/sonner';
 import {
   AppExportService,
-  countRedactedHeaders,
+  countRedactedSecrets,
 } from '../../../shared/services/app-export-service';
 import { AppService } from '../../../shared/services/app-service';
 import { HistoryService } from '../../../shared/services/history-service';
@@ -186,10 +186,10 @@ export default class MainLayout {
     const app = this._appService.activeApp();
     this._exportService.download(app);
 
-    const redacted = countRedactedHeaders(app);
+    const redacted = countRedactedSecrets(app);
     toast.success(`Exported "${app.metadata.name}"`, {
       description: redacted
-        ? `${redacted} credential header value${redacted === 1 ? '' : 's'} left blank.`
+        ? `${redacted} credential${redacted === 1 ? '' : 's'} left blank.`
         : undefined,
     });
   }

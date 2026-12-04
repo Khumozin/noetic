@@ -131,7 +131,10 @@ describe('Notifications', () => {
     cy.get('[data-cy=add-notification]').click();
     selectNotification('New Notification');
 
-    cy.get('#notification-position').should('contain.text', "Toaster's default");
+    cy.get('#notification-position').should(
+      'contain.text',
+      "Toaster's default",
+    );
 
     cy.get('#notification-position').click();
     cy.get('[data-cy=setting-position-option-top-center]').click();

@@ -287,7 +287,7 @@ describe('WorkflowCanvas', () => {
 
       it('should hide for any other trigger', async () => {
         service.updateWorkflow(id, {
-          trigger: { type: 'page-enter', pageId: null },
+          trigger: { type: 'page-enter', pageId: null, endpointId: null },
         });
         await fixture.whenStable();
 

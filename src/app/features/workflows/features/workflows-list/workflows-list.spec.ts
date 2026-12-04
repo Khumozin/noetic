@@ -62,11 +62,11 @@ describe('WorkflowsList', () => {
     const manual = service.addWorkflow({ name: 'A' });
     const enter = service.addWorkflow({
       name: 'B',
-      trigger: { type: 'page-enter', pageId: null },
+      trigger: { type: 'page-enter', pageId: null, endpointId: null },
     });
     const click = service.addWorkflow({
       name: 'C',
-      trigger: { type: 'button-click', pageId: null },
+      trigger: { type: 'button-click', pageId: null, endpointId: null },
     });
     await fixture.whenStable();
 

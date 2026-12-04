@@ -56,10 +56,14 @@ describe('APIs', () => {
     cy.get('[data-cy=add-api]').click();
     selectByContent('New Endpoint');
 
-    cy.get('#api-mock-response').clear().type('{"ok":true}', { parseSpecialCharSequences: false });
+    cy.get('#api-mock-response')
+      .clear()
+      .type('{"ok":true}', { parseSpecialCharSequences: false });
     cy.get('[data-cy=mock-response-error]').should('not.exist');
 
-    cy.get('#api-mock-response').clear().type('{not json', { parseSpecialCharSequences: false });
+    cy.get('#api-mock-response')
+      .clear()
+      .type('{not json', { parseSpecialCharSequences: false });
     cy.contains('Not valid JSON.').should('be.visible');
   });
 });

@@ -1,16 +1,11 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { Component, computed, effect, inject } from '@angular/core';
-import { HlmDialogService } from '@neotic/helm/dialog';
 import { FormField } from '../../../../shared/models/field';
-import { ApisService } from '../../../../shared/services/apis-service';
 import { FieldTypesService } from '../../../../shared/services/field-types-service';
-import { NotificationsService } from '../../../../shared/services/notifications-service';
 import { PagesService } from '../../../../shared/services/pages-service';
 import { TablesService } from '../../../../shared/services/tables-service';
-import { WorkflowsService } from '../../../../shared/services/workflows-service';
+import { WorkflowRunner } from '../../../../shared/services/workflow-runner-service';
 import { TablePreview } from '../../../../shared/ui/table-preview/table-preview';
-import { openDialogById } from '../../../../shared/utils/open-dialog';
-import { runWorkflow } from '../../../../shared/utils/run-workflow';
 import { BuilderCanvasToolbar } from './ui/builder-canvas-toolbar/builder-canvas-toolbar';
 import { FormEditor } from './ui/form-editor/form-editor';
 import { FormPreview } from './ui/form-preview/form-preview';
@@ -58,10 +53,7 @@ export class BuilderCanvas {
   protected readonly _pagesService = inject(PagesService);
   private readonly _fieldTypesService = inject(FieldTypesService);
   private readonly _tablesService = inject(TablesService);
-  private readonly _workflowsService = inject(WorkflowsService);
-  private readonly _notificationsService = inject(NotificationsService);
-  private readonly _apisService = inject(ApisService);
-  private readonly _dialogService = inject(HlmDialogService);
+  private readonly _runner = inject(WorkflowRunner);
 
   protected readonly activePage = this._pagesService.activePage;
 
@@ -85,25 +77,8 @@ export class BuilderCanvas {
       }
       if (pageId === this._lastPreviewPageId) return;
       this._lastPreviewPageId = pageId;
-      if (pageId) this._runPageEnterWorkflows(pageId);
+      if (pageId) this._runner.runPageEnter(pageId);
     });
-  }
-
-  private _runPageEnterWorkflows(pageId: string): void {
-    for (const workflow of this._workflowsService.workflows()) {
-      if (
-        workflow.trigger.type === 'page-enter' &&
-        workflow.trigger.pageId === pageId
-      ) {
-        runWorkflow(
-          workflow,
-          this._notificationsService.notifications(),
-          id => openDialogById(this._dialogService, id),
-          this._apisService.apis(),
-          target => this._pagesService.selectPage(target),
-        );
-      }
-    }
   }
 
   onRowDrop(event: CdkDragDrop<unknown>): void {

@@ -321,7 +321,7 @@ describe('BuilderCanvas', () => {
         toastId: notifications.notifications()[0].id,
       });
       workflows.updateWorkflow(workflowId, {
-        trigger: { type: 'page-enter', pageId: pageAId },
+        trigger: { type: 'page-enter', pageId: pageAId, endpointId: null },
       });
       await fixture.whenStable();
     });

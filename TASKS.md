@@ -75,15 +75,13 @@ against it. Same mark-done rule as above.
 
 ## Workflow triggers
 
-Rules: `button-click` stays the only trigger noetic actually wires up today
-(via a Button's On Click setting) — this section records the other trigger
-types on the Workflow for visibility, but only builds the ones with a real
-firing point. `page-enter` has one: Preview's active-page selection (including
-via a `navigate` step). `form-submit`/`api-success`/`api-error` do NOT —
-noetic pages have no Submit action, and `call-api` is fire-and-forget with
-nowhere to report success/error. Those three stay modeled-but-inert until
-those prerequisites exist; don't invent a submit affordance or a call-api
-result callback just to make them fire.
+Rules: this section records every trigger type on the Workflow for
+visibility, but only the ones with a real firing point are wired up.
+`button-click` (a Button's On Click setting) and `page-enter` (Preview's
+active-page selection, including via a `navigate` step) fire, and
+`api-success`/`api-error` fire when a `call-api` step finishes (see Real API
+calls). `form-submit` does NOT — noetic pages have no Submit action — and stays
+modeled-but-inert; don't invent a submit affordance just to make it fire.
 
 - [x] 39. `workflow.schema.ts` — add `trigger: { type: WorkflowTriggerType, pageId: string | null }` to `Workflow` (default `{ type: 'manual', pageId: null }`); `workflowTriggerTypeSchema = z.enum(['manual', 'button-click', 'page-enter', 'form-submit', 'api-success', 'api-error'])`
 - [x] 40. Workflow settings UI — a Trigger section (type select + page picker shown only when type is `page-enter`)
@@ -194,15 +192,16 @@ Rules: spartan `table` stays the renderer. Today: column types
 
 ## Real API calls (make `call-api` do something)
 
-Rules: `call-api` is toast-only today. Keep `mockResponseJson` as an opt-in
-`useMock` mode so builder Preview stays offline-safe. Do not invent a submit
+Rules: `call-api` sends a real request when its endpoint has `useMock` off,
+and stays a toast-only mock otherwise (the default, so Preview is offline-safe).
+Secrets (`authValue`, sensitive headers) are blanked on export. Do not invent a submit
 affordance for `form-submit` (see Workflow triggers rules above); only
-`api-success`/`api-error` get a firing point here.
+`api-success`/`api-error` get a firing point here (live as of 82).
 
-- [ ] 80. `api.schema.ts` — `authScheme` (`none|bearer|api-key|basic`), `authValue`, `apiKeyHeader`, `requestBodyTemplate`, `useMock`; lenient stored defaults
-- [ ] 81. `RuntimeApiService` — real request (method, url, headers, auth, body), parsed response, surfaced errors; API detail UI gains auth section, body template editor, mock toggle
-- [ ] 82. `call-api` step — `responseMapping` into workflow variables, `${var}` interpolation in url/body/toast text; fire `api-success`/`api-error` triggers (`endpointId` on `WorkflowTrigger`)
-- [ ] 83. Vitest + Cypress (auth header per scheme, mock vs real, response mapping, error branch)
+- [x] 80. `api.schema.ts` — `authScheme` (`none|bearer|api-key|basic`), `authValue`, `apiKeyHeader`, `requestBodyTemplate`, `useMock`; lenient stored defaults (older endpoints load as mocked, no auth)
+- [x] 81. `ApiRuntimeService` (+ pure `buildApiRequest` in `utils/api-call.ts`) — real request (method, url, headers, auth, body), parsed response, surfaced errors; API detail UI gains auth section, body template editor, mock toggle
+- [x] 82. `call-api` step — `responseMapping` into workflow variables, `${var}` interpolation in url/body/toast text; fire `api-success`/`api-error` triggers (`endpointId` on `WorkflowTrigger`). Triggered runs seed `${apiStatus}`/`${apiError}`, never start further triggers (no loops); all runs go through `WorkflowRunner`; a failed call stops the workflow
+- [x] 83. Vitest + Cypress (`api-calls.cy.ts`) (auth header per scheme, mock vs real, response mapping, error branch)
 
 ## Accessibility follow-ups (found while doing 73)
 
