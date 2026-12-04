@@ -249,11 +249,11 @@
                   },
                   {
                     "label": "Created At",
-                    "value": "${row.createdAt}"
+                    "value": "${row.createdAt|datetime:medium:en-ZA}"
                   },
                   {
                     "label": "Current Balance",
-                    "value": "R ${account.balance}"
+                    "value": "${account.balance|currency:ZAR:en-ZA}"
                   }
                 ]
               }
@@ -261,6 +261,22 @@
           },
           {
             "id": "p-account-detail-r1",
+            "fields": [
+              {
+                "id": "f-balance",
+                "type": "stat",
+                "label": "Balance now",
+                "required": false,
+                "content": "${account.balance}",
+                "numberFormat": "currency",
+                "currency": "ZAR",
+                "locale": "en-ZA",
+                "animate": true
+              }
+            ]
+          },
+          {
+            "id": "p-account-detail-r2",
             "fields": [
               {
                 "id": "f-sep",
@@ -271,7 +287,7 @@
             ]
           },
           {
-            "id": "p-account-detail-r2",
+            "id": "p-account-detail-r3",
             "fields": [
               {
                 "id": "f-h",
@@ -284,7 +300,7 @@
             ]
           },
           {
-            "id": "p-account-detail-r3",
+            "id": "p-account-detail-r4",
             "fields": [
               {
                 "id": "f-hist",
@@ -985,6 +1001,7 @@
     ],
     "tables": [
       {
+        "selectable": true,
         "paginated": true,
         "pageSize": 10,
         "searchable": true,
@@ -1077,6 +1094,7 @@
         "refreshOnFocus": true
       },
       {
+        "selectable": true,
         "paginated": true,
         "pageSize": 10,
         "searchable": true,
@@ -1240,10 +1258,12 @@
             "param": ""
           }
         ],
+        "facetCounts": true,
         "refreshOnFocus": true,
         "refreshSeconds": 10
       },
       {
+        "selectable": false,
         "paginated": true,
         "pageSize": 5,
         "searchable": false,

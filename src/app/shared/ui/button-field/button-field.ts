@@ -3,6 +3,7 @@ import { HlmButtonImports } from '@neotic/helm/button';
 import { FormField } from '../../models/field';
 import { PagesService } from '../../services/pages-service';
 import { WorkflowRunner } from '../../services/workflow-runner-service';
+import { injectPageVariables } from '../../utils/page-variables';
 
 @Component({
   imports: [HlmButtonImports],
@@ -22,6 +23,7 @@ import { WorkflowRunner } from '../../services/workflow-runner-service';
 export class ButtonField {
   private readonly _pagesService = inject(PagesService);
   private readonly _runner = inject(WorkflowRunner);
+  private readonly _variables = injectPageVariables();
 
   field = input.required<FormField>();
 
@@ -41,6 +43,7 @@ export class ButtonField {
     const workflowId = this.field().onClickWorkflowId;
     if (!workflowId) return;
 
-    this._runner.runById(workflowId);
+    // what the page was opened with goes into the button's workflow
+    this._runner.runById(workflowId, this._variables?.());
   }
 }

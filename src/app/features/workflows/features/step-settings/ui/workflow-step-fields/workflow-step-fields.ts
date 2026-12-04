@@ -215,6 +215,44 @@ import {
               " />
           </div>
         }
+        @case ('set-field') {
+          <div hlmField>
+            <label hlmFieldLabel [attr.for]="'step-field-name-' + step().id">
+              Field name
+            </label>
+            <input
+              hlmInput
+              placeholder="ownerName"
+              autocomplete="off"
+              [id]="'step-field-name-' + step().id"
+              [attr.data-cy]="'step-field-name-' + step().id"
+              [value]="step().variableName ?? ''"
+              (input)="
+                update.emit({ variableName: $any($event.target).value || null })
+              " />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel [attr.for]="'step-field-value-' + step().id">
+              Value
+            </label>
+            <input
+              hlmInput
+              placeholder="\${row.ownerName}"
+              autocomplete="off"
+              [id]="'step-field-value-' + step().id"
+              [attr.data-cy]="'step-field-value-' + step().id"
+              [value]="step().variableValue ?? ''"
+              (input)="
+                update.emit({
+                  variableValue: $any($event.target).value || null,
+                })
+              " />
+            <p class="text-muted-foreground text-xs">
+              Fills the field with this name in the app's forms, so the form
+              shows it and later steps can read it.
+            </p>
+          </div>
+        }
         @case ('reset-form') {
           <p class="text-muted-foreground text-xs">
             Clears everything typed into the app's forms, and any errors shown
@@ -342,6 +380,16 @@ import {
                 }
               </hlm-select-content>
             </hlm-select>
+          </div>
+          <div class="flex items-center gap-3">
+            <hlm-checkbox
+              [inputId]="'step-pass-context-' + step().id"
+              [attr.data-cy]="'step-pass-context-' + step().id"
+              [checked]="step().passContext ?? false"
+              (checkedChange)="update.emit({ passContext: $event })" />
+            <label hlmLabel [for]="'step-pass-context-' + step().id">
+              Pass the clicked row to the page
+            </label>
           </div>
         }
         @case ('set-variable') {

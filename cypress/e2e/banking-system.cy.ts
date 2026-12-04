@@ -291,6 +291,28 @@ describe('Banking System (parity with banking-system-ui)', () => {
       cy.get('app-table-preview thead').should('contain', 'Owner Name');
     });
 
+    it('selects rows and counts them', () => {
+      cy.get('[data-cy=table-selected-count]').should(
+        'contain',
+        '0 of 2 rows selected',
+      );
+
+      cy.get('[data-cy=table-select-row]')
+        .first()
+        .find('[role=checkbox]')
+        .click();
+      cy.get('[data-cy=table-selected-count]').should(
+        'contain',
+        '1 of 2 rows selected',
+      );
+
+      cy.get('[data-cy=table-select-all]').find('[role=checkbox]').click();
+      cy.get('[data-cy=table-selected-count]').should(
+        'contain',
+        '2 of 2 rows selected',
+      );
+    });
+
     it('has a rows-per-page choice and first/last page buttons', () => {
       cy.get('[data-cy=table-page-size]').should('exist');
       cy.get('[data-cy=table-first-page]').should('exist');
@@ -408,7 +430,12 @@ describe('Banking System (parity with banking-system-ui)', () => {
       dialog().should('contain', 'Account Details');
       dialog().find('dd').eq(0).should('contain', 'acc-1');
       dialog().find('dd').eq(1).should('contain', 'Alice Johnson');
-      dialog().find('dd').eq(3).should('contain', '1250.5');
+      dialog()
+        .find('dd')
+        .eq(3)
+        .invoke('text')
+        .should('match', /R\s?1[\s\u00a0,]?250[,.]50/);
+      dialog().find('dd').eq(2).should('contain', '2026');
       cy.then(() =>
         expect(
           services.requests.some(r => r.url.endsWith('/accounts/acc-1')),
@@ -448,6 +475,18 @@ describe('Banking System (parity with banking-system-ui)', () => {
           ),
         ).to.eq(true),
       );
+    });
+
+    it('shows the balance as a figure, in rand, for screen readers too', () => {
+      menu().find('[data-cy=row-action-ra-view]').click();
+
+      dialog()
+        .find('[data-cy=number-final]')
+        .invoke('text')
+        .should('match', /R\s?1[\s\u00a0,]?250[,.]50/);
+      dialog()
+        .find('[data-cy=number-shown]')
+        .should('have.attr', 'aria-hidden', 'true');
     });
 
     it('closes from its Close action', () => {
@@ -502,6 +541,16 @@ describe('Banking System (parity with banking-system-ui)', () => {
       cy.get('[data-cy=table-facet-option-FAILED]').click();
       rows().should('have.length', 2);
       cy.get('[data-cy=table-facet-count-f-status]').should('contain', '2');
+    });
+
+    it('shows how many rows each status has in the filter menu', () => {
+      cy.get('[data-cy=table-facet-f-status]').click();
+
+      for (const status of ['COMPLETED', 'PENDING', 'FAILED']) {
+        cy.get(`[data-cy=table-facet-option-count-${status}]`)
+          .invoke('text')
+          .should('match', /^\s*1\s*$/);
+      }
     });
 
     it('filters by type and resets everything', () => {

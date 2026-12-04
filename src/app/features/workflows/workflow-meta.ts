@@ -43,6 +43,7 @@ export const STEP_ICONS: Record<WorkflowStepType, string> = {
   'repeat-until': 'lucideRepeat',
   'copy-to-clipboard': 'lucideCopy',
   'reset-form': 'lucideEraser',
+  'set-field': 'lucideTextCursorInput',
 };
 
 export function operatorLabel(value: ConditionOperator): string {

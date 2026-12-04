@@ -866,4 +866,208 @@ describe('TablePreview features', () => {
       expect(fetchStub).not.toHaveBeenCalled();
     });
   });
+
+  describe('counts in the filter menus', () => {
+    const filters = [
+      {
+        id: 'fs',
+        columnKey: 'status',
+        label: 'Status',
+        mode: 'client' as const,
+        param: '',
+      },
+    ];
+
+    it('should show how many rows each value has', async () => {
+      await render(table({ filters, facetCounts: true, paginated: false }));
+      await click(cy('table-facet-fs'));
+
+      const count = (value: string) =>
+        Number(menuItem(`table-facet-option-count-${value}`)!.textContent);
+      expect(count('PENDING')).toBe(
+        ROWS.filter(r => r.status === 'PENDING').length,
+      );
+      expect(count('COMPLETED')).toBe(
+        ROWS.filter(r => r.status === 'COMPLETED').length,
+      );
+      expect(count('FAILED')).toBe(
+        ROWS.filter(r => r.status === 'FAILED').length,
+      );
+    });
+
+    it('should keep counting all the rows once a value is chosen', async () => {
+      await render(table({ filters, facetCounts: true, paginated: false }));
+      await click(cy('table-facet-fs'));
+      await click(menuItem('table-facet-option-COMPLETED'));
+
+      expect(
+        Number(menuItem('table-facet-option-count-PENDING')!.textContent),
+      ).toBe(ROWS.filter(r => r.status === 'PENDING').length);
+    });
+
+    it('should show no counts unless asked', async () => {
+      await render(table({ filters, paginated: false }));
+      await click(cy('table-facet-fs'));
+
+      expect(menuItem('table-facet-option-count-PENDING')).toBeNull();
+    });
+
+    it('should count a value from the badge map that no row has as 0', async () => {
+      await render(
+        table({
+          filters,
+          facetCounts: true,
+          staticData: ROWS.filter(r => r.status === 'PENDING'),
+        }),
+      );
+      await click(cy('table-facet-fs'));
+
+      expect(
+        menuItem('table-facet-option-count-FAILED')!.textContent?.trim(),
+      ).toBe('0');
+    });
+  });
+
+  describe('row selection', () => {
+    const select = (over: Partial<TableConfig> = {}) =>
+      render(table({ selectable: true, ...over }));
+    const boxes = () => all('[data-cy="table-select-row"]');
+    const box = (el: HTMLElement) =>
+      (el.querySelector('input, button') ?? el) as HTMLElement;
+    const selected = () =>
+      cy('table-selected-count')!.textContent!.replace(/\s+/g, ' ').trim();
+
+    it('should show a checkbox column, with a labelled box in every row and the header', async () => {
+      await select();
+
+      expect(boxes()).toHaveLength(10);
+      expect(cy('table-select-all')).not.toBeNull();
+      expect(el.querySelector('[aria-label="Select row"]')).not.toBeNull();
+      expect(
+        el.querySelector('[aria-label="Select all rows on this page"]'),
+      ).not.toBeNull();
+    });
+
+    it('should show none unless asked', async () => {
+      await render(table());
+
+      expect(boxes()).toHaveLength(0);
+      expect(cy('table-select-all')).toBeNull();
+    });
+
+    it('should count what is ticked', async () => {
+      await select();
+      expect(selected()).toBe('0 of 25 rows selected');
+
+      await click(box(boxes()[0]));
+      await click(box(boxes()[1]));
+
+      expect(selected()).toBe('2 of 25 rows selected');
+    });
+
+    it('should mark ticked rows', async () => {
+      await select();
+
+      await click(box(boxes()[0]));
+
+      expect(el.querySelector('tbody tr')!.getAttribute('data-state')).toBe(
+        'selected',
+      );
+    });
+
+    it('should untick a row', async () => {
+      await select();
+      await click(box(boxes()[0]));
+
+      await click(box(boxes()[0]));
+
+      expect(selected()).toBe('0 of 25 rows selected');
+    });
+
+    it('should tick every row on the page from the header, and untick them', async () => {
+      await select();
+
+      await click(box(cy('table-select-all')!));
+      expect(selected()).toBe('10 of 25 rows selected');
+
+      await click(box(cy('table-select-all')!));
+      expect(selected()).toBe('0 of 25 rows selected');
+    });
+
+    it('should tick the header when every row on the page is ticked', async () => {
+      await select({ staticData: ROWS.slice(0, 2) });
+
+      await click(box(boxes()[0]));
+      await click(box(boxes()[1]));
+
+      expect(
+        cy('table-select-all')!
+          .querySelector('[aria-checked]')!
+          .getAttribute('aria-checked'),
+      ).toBe('true');
+    });
+
+    it('should keep the ticks on one page when moving to another', async () => {
+      await select();
+      await click(box(cy('table-select-all')!));
+
+      await click(cy('table-next-page'));
+      expect(selected()).toBe('10 of 25 rows selected');
+      await click(box(cy('table-select-all')!));
+      expect(selected()).toBe('20 of 25 rows selected');
+    });
+
+    it('should not count ticked rows that a filter hides', async () => {
+      await select({ searchable: true, paginated: false });
+      await click(box(boxes()[0])); // id-1
+      await click(box(boxes()[1])); // id-2
+
+      const search = cy('table-search') as HTMLInputElement;
+      search.value = 'id-1';
+      search.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      expect(selected()).toContain('of');
+      expect(Number(selected().split(' ')[0])).toBeLessThan(2);
+    });
+
+    it('should forget the ticks when the table gets new rows', async () => {
+      await select();
+      await click(box(boxes()[0]));
+
+      await set(
+        table({ selectable: true, staticData: ROWS.map(r => ({ ...r })) }),
+      );
+
+      expect(selected()).toBe('0 of 25 rows selected');
+    });
+
+    it('should tell a toolbar button’s workflow how many rows are ticked', async () => {
+      const info = vi.spyOn(toast, 'info');
+      const toastId = TestBed.inject(NotificationsService).addNotification({
+        name: 'N',
+        title: '${selection.count} chosen',
+      });
+      const workflows = TestBed.inject(WorkflowsService);
+      const wf = workflows.addWorkflow({ name: 'W' });
+      workflows.updateStepById(wf, workflows.addStep(wf, 'show-toast'), {
+        toastId,
+      });
+      await select({
+        toolbarActions: [{ id: 'a', label: 'Go', workflowId: wf }],
+      });
+      await click(box(boxes()[0]));
+      await click(box(boxes()[1]));
+
+      await click(cy('toolbar-action-a'));
+
+      expect(info).toHaveBeenCalledWith('2 chosen', expect.anything());
+    });
+
+    it('should show the footer for a single page', async () => {
+      await select({ staticData: ROWS.slice(0, 2) });
+
+      expect(cy('table-selected-count')).not.toBeNull();
+    });
+  });
 });

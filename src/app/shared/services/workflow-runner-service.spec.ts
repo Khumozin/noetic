@@ -9,6 +9,7 @@ import { AppService } from './app-service';
 import { EnvironmentsService } from './environments-service';
 import { FormStateService } from './form-state-service';
 import { NotificationsService } from './notifications-service';
+import { PageArgsService } from './page-args-service';
 import { PagesService } from './pages-service';
 import { WorkflowRunner } from './workflow-runner-service';
 import { WorkflowsService } from './workflows-service';
@@ -963,6 +964,71 @@ describe('WorkflowRunner', () => {
 
       expect(forms.values()).toEqual({});
       expect(forms.errors()).toEqual({});
+    });
+  });
+
+  describe('set-field step', () => {
+    it('should fill the field in the app’s forms', async () => {
+      const id = workflows.addWorkflow({ name: 'W' });
+      workflows.updateStepById(id, workflows.addStep(id, 'set-field'), {
+        variableName: 'ownerName',
+        variableValue: '${row.name}',
+      });
+
+      await runner.runById(id, { 'row.name': 'Ada' });
+
+      expect(TestBed.inject(FormStateService).values()['ownerName']).toBe(
+        'Ada',
+      );
+    });
+  });
+
+  describe('navigating with the clicked row', () => {
+    let target: string;
+    let go: string;
+
+    beforeEach(() => {
+      target = pages.addPage({ name: 'Detail' });
+      go = workflows.addWorkflow({ name: 'Go' });
+    });
+
+    const addNavigate = (passContext: boolean) =>
+      workflows.updateStepById(go, workflows.addStep(go, 'navigate'), {
+        pageId: target,
+        passContext,
+      });
+
+    it('should leave the row for the page it opens', async () => {
+      addNavigate(true);
+
+      await runner.runById(go, { 'row.accountId': 'a1' });
+
+      expect(TestBed.inject(PageArgsService).variablesFor(target)).toEqual({
+        'row.accountId': 'a1',
+      });
+    });
+
+    it('should clear what the page was opened with when it is opened plainly', async () => {
+      TestBed.inject(PageArgsService).set(target, { 'row.accountId': 'old' });
+      addNavigate(false);
+
+      await runner.runById(go, { 'row.accountId': 'a1' });
+
+      expect(TestBed.inject(PageArgsService).variablesFor(target)).toEqual({});
+    });
+
+    it('should give the page’s enter workflows what it was opened with', async () => {
+      addNavigate(true);
+      toastWorkflow(
+        'on enter',
+        'Opened for ${row.accountId}',
+        trigger('page-enter', { pageId: target }),
+      );
+
+      await runner.runById(go, { 'row.accountId': 'a1' });
+      runner.runPageEnter(target);
+
+      expect(titles()).toContain('Opened for a1');
     });
   });
 });

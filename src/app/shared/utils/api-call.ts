@@ -1,5 +1,6 @@
 import { ApiEndpoint, DEFAULT_API_KEY_HEADER } from '../models/api.schema';
 import { ResponseMapping } from '../models/workflow.schema';
+import { formatValue } from './format-value';
 
 /** Workflow variables, by name. */
 export type Variables = Record<string, string>;
@@ -46,6 +47,41 @@ function bareName(rawName: string): string {
   return TYPE_HINT.exec(name)?.[1].trim() ?? name;
 }
 
+const DATE_STYLES = ['short', 'medium', 'long'];
+
+/**
+ * Applies one `|filter:arg:arg` to a value: `currency:ZAR:en-ZA`,
+ * `number:en-ZA`, `percent`, `date:long:en-ZA`, `datetime`. An unknown filter
+ * leaves the value as it is.
+ */
+export function applyFilter(value: string, filter: string): string {
+  const [name, ...args] = filter.split(':').map(part => part.trim());
+  switch (name) {
+    case 'currency':
+      return formatValue(value, {
+        format: 'currency',
+        currency: args[0],
+        locale: args[1],
+      });
+    case 'number':
+    case 'percent':
+      return formatValue(value, { format: name, locale: args[0] });
+    case 'date':
+    case 'datetime': {
+      const style = DATE_STYLES.includes(args[0])
+        ? (args[0] as 'short')
+        : undefined;
+      return formatValue(value, {
+        format: name,
+        dateStyle: style,
+        locale: style ? args[1] : args[0],
+      });
+    }
+    default:
+      return value;
+  }
+}
+
 /**
  * Fills `${name}` placeholders using `lookup`; an unknown name becomes empty.
  * With `encode`, values are URL-encoded (for URLs).
@@ -56,7 +92,9 @@ export function interpolateWith(
   encode = false,
 ): string {
   return text.replace(PLACEHOLDER, (_, rawName: string) => {
-    const value = lookup(bareName(rawName)) ?? '';
+    const [head, ...filters] = rawName.split('|');
+    let value = lookup(bareName(head)) ?? '';
+    for (const filter of filters) value = applyFilter(value, filter);
     return encode ? encodeURIComponent(value) : value;
   });
 }

@@ -52,11 +52,10 @@ The services allow any origin (CORS), so no proxy is needed.
 
 ## Differences from the reference (known)
 
-- The balance in the detail dialog is plain text (`R 1250.5`); the reference
-  animates a number. Money in tables is formatted.
-- Filters offer the values present in the data plus the badge values; they
-  have no per-value counts.
-- Rows are not selectable (no checkbox column).
+- The detail dialog's balance counts up as a figure (no library; it does not
+  roll digit by digit as the reference does).
+- Filters offer the values present in the data plus the badge values.
+- Row selection counts and marks rows; actions do not yet use the selection.
 - Transaction status polling after a transfer is done by the table refreshing,
   not by a per-transaction status page.
 

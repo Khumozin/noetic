@@ -131,6 +131,10 @@ export const tableConfigSchema = z.object({
   rowCount: z.boolean().optional(),
   /** First / last page buttons next to previous / next. */
   edgePageButtons: z.boolean().optional(),
+  /** Show how many rows each value of a filter matches. */
+  facetCounts: z.boolean().optional(),
+  /** A checkbox column to select rows. */
+  selectable: z.boolean().optional(),
   toolbarActions: z.array(tableToolbarActionSchema).optional(),
   /** Row actions as buttons (default) or tucked into a "⋯" menu. */
   rowActionStyle: z.enum(['buttons', 'menu']).optional(),

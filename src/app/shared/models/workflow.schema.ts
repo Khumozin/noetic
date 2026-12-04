@@ -12,6 +12,7 @@ export const workflowStepTypeSchema = z.enum([
   'repeat-until',
   'copy-to-clipboard',
   'reset-form',
+  'set-field',
 ]);
 
 export type WorkflowStepType = z.infer<typeof workflowStepTypeSchema>;

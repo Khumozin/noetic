@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { toast } from '@spartan-ng/brain/sonner';
 import { vi } from 'vitest';
@@ -5,6 +6,7 @@ import { FormField } from '../../models/field';
 import { NotificationsService } from '../../services/notifications-service';
 import { PagesService } from '../../services/pages-service';
 import { WorkflowsService } from '../../services/workflows-service';
+import { PAGE_VARIABLES } from '../../utils/page-variables';
 import { ButtonField } from './button-field';
 
 function makeField(overrides: Partial<FormField> = {}): FormField {
@@ -124,6 +126,39 @@ describe('ButtonField', () => {
       expect(() =>
         el.querySelector<HTMLButtonElement>('button')!.click(),
       ).not.toThrow();
+    });
+  });
+
+  describe('on a page opened with the clicked row', () => {
+    it('should run its workflow with what the page was opened with', async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [ButtonField],
+        providers: [
+          {
+            provide: PAGE_VARIABLES,
+            useValue: signal({ 'row.accountId': 'a1' }),
+          },
+        ],
+      }).compileComponents();
+      pages = TestBed.inject(PagesService);
+      workflows = TestBed.inject(WorkflowsService);
+      notifications = TestBed.inject(NotificationsService);
+      pages.activeTab.set('preview');
+      const info = vi.spyOn(toast, 'info');
+      const toastId = notifications.addNotification({
+        name: 'N',
+        title: 'For ${row.accountId}',
+      });
+      const id = workflows.addWorkflow({ name: 'W' });
+      workflows.updateStepById(id, workflows.addStep(id, 'show-toast'), {
+        toastId,
+      });
+      await setField(makeField({ onClickWorkflowId: id }));
+
+      el.querySelector('button')!.click();
+
+      expect(info).toHaveBeenCalledWith('For a1', expect.anything());
     });
   });
 });

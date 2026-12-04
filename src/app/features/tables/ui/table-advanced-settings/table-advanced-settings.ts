@@ -579,13 +579,21 @@ export class TableAdvancedSettings {
   protected readonly minRefresh = MIN_REFRESH_SECONDS;
 
   protected readonly displayOptions: {
-    key: 'columnMenu' | 'pageSizeSelector' | 'rowCount' | 'edgePageButtons';
+    key:
+      | 'columnMenu'
+      | 'pageSizeSelector'
+      | 'rowCount'
+      | 'edgePageButtons'
+      | 'facetCounts'
+      | 'selectable';
     label: string;
   }[] = [
     { key: 'columnMenu', label: 'Columns menu (show and hide columns)' },
     { key: 'pageSizeSelector', label: 'Rows-per-page choice' },
     { key: 'rowCount', label: '“N of M rows” count' },
     { key: 'edgePageButtons', label: 'First and last page buttons' },
+    { key: 'selectable', label: 'Checkbox column to select rows' },
+    { key: 'facetCounts', label: 'Counts in the filter menus' },
   ];
 
   protected readonly formatLabel = (value: ColumnFormat) =>
@@ -608,7 +616,13 @@ export class TableAdvancedSettings {
   }
 
   protected setOption(
-    key: 'columnMenu' | 'pageSizeSelector' | 'rowCount' | 'edgePageButtons',
+    key:
+      | 'columnMenu'
+      | 'pageSizeSelector'
+      | 'rowCount'
+      | 'edgePageButtons'
+      | 'facetCounts'
+      | 'selectable',
     value: boolean,
   ): void {
     this.update({ [key]: value });

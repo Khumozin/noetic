@@ -15,6 +15,7 @@ import { ParagraphField } from '../ui/paragraph-field/paragraph-field';
 import { RadioGroupField } from '../ui/radio-group-field/radio-group-field';
 import { SelectField } from '../ui/select-field/select-field';
 import { SeparatorField } from '../ui/separator-field/separator-field';
+import { StatField } from '../ui/stat-field/stat-field';
 import { SwitchField } from '../ui/switch-field/switch-field';
 import { TableField } from '../ui/table-field/table-field';
 import { TextAreaField } from '../ui/text-area-field/text-area-field';
@@ -37,6 +38,7 @@ import {
   LABEL_SETTINGS,
   LABEL_SETTINGS_FOR_COMPACT_CONTROL,
   OTP_SETTINGS,
+  STAT_SETTINGS,
   TABLE_BLOCK_SETTINGS,
   TEXTAREA_SETTINGS,
   VALIDATION_SETTINGS,
@@ -802,4 +804,24 @@ export const ICON_FIELD_DEFINITION: FieldTypeDefinition = {
   },
   settingsConfig: [...ICON_FIELD_SETTINGS, ...APPEARANCE_SETTINGS],
   component: IconField,
+};
+
+export const STAT_FIELD_DEFINITION: FieldTypeDefinition = {
+  type: 'stat',
+  label: 'Figure',
+  description: 'A labelled number that counts up',
+  icon: 'lucideHash',
+  defaultConfig: {
+    label: 'Balance',
+    content: '1250.5',
+    numberFormat: 'currency',
+    currency: 'USD',
+    animate: true,
+    required: false,
+    columnSpan: 'col-span-12',
+    columnStart: 'col-start-auto',
+    visible: true,
+  },
+  settingsConfig: [...STAT_SETTINGS, ...APPEARANCE_SETTINGS],
+  component: StatField,
 };

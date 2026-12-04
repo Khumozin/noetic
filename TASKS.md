@@ -296,10 +296,10 @@ reference UI.
 
 **Found while building 116–128**
 
-- [ ] 129. Context for pages reached by navigation — a `navigate` step could hand the clicked row to the page it opens (as dialogs now get it)
-- [ ] 130. A step that writes a form value (`set-field`), so a workflow can pre-fill a form
-- [ ] 131. Counts per value in facet filters, and row selection with a checkbox column
-- [ ] 132. Animated number for a balance (the reference animates it), and currency formatting inside a Details block value
+- [x] 129. Context for pages reached by navigation — `navigate` has "Pass the clicked row to the page": the page's text, data sources, tables, selects, buttons and `page-enter` workflows read `${row.…}` (kept per page in `PageArgsService`; a plain navigation clears it). Works in the builder canvas and the runtime
+- [x] 130. `set-field` step — writes a value (with `${...}`) into the form field of that name, so a form can be pre-filled before a page or dialog opens; later steps in the run read it too
+- [x] 131. Facet filter counts (table option "Counts in the filter menus": rows per value, over all rows) and row selection (checkbox column, select-all for the page, "N of M rows selected", selection dropped when new rows load; toolbar buttons get `${selection.count}`). Selection is not yet usable by row actions beyond the count
+- [x] 132. Counted figures and formats in text — new Figure block (label + `AnimatedNumber`: counts up, screen readers get the final value at once, no motion for `prefers-reduced-motion`; no library) and `${value|filter:arg}` in any text: `currency:ZAR:en-ZA`, `number`, `percent`, `date:long:en-ZA`, `datetime`. Filters work on the text before them, so chaining formatted filters does not re-read a formatted number
 
 ## Accessibility follow-ups (found while doing 73)
 

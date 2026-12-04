@@ -12,6 +12,7 @@ import {
   lucideRefreshCw,
   lucideRepeat,
   lucideServer,
+  lucideTextCursorInput,
   lucideTimer,
   lucideTrash2,
 } from '@ng-icons/lucide';
@@ -50,6 +51,7 @@ import {
       lucidePencil,
       lucideRefreshCw,
       lucideRepeat,
+      lucideTextCursorInput,
       lucideTimer,
       lucideServer,
       lucideTrash2,
@@ -149,6 +151,10 @@ export class WorkflowStepCard {
         return s.variableValue ? `Copy ${s.variableValue}` : 'Nothing to copy';
       case 'reset-form':
         return 'Clear the forms';
+      case 'set-field':
+        return s.variableName
+          ? `${s.variableName} ← ${s.variableValue ?? ''}`
+          : 'No field set';
       case 'repeat-until': {
         const tries = s.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
         return `${conditionSummary(s.condition)} · up to ${tries} tries`;

@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { AngularApp } from '../shared/models/app.schema';
 import { WorkflowStep } from '../shared/models/workflow.schema';
 import { AppService } from '../shared/services/app-service';
+import { PageArgsService } from '../shared/services/page-args-service';
 import { PagesService } from '../shared/services/pages-service';
 import { makeApp, page } from './make-test-app';
 import { RunPage } from './run-page';
@@ -195,5 +196,124 @@ describe('RunPage', () => {
     await show('form');
 
     expect(JSON.stringify(TestBed.inject(AppService).activeApp())).toBe(before);
+  });
+
+  describe('a page opened with the clicked row', () => {
+    it('should let its text read what it was opened with', async () => {
+      const page = TestBed.inject(PagesService);
+      const apps = TestBed.inject(AppService);
+      void page;
+      apps.runWith({
+        ...apps.activeApp(),
+        pages: [
+          ...apps.activeApp().pages,
+          {
+            id: 'detail',
+            name: 'Detail',
+            slug: 'detail',
+            type: 'form',
+            title: '',
+            rows: [
+              {
+                id: 'r',
+                fields: [
+                  {
+                    id: 'h',
+                    type: 'heading',
+                    label: 'H',
+                    content: 'Account ${row.accountId}',
+                    required: false,
+                  },
+                ],
+              },
+            ],
+            tableConfigId: null,
+            dataSources: [],
+          },
+        ],
+      });
+      TestBed.inject(PageArgsService).set('detail', { 'row.accountId': 'a1' });
+
+      await show('detail');
+
+      expect(el.textContent).toContain('Account a1');
+    });
+
+    it('should show the text as the page without it reads when opened plainly', async () => {
+      const apps = TestBed.inject(AppService);
+      apps.runWith({
+        ...apps.activeApp(),
+        pages: [
+          ...apps.activeApp().pages,
+          {
+            id: 'detail',
+            name: 'Detail',
+            slug: 'detail',
+            type: 'form',
+            title: '',
+            rows: [
+              {
+                id: 'r',
+                fields: [
+                  {
+                    id: 'h',
+                    type: 'heading',
+                    label: 'H',
+                    content: 'Account [${row.accountId}]',
+                    required: false,
+                  },
+                ],
+              },
+            ],
+            tableConfigId: null,
+            dataSources: [],
+          },
+        ],
+      });
+
+      await show('detail');
+
+      expect(el.textContent).toContain('Account []');
+    });
+
+    it('should follow a change of what it was opened with', async () => {
+      const apps = TestBed.inject(AppService);
+      apps.runWith({
+        ...apps.activeApp(),
+        pages: [
+          ...apps.activeApp().pages,
+          {
+            id: 'detail',
+            name: 'Detail',
+            slug: 'detail',
+            type: 'form',
+            title: '',
+            rows: [
+              {
+                id: 'r',
+                fields: [
+                  {
+                    id: 'h',
+                    type: 'heading',
+                    label: 'H',
+                    content: '${row.accountId}',
+                    required: false,
+                  },
+                ],
+              },
+            ],
+            tableConfigId: null,
+            dataSources: [],
+          },
+        ],
+      });
+      TestBed.inject(PageArgsService).set('detail', { 'row.accountId': 'a1' });
+      await show('detail');
+
+      TestBed.inject(PageArgsService).set('detail', { 'row.accountId': 'a2' });
+      await fixture.whenStable();
+
+      expect(el.textContent).toContain('a2');
+    });
   });
 });

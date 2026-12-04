@@ -56,6 +56,7 @@ export type BuiltInFieldType =
   | 'description-list'
   | 'empty-state'
   | 'icon'
+  | 'stat'
   | 'endpoint';
 
 export type FieldType = BuiltInFieldType | (string & {});
@@ -194,6 +195,11 @@ export interface FormField {
   tableConfigId?: string;
   /** An empty state's button label (it runs the field's On Click workflow). */
   actionLabel?: string;
+  /** A figure block: how its number is written, and whether it counts up. */
+  numberFormat?: 'none' | 'currency' | 'number' | 'percent';
+  currency?: string;
+  locale?: string;
+  animate?: boolean;
 
   /** Label & Description */
   label: string;

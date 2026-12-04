@@ -14,6 +14,7 @@ import { AppService } from './app-service';
 import { EnvironmentsService } from './environments-service';
 import { FormStateService } from './form-state-service';
 import { NotificationsService } from './notifications-service';
+import { PageArgsService } from './page-args-service';
 import { PagesService } from './pages-service';
 import { WorkflowsService } from './workflows-service';
 
@@ -53,6 +54,7 @@ export class WorkflowRunner {
   private readonly _environments = inject(EnvironmentsService);
   private readonly _forms = inject(FormStateService);
   private readonly _appService = inject(AppService);
+  private readonly _pageArgs = inject(PageArgsService);
   private readonly _runtime = inject(RuntimeService);
 
   private readonly _runs = new Set<ActiveRun>();
@@ -113,7 +115,8 @@ export class WorkflowRunner {
         workflow.trigger.type === 'page-enter' &&
         workflow.trigger.pageId === pageId
       ) {
-        this.run(workflow);
+        // what the page was opened with is the workflow's too
+        this.run(workflow, { ...this._pageArgs.variablesFor(pageId) });
       }
     }
   }
@@ -197,7 +200,9 @@ export class WorkflowRunner {
         this._notifications.notifications(),
         (id, variables) => openDialogById(this._dialogs, id, variables),
         this._apis.apis(),
-        pageId => {
+        (pageId, context) => {
+          // the page opens with what the step passed, or with nothing
+          this._pageArgs.set(pageId, context ?? null);
           // in a running app a page is a URL; in the builder it is the selected page
           if (!this._runtime.goToPage(pageId)) this._pages.selectPage(pageId);
           // the run chose to go there, so it stays alive
@@ -210,6 +215,7 @@ export class WorkflowRunner {
           signal: run.controller.signal,
           refreshData: endpointId => this._apiData.reload(endpointId),
           resetForm: () => this._forms.clear(),
+          setFormValue: (name, value) => this._forms.set(name, value),
         },
       );
     } catch (error) {

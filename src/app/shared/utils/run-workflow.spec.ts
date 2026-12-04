@@ -226,7 +226,7 @@ describe('runWorkflow', () => {
 
       runWorkflow(workflow, [], undefined, [], navigate);
 
-      expect(navigate).toHaveBeenCalledWith('p1');
+      expect(navigate).toHaveBeenCalledWith('p1', undefined);
     });
 
     it('does nothing if no navigate callback is given', () => {
@@ -1940,6 +1940,154 @@ describe('runWorkflow', () => {
           'Transfer failed',
           expect.objectContaining({ description: 'Insufficient funds' }),
         );
+      });
+    });
+  });
+
+  describe('set-field and navigating with the clicked row', () => {
+    const wf = (...steps: WorkflowStep[]) =>
+      makeWorkflow({ id: 'w', name: 'W', steps });
+    const cfg = (title: string): ToastConfig =>
+      ({
+        id: 't',
+        name: 't',
+        title,
+        description: '',
+        variant: 'info',
+        duration: 4000,
+        closeButton: false,
+        dismissible: true,
+        invert: false,
+        important: false,
+        position: 'default',
+      }) as ToastConfig;
+    const fieldStep = (name: string | null, value: string | null) =>
+      makeStep({
+        id: 'f',
+        type: 'set-field',
+        variableName: name,
+        variableValue: value,
+      });
+
+    it('should write the value into the form', () => {
+      const setFormValue = vi.fn();
+
+      runWorkflow(
+        wf(fieldStep('ownerName', 'Ada')),
+        [],
+        undefined,
+        [],
+        undefined,
+        { setFormValue },
+      );
+
+      expect(setFormValue).toHaveBeenCalledWith('ownerName', 'Ada');
+    });
+
+    it('should fill ${...} in the value', () => {
+      const setFormValue = vi.fn();
+
+      runWorkflow(
+        wf(fieldStep('owner', '${row.name}')),
+        [],
+        undefined,
+        [],
+        undefined,
+        {
+          setFormValue,
+          seed: { 'row.name': 'Bob' },
+        },
+      );
+
+      expect(setFormValue).toHaveBeenCalledWith('owner', 'Bob');
+    });
+
+    it('should let the steps after it read the value', () => {
+      const info = vi.spyOn(toast, 'info');
+
+      runWorkflow(
+        wf(
+          fieldStep('owner', 'Cy'),
+          makeStep({ id: 's', type: 'show-toast', toastId: 't' }),
+        ),
+        [cfg('Hi ${owner}')],
+      );
+
+      expect(info).toHaveBeenCalledWith('Hi Cy', expect.anything());
+    });
+
+    it('should do nothing without a field name', () => {
+      const setFormValue = vi.fn();
+
+      runWorkflow(
+        wf(fieldStep(null, 'x'), fieldStep('  ', 'y')),
+        [],
+        undefined,
+        [],
+        undefined,
+        { setFormValue },
+      );
+
+      expect(setFormValue).not.toHaveBeenCalled();
+    });
+
+    it('should trim the field name and carry on when nothing can fill forms', () => {
+      const info = vi.spyOn(toast, 'info');
+
+      runWorkflow(
+        wf(
+          fieldStep(' a ', '1'),
+          makeStep({ id: 's', type: 'show-toast', toastId: 't' }),
+        ),
+        [cfg('${a}')],
+      );
+
+      expect(info).toHaveBeenCalledWith('1', expect.anything());
+    });
+
+    describe('navigate', () => {
+      const nav = (passContext: boolean) =>
+        makeStep({ id: 'n', type: 'navigate', pageId: 'p1', passContext });
+
+      it('should hand the run’s variables to the page when asked', () => {
+        const navigate = vi.fn();
+
+        runWorkflow(wf(nav(true)), [], undefined, [], navigate, {
+          seed: { 'row.id': '7' },
+        });
+
+        expect(navigate).toHaveBeenCalledWith('p1', { 'row.id': '7' });
+      });
+
+      it('should pass nothing otherwise', () => {
+        const navigate = vi.fn();
+
+        runWorkflow(wf(nav(false)), [], undefined, [], navigate, {
+          seed: { 'row.id': '7' },
+        });
+
+        expect(navigate).toHaveBeenCalledWith('p1', undefined);
+      });
+
+      it('should pass a copy', () => {
+        const info = vi.spyOn(toast, 'info');
+        const navigate = vi.fn((_id: string, ctx?: Record<string, string>) => {
+          if (ctx) ctx['row.id'] = 'changed';
+        });
+
+        runWorkflow(
+          wf(
+            nav(true),
+            makeStep({ id: 's', type: 'show-toast', toastId: 't' }),
+          ),
+          [cfg('${row.id}')],
+          undefined,
+          [],
+          navigate,
+          { seed: { 'row.id': '7' } },
+        );
+
+        expect(info).toHaveBeenCalledWith('7', expect.anything());
       });
     });
   });

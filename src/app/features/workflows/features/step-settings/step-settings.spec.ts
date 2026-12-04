@@ -305,8 +305,60 @@ describe('StepSettings', () => {
       expect(el.textContent).toContain('${row.accountId}');
     });
 
-    it('should not offer it for other steps', async () => {
+    it('should offer to pass the clicked row to a page, for a navigate step', async () => {
       const id = service.addStep(wfId, 'navigate');
+      await selectStep(id);
+      const box = byCy(`step-pass-context-${id}`);
+
+      (box.querySelector('input, button') ?? box).dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
+      await fixture.whenStable();
+
+      expect(steps()[0].passContext).toBe(true);
+      expect(el.textContent).toContain('Pass the clicked row to the page');
+    });
+
+    it('should edit the field and the value of a set-field step', async () => {
+      const id = service.addStep(wfId, 'set-field');
+      await selectStep(id);
+
+      await typeInto(
+        byCy(`step-field-name-${id}`) as HTMLInputElement,
+        'ownerName',
+      );
+      await typeInto(
+        byCy(`step-field-value-${id}`) as HTMLInputElement,
+        '${row.ownerName}',
+      );
+
+      expect(steps()[0]).toMatchObject({
+        variableName: 'ownerName',
+        variableValue: '${row.ownerName}',
+      });
+    });
+
+    it('should clear the field name back to null when emptied', async () => {
+      const id = service.addStep(wfId, 'set-field');
+      service.updateStepById(wfId, id, { variableName: 'x' });
+      await selectStep(id);
+
+      await typeInto(byCy(`step-field-name-${id}`) as HTMLInputElement, '');
+
+      expect(steps()[0].variableName).toBeNull();
+    });
+
+    it('should explain what a set-field step does', async () => {
+      const id = service.addStep(wfId, 'set-field');
+      await selectStep(id);
+
+      expect(el.textContent).toContain(
+        "Fills the field with this name in the app's forms",
+      );
+    });
+
+    it('should not offer it for other steps', async () => {
+      const id = service.addStep(wfId, 'delay');
       await selectStep(id);
 
       expect(

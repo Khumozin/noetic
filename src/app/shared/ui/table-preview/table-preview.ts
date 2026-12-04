@@ -9,6 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { HlmButtonImports } from '@neotic/helm/button';
+import { HlmCheckboxImports } from '@neotic/helm/checkbox';
 import { HlmDropdownMenuImports } from '@neotic/helm/dropdown-menu';
 import { HlmInputImports } from '@neotic/helm/input';
 import { HlmSelectImports } from '@neotic/helm/select';
@@ -67,6 +68,8 @@ type Row = Record<string, unknown>;
 
 interface FacetOption {
   value: string;
+  /** How many rows have this value. */
+  count: number;
   icon: string;
   variant: string;
 }
@@ -76,6 +79,7 @@ interface FacetOption {
     AppBadge,
     AppIcon,
     HlmButtonImports,
+    HlmCheckboxImports,
     HlmDropdownMenuImports,
     HlmInputImports,
     HlmSelectImports,
@@ -144,6 +148,15 @@ interface FacetOption {
                     <hlm-dropdown-menu-checkbox-indicator />
                     <app-icon [name]="option.icon" />
                     {{ option.value }}
+                    @if (table().facetCounts) {
+                      <span
+                        class="text-muted-foreground ml-auto text-xs"
+                        [attr.data-cy]="
+                          'table-facet-option-count-' + option.value
+                        ">
+                        {{ option.count }}
+                      </span>
+                    }
                   </button>
                 }
               </hlm-dropdown-menu>
@@ -239,6 +252,15 @@ interface FacetOption {
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
+              @if (table().selectable) {
+                <th hlmTh class="w-10">
+                  <hlm-checkbox
+                    aria-label="Select all rows on this page"
+                    data-cy="table-select-all"
+                    [checked]="allOnPageSelected()"
+                    (checkedChange)="selectPage($event)" />
+                </th>
+              }
               @for (column of visibleColumns(); track column.id) {
                 <th hlmTh [style.width]="width(column)">
                   <div class="flex flex-col items-start gap-1">
@@ -280,7 +302,16 @@ interface FacetOption {
           </thead>
           <tbody hlmTBody>
             @for (row of pagedRows(); track $index) {
-              <tr hlmTr>
+              <tr hlmTr [attr.data-state]="isSelected(row) ? 'selected' : null">
+                @if (table().selectable) {
+                  <td hlmTd>
+                    <hlm-checkbox
+                      aria-label="Select row"
+                      data-cy="table-select-row"
+                      [checked]="isSelected(row)"
+                      (checkedChange)="selectRow(row, $event)" />
+                  </td>
+                }
                 @for (column of visibleColumns(); track column.id) {
                   <td hlmTd>
                     @if (column.type === 'badge') {
@@ -371,7 +402,8 @@ interface FacetOption {
                   hlmTd
                   [attr.colspan]="
                     visibleColumns().length +
-                    (table().rowActions.length > 0 ? 1 : 0)
+                    (table().rowActions.length > 0 ? 1 : 0) +
+                    (table().selectable ? 1 : 0)
                   "
                   class="text-muted-foreground text-center">
                   No rows.
@@ -388,6 +420,12 @@ interface FacetOption {
             @if (table().rowCount) {
               {{ filteredCount() }} of {{ totalCount() }}
               {{ totalCount() === 1 ? 'row' : 'rows' }}
+            }
+            @if (table().selectable) {
+              <span data-cy="table-selected-count">
+                {{ selectedCount() }} of {{ filteredCount() }}
+                {{ filteredCount() === 1 ? 'row' : 'rows' }} selected
+              </span>
             }
           </span>
           <div class="flex flex-wrap items-center gap-4">
@@ -557,6 +595,12 @@ export class TablePreview {
       }
     });
 
+    // a new set of rows (a refresh) is not the rows that were ticked
+    effect(() => {
+      this._rows();
+      untracked(() => this._selected.set(new Set()));
+    });
+
     // load again every N seconds, while the page is in view
     effect(onCleanup => {
       const table = this.table();
@@ -616,7 +660,10 @@ export class TablePreview {
 
   protected runToolbarAction(action: TableToolbarAction): void {
     if (action.workflowId) {
-      this._runner.runById(action.workflowId, { ...this._context() });
+      this._runner.runById(action.workflowId, {
+        ...this._context(),
+        'selection.count': String(this.selectedCount()),
+      });
     }
   }
 
@@ -635,6 +682,8 @@ export class TablePreview {
       }
       const options: FacetOption[] = [...seen].map(value => ({
         value,
+        count: this._rows().filter(row => cellRaw(row, column) === value)
+          .length,
         icon: column.badgeIcons?.[value] ?? '',
         variant: column.badgeMap?.[value] ?? 'outline',
       }));
@@ -786,9 +835,50 @@ export class TablePreview {
         (this.pageCount() > 1 ||
           !!t.pageSizeSelector ||
           !!t.edgePageButtons)) ||
-      !!t.rowCount
+      !!t.rowCount ||
+      !!t.selectable
     );
   });
+
+  // ---------------------------------------------------------- selection
+
+  /** The rows ticked in the checkbox column. */
+  private readonly _selected = signal<ReadonlySet<Row>>(new Set());
+
+  /** Selected rows that are still in the table (a filter can hide some). */
+  protected readonly selectedCount = computed(
+    () => this._sortedRows().filter(row => this._selected().has(row)).length,
+  );
+
+  protected readonly allOnPageSelected = computed(() => {
+    const rows = this.pagedRows();
+    return rows.length > 0 && rows.every(row => this._selected().has(row));
+  });
+
+  protected isSelected(row: Row): boolean {
+    return this._selected().has(row);
+  }
+
+  protected selectRow(row: Row, on: boolean): void {
+    this._selected.update(set => {
+      const next = new Set(set);
+      if (on) next.add(row);
+      else next.delete(row);
+      return next;
+    });
+  }
+
+  /** Ticks or unticks every row on the page being shown. */
+  protected selectPage(on: boolean): void {
+    this._selected.update(set => {
+      const next = new Set(set);
+      for (const row of this.pagedRows()) {
+        if (on) next.add(row);
+        else next.delete(row);
+      }
+      return next;
+    });
+  }
 
   // -------------------------------------------------------------- cells
 

@@ -11,6 +11,7 @@ import { PagesService } from '../shared/services/pages-service';
 import { TablesService } from '../shared/services/tables-service';
 import { WorkflowRunner } from '../shared/services/workflow-runner-service';
 import { TablePreview } from '../shared/ui/table-preview/table-preview';
+import { bindPageArgs, PAGE_ARGS_PROVIDERS } from '../shared/utils/page-args';
 
 /**
  * One page of the running app: its form or its table. Showing it starts the
@@ -19,6 +20,7 @@ import { TablePreview } from '../shared/ui/table-preview/table-preview';
 @Component({
   imports: [FormPreview, TablePreview],
   selector: 'app-run-page',
+  providers: PAGE_ARGS_PROVIDERS,
   styles: ``,
   template: `
     @if (page(); as p) {
@@ -53,6 +55,7 @@ export class RunPage {
   });
 
   constructor() {
+    bindPageArgs(this.pageId);
     effect(() => {
       const id = this.pageId();
       untracked(() => {

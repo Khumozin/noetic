@@ -14,6 +14,7 @@ import {
   lucideRefreshCw,
   lucideRepeat,
   lucideServer,
+  lucideTextCursorInput,
   lucideTimer,
 } from '@ng-icons/lucide';
 import { WorkflowStepType } from '../../../../../../shared/models/workflow.schema';
@@ -37,6 +38,7 @@ import { STEP_ICONS, StepTypeOption } from '../../../../workflow-meta';
       lucidePencil,
       lucideRefreshCw,
       lucideRepeat,
+      lucideTextCursorInput,
       lucideTimer,
       lucidePlus,
       lucideServer,

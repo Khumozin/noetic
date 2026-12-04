@@ -619,3 +619,36 @@ export const API_OPTIONS_SETTINGS: FieldGroupSettingsDefinition[] = [
     ],
   },
 ];
+
+export const STAT_SETTINGS: FieldGroupSettingsDefinition[] = [
+  {
+    label: 'Figure',
+    key: 'input',
+    settings: [
+      { type: 'text', key: 'label', label: 'Name' },
+      { type: 'text', key: 'content', label: 'Value' },
+      {
+        type: 'select',
+        key: 'numberFormat',
+        label: 'Written as',
+        options: [
+          { value: 'none', label: 'As is' },
+          { value: 'currency', label: 'Currency' },
+          { value: 'number', label: 'Number' },
+          { value: 'percent', label: 'Percent' },
+        ],
+      },
+      { type: 'text', key: 'currency', label: 'Currency' },
+      { type: 'text', key: 'locale', label: 'Locale' },
+      {
+        type: 'toggle',
+        key: 'animate',
+        label: 'Count up',
+        options: [
+          { label: 'yes', value: true },
+          { label: 'no', value: false },
+        ],
+      },
+    ],
+  },
+];

@@ -1,6 +1,7 @@
 import { ApiEndpoint } from '../models/api.schema';
 import {
   ApiCallResult,
+  applyFilter,
   applyResponseMapping,
   buildApiRequest,
   failedResult,
@@ -871,6 +872,113 @@ describe('buildApiRequest: query parameters, typed values and base URLs', () => 
       );
 
       expect(variables).toEqual({ why: '' });
+    });
+  });
+
+  describe('${value|filter} in text', () => {
+    const run = (text: string, vars: Record<string, string> = {}) =>
+      interpolate(text, vars);
+
+    it('should write money in the given currency and locale', () => {
+      expect(run('${b|currency:ZAR:en-ZA}', { b: '1250.5' })).toBe(
+        new Intl.NumberFormat('en-ZA', {
+          style: 'currency',
+          currency: 'ZAR',
+        }).format(1250.5),
+      );
+    });
+
+    it('should default the currency to dollars', () => {
+      expect(run('${b|currency::en-US}', { b: '5' })).toBe('$5.00');
+    });
+
+    it('should group digits of a number', () => {
+      expect(run('${n|number:en-US}', { n: '1234567' })).toBe('1,234,567');
+    });
+
+    it('should write a percentage', () => {
+      expect(run('${n|percent:en-US}', { n: '0.256' })).toBe('25.6%');
+    });
+
+    it('should write a date in a style', () => {
+      const date = new Date(2026, 0, 5, 12).toISOString();
+
+      expect(run('${d|date:long:en-US}', { d: date })).toBe(
+        new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(
+          new Date(date),
+        ),
+      );
+    });
+
+    it('should take a locale without a style for a date', () => {
+      const date = new Date(2026, 0, 5, 12).toISOString();
+
+      expect(run('${d|date:en-US}', { d: date })).toBe(
+        new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(
+          new Date(date),
+        ),
+      );
+    });
+
+    it('should write a date and time', () => {
+      const date = new Date(2026, 0, 5, 12, 30).toISOString();
+
+      expect(run('${d|datetime:short:en-US}', { d: date })).toBe(
+        new Intl.DateTimeFormat('en-US', {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        }).format(new Date(date)),
+      );
+    });
+
+    it('should apply filters left to right, each seeing the text the one before wrote', () => {
+      // "1,234.5" is no longer a number, so the currency filter leaves it alone
+      expect(run('${n|number:en-US|currency:USD:en-US}', { n: '1234.5' })).toBe(
+        '1,234.5',
+      );
+    });
+
+    it('should leave a value that cannot be formatted as it is', () => {
+      expect(run('${n|currency:ZAR}', { n: 'abc' })).toBe('abc');
+      expect(run('${d|date}', { d: 'soon' })).toBe('soon');
+    });
+
+    it('should leave an empty value empty', () => {
+      expect(run('[${n|currency:ZAR}]')).toBe('[]');
+    });
+
+    it('should ignore an unknown filter', () => {
+      expect(run('${n|shout}', { n: 'hi' })).toBe('hi');
+    });
+
+    it('should tolerate spaces around the pieces', () => {
+      expect(run('${ n | number : en-US }', { n: '1234' })).toBe('1,234');
+    });
+
+    it('should work next to a type hint on the name', () => {
+      expect(run('${n:number|number:en-US}', { n: '1234' })).toBe('1,234');
+    });
+
+    it('should read dotted names', () => {
+      expect(
+        run('${row.balance|number:en-US}', { 'row.balance': '1500' }),
+      ).toBe('1,500');
+    });
+
+    it('should be encoded after it is formatted, in a URL', () => {
+      expect(interpolate('/x/${n|number:en-US}', { n: '1234' }, true)).toBe(
+        '/x/1%2C234',
+      );
+    });
+  });
+
+  describe('applyFilter', () => {
+    it('should pass a value through for an unknown filter', () => {
+      expect(applyFilter('x', 'nope')).toBe('x');
+    });
+
+    it('should read a filter written with extra colons', () => {
+      expect(applyFilter('5', 'currency:ZAR:en-ZA:extra')).toContain('5');
     });
   });
 });

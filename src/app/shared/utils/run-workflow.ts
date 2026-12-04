@@ -39,6 +39,8 @@ export interface RunDeps {
   refreshData?: (endpointId: string, variables: Variables) => Promise<void>;
   /** Puts text on the clipboard for a `copy-to-clipboard` step. */
   copyToClipboard?: (text: string) => Promise<void>;
+  /** Writes a value into a form field, for a `set-field` step. */
+  setFormValue?: (name: string, value: string) => void;
   /** Clears what was typed into the forms, for a `reset-form` step. */
   resetForm?: () => void;
   /** Told how the run ended: true when it ran to the end, false when it stopped (a failed call, a cancel). */
@@ -52,7 +54,7 @@ interface RunContext {
   notifications: ToastConfig[];
   openDialog: ((dialogId: string, context?: Variables) => void) | undefined;
   apis: ApiEndpoint[];
-  navigate: ((pageId: string) => void) | undefined;
+  navigate: ((pageId: string, context?: Variables) => void) | undefined;
   deps: RunDeps;
 }
 
@@ -73,7 +75,7 @@ export function runWorkflow(
   notifications: ToastConfig[],
   openDialog?: (dialogId: string, context?: Variables) => void,
   apis: ApiEndpoint[] = [],
-  navigate?: (pageId: string) => void,
+  navigate?: (pageId: string, context?: Variables) => void,
   deps: RunDeps = {},
 ): void | Promise<void> {
   const context: RunContext = {
@@ -136,7 +138,9 @@ function runStep(
       }
       return 'continue';
     case 'navigate':
-      if (step.pageId && navigate) navigate(step.pageId);
+      if (step.pageId && navigate) {
+        navigate(step.pageId, step.passContext ? { ...variables } : undefined);
+      }
       return 'continue';
     case 'set-variable':
       if (step.variableName) {
@@ -170,6 +174,15 @@ function runStep(
     case 'reset-form':
       context.deps.resetForm?.();
       return 'continue';
+    case 'set-field': {
+      const name = step.variableName?.trim();
+      if (!name) return 'continue';
+      const value = interpolate(step.variableValue ?? '', variables);
+      // the form shows it, and the steps after this one read it
+      context.deps.setFormValue?.(name, value);
+      variables[name] = value;
+      return 'continue';
+    }
     case 'copy-to-clipboard':
       return copyText(
         interpolate(step.variableValue ?? '', variables),

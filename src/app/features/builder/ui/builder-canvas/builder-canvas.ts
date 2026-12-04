@@ -6,6 +6,10 @@ import { PagesService } from '../../../../shared/services/pages-service';
 import { TablesService } from '../../../../shared/services/tables-service';
 import { WorkflowRunner } from '../../../../shared/services/workflow-runner-service';
 import { TablePreview } from '../../../../shared/ui/table-preview/table-preview';
+import {
+  bindPageArgs,
+  PAGE_ARGS_PROVIDERS,
+} from '../../../../shared/utils/page-args';
 import { BuilderCanvasToolbar } from './ui/builder-canvas-toolbar/builder-canvas-toolbar';
 import { FormEditor } from './ui/form-editor/form-editor';
 import { FormPreview } from './ui/form-preview/form-preview';
@@ -13,6 +17,7 @@ import { FormPreview } from './ui/form-preview/form-preview';
 @Component({
   imports: [BuilderCanvasToolbar, FormEditor, FormPreview, TablePreview],
   selector: 'app-builder-canvas',
+  providers: PAGE_ARGS_PROVIDERS,
   styles: ``,
   template: `
     <div class="flex h-full flex-col">
@@ -70,6 +75,7 @@ export class BuilderCanvas {
   private _lastPreviewPageId: string | null = null;
 
   constructor() {
+    bindPageArgs(computed(() => this.activePage()?.id));
     effect(() => {
       const pageId = this.activePage()?.id ?? null;
 
